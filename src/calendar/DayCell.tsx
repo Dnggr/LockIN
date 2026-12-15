@@ -24,7 +24,8 @@ export function TaskChip({ task }: { task: Task }) {
       {...attributes}
       {...listeners}
       onClick={() => navigate(`/tasks/${task.id}`)}
-      className={`block w-full truncate rounded bg-blue-100 px-1.5 py-0.5 text-left text-xs text-blue-900 dark:bg-blue-950 dark:text-blue-100 ${
+      // manipulation: taps and long-press drag work, and the page still scrolls when a swipe starts on a chip.
+      className={`block w-full touch-manipulation truncate rounded bg-blue-100 px-1.5 py-0.5 text-left text-xs text-blue-900 dark:bg-blue-950 dark:text-blue-100 ${
         task.status === 'done' ? 'line-through opacity-60' : ''
       } ${isDragging ? 'opacity-30' : ''}`}
     >

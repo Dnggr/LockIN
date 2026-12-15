@@ -155,10 +155,10 @@ describe('CalendarView', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/tasks/Report')
   })
 
-  it('uses pointer (5 px) and touch (250 ms) sensors so taps still open the chip', () => {
+  it('uses mouse (5 px) and touch (250 ms) sensors so taps still open the chip', () => {
     renderCal()
     const byName = Object.fromEntries(dnd.props!.sensors.map((s) => [s.sensor.name, s.options]))
-    expect(byName.PointerSensor).toEqual({ activationConstraint: { distance: 5 } })
+    expect(byName.MouseSensor).toEqual({ activationConstraint: { distance: 5 } })
     expect(byName.TouchSensor).toEqual({ activationConstraint: { delay: 250, tolerance: 5 } })
   })
 

@@ -1,7 +1,7 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -64,8 +64,9 @@ export function CalendarView() {
   }, [tasks])
 
   // Taps still open the chip: dragging starts only after 5 px (mouse) or a 250 ms press (touch).
+  // MouseSensor, not PointerSensor: PointerSensor also claims touch pointerdowns and would shadow TouchSensor.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   )
 
