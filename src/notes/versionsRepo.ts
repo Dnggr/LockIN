@@ -31,7 +31,9 @@ export function saveVersion(ctx: RepoCtx, pageId: string, content: string, devic
   ctx.run(async () => {
     const snap = await getDocs(col)
     const stale = newestFirst(snap.docs).slice(MAX_VERSIONS).filter((d) => d.id !== ref.id)
-    await Promise.all(stale.map((d) => deleteDoc(d.ref)))
+    // Each delete is its own op: run() then waits for it (it starts after this op's wait began)
+    // and a failed delete is retried alone.
+    for (const d of stale) ctx.run(() => deleteDoc(d.ref))
   })
 }
 

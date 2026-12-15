@@ -25,6 +25,8 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
 
 function Home() {
   const hasPages = usePagesStore((s) => s.pages.some((p) => p.deletedAt === null))
+  // An empty cache is not proof of no pages until the server has answered.
+  const serverSynced = usePagesStore((s) => s.serverSynced)
   const newRootPage = useNewRootPage()
   return (
     <>
@@ -35,7 +37,7 @@ function Home() {
       <div className="flex flex-col items-center justify-center px-6 py-16 md:h-full">
         {hasPages ? (
           <p className="hidden text-neutral-500 md:block">Pick a page from the sidebar.</p>
-        ) : (
+        ) : serverSynced ? (
           <button
             type="button"
             onClick={newRootPage}
@@ -43,7 +45,7 @@ function Home() {
           >
             Create your first page
           </button>
-        )}
+        ) : null}
       </div>
     </>
   )

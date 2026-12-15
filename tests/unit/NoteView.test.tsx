@@ -5,12 +5,14 @@ vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() } }))
 vi.mock('../../src/notes/pagesRepo', () => ({
   savePage: vi.fn(),
+  restorePage: vi.fn(),
   listenLocalPages: vi.fn(),
   listenRemoteChanges: vi.fn(),
 }))
 vi.mock('../../src/notes/versionsRepo', () => ({ saveVersion: vi.fn() }))
 
-import { savePage } from '../../src/notes/pagesRepo'
+import { restorePage, savePage } from '../../src/notes/pagesRepo'
+import { saveVersion } from '../../src/notes/versionsRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { NoteView } from '../../src/notes/NoteView'
@@ -191,5 +193,52 @@ describe('NoteView', () => {
     expect(savePage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(savePage).mock.calls[0][1]).toBe('p1')
     expect(screen.getByDisplayValue('Second')).toBeTruthy()
+  })
+
+  it("another device's text replacing saved local edits first puts the local text in history", () => {
+    const { unmount } = render(<NoteView pageId="p1" />)
+    act(() => { editor().commands.insertContentAt(1, 'offline ') })
+    vi.advanceTimersByTime(2000) // autosaved, no longer dirty
+    const mine = vi.mocked(savePage).mock.calls[0][2].content as string
+    setPage(page({ content: doc('from B') }))
+    expect(editorText()).toBe('from B')
+    act(() => { editor().commands.insertContentAt(1, 'more ') })
+    unmount()
+    const copies = vi.mocked(saveVersion).mock.calls.map((c) => c[2])
+    expect(copies).toContain(mine)
+    expect(copies[copies.length - 1]).toContain('more from B')
+  })
+
+  it('own echo or a title-only change writes no history copy', () => {
+    render(<NoteView pageId="p1" />)
+    act(() => { editor().commands.insertContentAt(1, 'typed ') })
+    vi.advanceTimersByTime(2000)
+    const saved = vi.mocked(savePage).mock.calls[0][2].content as string
+    setPage(page({ content: saved }))
+    setPage(page({ title: 'Remote title', content: saved }))
+    expect(screen.getByDisplayValue('Remote title')).toBeTruthy()
+    expect(saveVersion).not.toHaveBeenCalled()
+  })
+
+  it('a trashed page shows a banner with Restore and stays editable', () => {
+    const trashed = page({ deletedAt: 7 })
+    usePagesStore.setState({ pages: [trashed] })
+    render(<NoteView pageId="p1" />)
+    expect(screen.getByText('This page is in Trash.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(restorePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(restorePage).mock.calls[0][1]).toEqual([trashed])
+    expect(vi.mocked(restorePage).mock.calls[0][2]).toBe('p1')
+    expect(editor().isEditable).toBe(true)
+  })
+
+  it('a live page shows no trash banner', () => {
+    render(<NoteView pageId="p1" />)
+    expect(screen.queryByText('This page is in Trash.')).toBeNull()
+  })
+
+  it('the title input is capped at 1000 characters', () => {
+    render(<NoteView pageId="p1" />)
+    expect(screen.getByDisplayValue('Hello').getAttribute('maxlength')).toBe('1000')
   })
 })

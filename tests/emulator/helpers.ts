@@ -15,7 +15,7 @@ export interface Device {
   db: Firestore
   uid: string
   ctx: RepoCtx
-  /** Resolves when every op passed to ctx.run has settled; rejects if one failed. */
+  /** Resolves when every op passed to ctx.run (also ones queued meanwhile) has settled; rejects if one failed. */
   flush: () => Promise<unknown>
 }
 
@@ -47,7 +47,14 @@ export async function openDevice(email: string, create: boolean): Promise<Device
       ops.push(op()) // synchronous start, like SyncTracker.run
     },
   }
-  const device: Device = { app, db, uid: cred.user.uid, ctx, flush: () => Promise.all(ops) }
+  // Also waits for ops queued by an op while waiting (the prune queues one op per delete).
+  const flush = async () => {
+    for (let n = -1; n !== ops.length; ) {
+      n = ops.length
+      await Promise.all(ops)
+    }
+  }
+  const device: Device = { app, db, uid: cred.user.uid, ctx, flush }
   devices.push(device)
   return device
 }

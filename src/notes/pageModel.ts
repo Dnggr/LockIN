@@ -18,6 +18,7 @@ export interface TreeNode {
 
 export const NOTE_LIMIT_BYTES = 500_000
 export const NOTE_WARN_BYTES = 450_000
+export const MAX_TITLE_LENGTH = 1000
 
 export function orderBetween(before: number | null, after: number | null): number {
   if (before === null && after === null) return 1000
@@ -64,24 +65,17 @@ export function buildTree(pages: Page[]): TreeNode[] {
     return { page, children }
   }
 
-  const roots = live
-    .filter((p) => p.parentId === null || !byId.has(p.parentId))
-    .sort(bySibling)
-    .map(build)
-
-  // Parent cycles: unvisited live pages whose ancestor chain never hits a deleted page.
-  const inDeletedBranch = (p: Page): boolean => {
-    const seen = new Set<string>()
-    let cur: Page | undefined = p
-    while (cur && !seen.has(cur.id)) {
-      if (cur.deletedAt !== null) return true
-      seen.add(cur.id)
-      cur = cur.parentId === null ? undefined : byId.get(cur.parentId)
-    }
-    return false
+  // Root: no parent, a parent this device does not have, or a parent in Trash. The last keeps a live
+  // page reachable when another device trashed its parent; pages trashed together are all deleted.
+  const isRoot = (p: Page) => {
+    const parent = p.parentId === null ? undefined : byId.get(p.parentId)
+    return !parent || parent.deletedAt !== null
   }
+  const roots = live.filter(isRoot).sort(bySibling).map(build)
+
+  // Parent cycles: every live page not reached yet is in a loop of live pages.
   for (const p of [...live].sort(bySibling)) {
-    if (!visited.has(p.id) && !inDeletedBranch(p)) roots.push(build(p))
+    if (!visited.has(p.id)) roots.push(build(p))
   }
   return roots
 }

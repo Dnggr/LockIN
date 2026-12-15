@@ -14,7 +14,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore'
 import type { SyncCursor } from '../sync/syncCursor'
-import { descendantIds, type Page } from './pageModel'
+import { descendantIds, MAX_TITLE_LENGTH, type Page } from './pageModel'
 
 export interface RepoCtx { db: Firestore; uid: string; run: (op: () => Promise<unknown>) => void }
 
@@ -29,7 +29,7 @@ const stamp = (now = Date.now()) => ({ updatedAt: now, syncedAt: serverTimestamp
 export function createPage(ctx: RepoCtx, input: { parentId: string | null; order: number; title?: string }): string {
   const ref = doc(pagesCol(ctx))
   const data = {
-    title: input.title ?? '',
+    title: (input.title ?? '').slice(0, MAX_TITLE_LENGTH),
     content: '',
     parentId: input.parentId,
     order: input.order,
@@ -44,6 +44,7 @@ export function savePage(ctx: RepoCtx, id: string, patch: PagePatch): void {
   // Only the fields given: a retried op must not touch fields it was not asked to write.
   const fields: DocumentData = {}
   for (const [k, v] of Object.entries(patch)) if (v !== undefined) fields[k] = v
+  if (typeof fields.title === 'string') fields.title = fields.title.slice(0, MAX_TITLE_LENGTH)
   const ref = pageRef(ctx, id)
   const data = { ...fields, ...stamp() }
   ctx.run(() => setDoc(ref, data, { merge: true }))
@@ -120,17 +121,24 @@ export function listenLocalPages(
   )
 }
 
-/** Pulls pages changed on the server since the cursor into the cache. Renders nothing. */
+/**
+ * Pulls pages changed on the server since the cursor into the cache. Renders nothing.
+ * onServerSnapshot runs on every snapshot that came from the server, even one with no changes.
+ */
 export function listenRemoteChanges(
   ctx: RepoCtx,
   cursor: SyncCursor,
   onError: (err: Error) => void = (err) => console.error('listenRemoteChanges failed', err),
+  onServerSnapshot: () => void = () => {},
 ): Unsubscribe {
   const q = query(pagesCol(ctx), where('syncedAt', '>', cursor.get()))
   return onSnapshot(
     q,
+    // Without metadata changes, a reconnect that brings no new pages raises no snapshot at all.
+    { includeMetadataChanges: true },
     (snap) => {
       if (snap.metadata.fromCache) return
+      onServerSnapshot()
       let max: Timestamp | null = null
       for (const d of snap.docs) {
         if (d.metadata.hasPendingWrites) continue

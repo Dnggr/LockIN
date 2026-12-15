@@ -113,6 +113,25 @@ describe('autosaver', () => {
     expect(save).toHaveBeenCalledTimes(1)
   })
 
+  it('checkpoint copies the latest text only when the page was edited since its last copy', () => {
+    a.checkpoint('A') // never edited
+    expect(onHistory).not.toHaveBeenCalled()
+    a.change('A', 't', 'offline text')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS) // saved, no longer dirty, still edited
+    a.checkpoint('A')
+    expect(onHistory).toHaveBeenCalledTimes(1)
+    expect(onHistory).toHaveBeenCalledWith('A', 'offline text')
+    a.checkpoint('A') // copied: no longer edited
+    a.close('A')
+    expect(onHistory).toHaveBeenCalledTimes(1)
+  })
+
+  it('never sends a title longer than 1000 characters', () => {
+    a.change('A', 'x'.repeat(1500), 'c')
+    a.flush()
+    expect(save.mock.calls[0][1]).toHaveLength(1000)
+  })
+
   describe('installExitFlush', () => {
     let cleanup: () => void
     beforeEach(() => { cleanup = installExitFlush(a) })

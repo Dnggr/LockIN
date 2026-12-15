@@ -1,4 +1,5 @@
 import { registerFlush } from '../sync/flushRegistry'
+import { MAX_TITLE_LENGTH } from './pageModel'
 
 export const AUTOSAVE_DELAY_MS = 2000
 
@@ -9,6 +10,11 @@ export interface Autosaver {
   flush(): void
   /** Flush this page; if edited since the last copy, write a history copy. */
   close(pageId: string): void
+  /**
+   * If edited since the last copy, write a history copy of the latest local text now.
+   * Call before replacing the open text with another device's version.
+   */
+  checkpoint(pageId: string): void
   /** Flush everything and write a history copy for every edited page. */
   appHidden(): void
   /** Unsaved local edits exist for this page. */
@@ -66,7 +72,7 @@ export function createAutosaver({ save, onHistory }: Deps): Autosaver {
 
   return {
     change(id, title, content) {
-      pending.set(id, { title, content })
+      pending.set(id, { title: title.slice(0, MAX_TITLE_LENGTH), content })
       latest.set(id, content)
       edited.add(id)
       clearTimer(id)
@@ -79,6 +85,7 @@ export function createAutosaver({ save, onHistory }: Deps): Autosaver {
       flushPage(id)
       copyPage(id)
     },
+    checkpoint: copyPage,
     appHidden() {
       for (const id of [...pending.keys()]) flushPage(id)
       for (const id of [...edited]) copyPage(id)

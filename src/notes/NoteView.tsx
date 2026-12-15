@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { autosaver } from './autosaverInstance'
 import { NoteEditor } from './NoteEditor'
-import { contentBytes, sizeState } from './pageModel'
+import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
+import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 
 export function NoteView({ pageId }: { pageId: string }) {
@@ -15,6 +16,7 @@ function OpenNote({ pageId }: { pageId: string }) {
   // Strings, not the page object: metadata-only snapshots create new objects.
   const storedTitle = usePagesStore((s) => s.pages.find((p) => p.id === pageId)?.title ?? '')
   const storedContent = usePagesStore((s) => s.pages.find((p) => p.id === pageId)?.content ?? '')
+  const trashed = usePagesStore((s) => (s.pages.find((p) => p.id === pageId)?.deletedAt ?? null) !== null)
 
   const [title, setTitle] = useState(storedTitle)
   // Content handed to the editor: initial or remote. Local typing does not change it.
@@ -28,6 +30,8 @@ function OpenNote({ pageId }: { pageId: string }) {
     const cur = latest.current
     if (cur.title === storedTitle && cur.content === storedContent) return
     if (autosaver.isDirty(pageId)) return // keep local text; the remote one is in its device's history
+    // Saved local text is about to be replaced by another device's: put it in history first.
+    if (cur.content !== storedContent) autosaver.checkpoint(pageId)
     latest.current = { title: storedTitle, content: storedContent }
     setTitle(storedTitle)
     setEditorContent((c) => ({ value: storedContent, rev: c.rev + 1 }))
@@ -48,12 +52,29 @@ function OpenNote({ pageId }: { pageId: string }) {
     autosaver.change(pageId, latest.current.title, json)
   }
 
+  const restore = () => {
+    const { ctx, pages } = usePagesStore.getState()
+    restorePage(ctx(), pages, pageId)
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
+      {trashed && (
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+        >
+          <span>This page is in Trash.</span>
+          <button type="button" onClick={restore} className="rounded px-2 py-1 font-medium hover:bg-amber-100 dark:hover:bg-amber-900">
+            Restore
+          </button>
+        </div>
+      )}
       <input
         aria-label="Title"
         className="mb-4 w-full bg-transparent text-3xl font-bold outline-none"
         placeholder="Untitled"
+        maxLength={MAX_TITLE_LENGTH}
         value={title}
         onChange={(e) => onTitle(e.target.value)}
       />

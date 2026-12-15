@@ -32,10 +32,19 @@ describe('buildTree', () => {
     expect(ids(t)).toEqual(['c', 'a', 'b'])
     expect(ids(t[1].children)).toEqual(['d'])
   })
-  it('hides deleted pages and their subtree', () => {
-    const t = buildTree([p('a'), p('b', 'a', 0, 5), p('c', 'b')])
+  it('hides deleted pages and the subtree trashed with them', () => {
+    const t = buildTree([p('a'), p('b', 'a', 0, 5), p('c', 'b', 0, 5)])
     expect(ids(t)).toEqual(['a'])
     expect(t[0].children).toEqual([])
+  })
+  it('a live page under a page trashed elsewhere shows at root with its own children', () => {
+    const t = buildTree([p('a'), p('b', 'a', 0, 5), p('c', 'b', 1), p('d', 'c')])
+    expect(ids(t)).toEqual(['a', 'c'])
+    expect(t[0].children).toEqual([])
+    expect(ids(t[1].children)).toEqual(['d'])
+  })
+  it('P deleted, C live with parentId P: C at root, P absent', () => {
+    expect(ids(buildTree([p('P', null, 0, 9), p('C', 'P')]))).toEqual(['C'])
   })
   it('puts orphans at root', () => {
     expect(ids(buildTree([p('a', 'missing')]))).toEqual(['a'])

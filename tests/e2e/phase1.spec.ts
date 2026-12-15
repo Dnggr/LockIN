@@ -103,6 +103,44 @@ test('release test 2: concurrent offline edits both land in history', async ({ b
     .toEqual([true, true])
 })
 
+test('release test 2, A stays on the note: its offline text survives B winning and A typing on', async ({ browser }) => {
+  const user = await createUser('r2s')
+  const a = await device(browser, user, 'A')
+  const b = await device(browser, user, 'B')
+
+  const id = await newPage(a.page)
+  await typeInEditor(a.page, 'base')
+  await expect(badge(a.page)).toHaveText('Synced')
+  await b.page.goto(`/#/page/${id}`)
+  await expect(editor(b.page)).toHaveText('base')
+
+  await goOffline(a.ctx)
+  await goOffline(b.ctx)
+  await typeInEditor(a.page, ' from A')
+  await typeInEditor(b.page, ' from B')
+  // The badge only leaves Synced once the autosave has written: A is no longer dirty.
+  await expect(badge(a.page)).toHaveText(OFFLINE_LABEL)
+  await b.page.getByLabel('Sidebar').getByRole('link', { name: 'Settings' }).click()
+  await expect(badge(b.page)).toHaveText(OFFLINE_LABEL)
+
+  // A first, then B: B's write lands last and wins.
+  await goOnline(a.ctx)
+  await expect(badge(a.page)).toHaveText('Synced')
+  await goOnline(b.ctx)
+  await expect(badge(b.page)).toHaveText('Synced')
+  await expect(editor(a.page)).toHaveText('base from B')
+
+  await typeInEditor(a.page, ' then more')
+  await a.page.getByLabel('Sidebar').getByRole('link', { name: 'Settings' }).click()
+  await expect(badge(a.page)).toHaveText('Synced')
+  await expect
+    .poll(async () => {
+      const all = await versionContents(user.uid, id)
+      return [all.some((c) => c.includes('"base from A"')), all.some((c) => c.includes('"base from B"'))]
+    })
+    .toEqual([true, true])
+})
+
 test('release test 4: logout with unsent changes warns', async ({ browser }) => {
   const user = await createUser('r4')
   const a = await device(browser, user, 'A')

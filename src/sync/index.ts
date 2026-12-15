@@ -10,7 +10,7 @@ const E2E_OFFLINE_KEY = 'lockin.e2e.offline'
  * does not report through navigator.onLine; they set this flag instead. Production builds
  * replace MODE with a constant and drop the branch.
  */
-function isOnline(): boolean {
+export function isOnline(): boolean {
   if (import.meta.env.MODE === 'e2e' && localStorage.getItem(E2E_OFFLINE_KEY) === '1') return false
   return navigator.onLine
 }
