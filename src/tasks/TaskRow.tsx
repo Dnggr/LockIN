@@ -1,0 +1,83 @@
+import { Link } from 'react-router'
+import { usePagesStore } from '../notes/pagesStore'
+import { addDays, type DateStr } from './dates'
+import { setTaskDone } from './tasksRepo'
+import { useTasksStore } from './tasksStore'
+import { isOverdue, taskDay, type Task } from './taskModel'
+
+export const PRIORITY_NAMES = ['None', 'Low', 'Medium', 'High'] as const
+const PRIORITY_DOT = ['', 'bg-sky-500', 'bg-amber-500', 'bg-red-500']
+
+/** 'Today', 'Tomorrow' or a short local date like 'Dec 24'. */
+export function dayLabel(day: DateStr, today: DateStr): string {
+  if (day === today) return 'Today'
+  if (day === addDays(today, 1)) return 'Tomorrow'
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  const sameYear = day.slice(0, 4) === today.slice(0, 4)
+  return date.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string | null {
+  if (t.estimateMin === null) return null
+  return t.limitMin === null ? `${t.estimateMin} min` : `${t.estimateMin} → ${t.limitMin} min`
+}
+
+/** Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1). */
+export function toggleDone(task: Task, done: boolean): void {
+  const { tasks, ctx } = useTasksStore.getState()
+  setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
+}
+
+/** "Open note" for a live page, "Note is in Trash" for a trashed one, nothing for an unknown one. */
+export function NoteLink({ pageId }: { pageId: string }) {
+  const page = usePagesStore((s) => s.pages.find((p) => p.id === pageId))
+  if (!page) return null
+  if (page.deletedAt !== null) return <span className="text-xs text-neutral-500">Note is in Trash</span>
+  return (
+    <Link to={`/page/${pageId}`} className="text-xs text-blue-600 hover:underline dark:text-blue-400">
+      Open note
+    </Link>
+  )
+}
+
+export function TaskRow({ task, today, href }: { task: Task; today: DateStr; href: string }) {
+  const done = task.status === 'done'
+  const day = taskDay(task)
+  const overdue = isOverdue(task, today)
+  const chip = estimateChip(task)
+  return (
+    <li aria-label={task.title} className="flex items-center gap-3 py-2">
+      <input
+        type="checkbox"
+        aria-label={`Done: ${task.title}`}
+        checked={done}
+        onChange={(e) => toggleDone(task, e.target.checked)}
+        className="size-4 shrink-0"
+      />
+      {task.priority > 0 && (
+        <span
+          aria-label={`Priority: ${PRIORITY_NAMES[task.priority]}`}
+          className={`size-2 shrink-0 rounded-full ${PRIORITY_DOT[task.priority]}`}
+        />
+      )}
+      <Link
+        to={href}
+        className={`min-w-0 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${task.title ? '' : 'italic'}`}
+      >
+        {task.title || 'Untitled'}
+      </Link>
+      {task.pageId && <NoteLink pageId={task.pageId} />}
+      {chip && (
+        <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+          {chip}
+        </span>
+      )}
+      {day !== null && (
+        <span className={`shrink-0 text-xs ${overdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>
+          {overdue ? 'Overdue' : dayLabel(day, today)}
+        </span>
+      )}
+    </li>
+  )
+}

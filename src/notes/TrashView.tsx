@@ -1,38 +1,70 @@
 import { useMemo } from 'react'
+import { restoreTask } from '../tasks/tasksRepo'
+import { useTasksStore } from '../tasks/tasksStore'
 import { trashRoots } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { pageLabel } from './PageTree'
 
+const restoreButton =
+  'shrink-0 rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+
 export function TrashView() {
   const pages = usePagesStore((s) => s.pages)
   const roots = useMemo(() => trashRoots(pages), [pages])
+  const tasks = useTasksStore((s) => s.tasks)
+  const trashedTasks = useMemo(
+    () => tasks.filter((t) => t.deletedAt !== null).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
+    [tasks],
+  )
 
   const restore = (id: string) => {
     const { pages: all, ctx } = usePagesStore.getState()
     restorePage(ctx(), all, id)
   }
 
+  const restoreT = (id: string) => restoreTask(useTasksStore.getState().ctx(), id)
+
+  const empty = roots.length === 0 && trashedTasks.length === 0
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-bold">Trash</h1>
-      {roots.length === 0 ? (
+      <h1 className="mb-2 text-2xl font-bold">Trash</h1>
+      <p className="mb-6 text-sm text-neutral-500">Items in Trash are deleted after 30 days.</p>
+      {empty ? (
         <p className="text-neutral-500">Trash is empty.</p>
       ) : (
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {roots.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-              <span className={`truncate ${p.title ? '' : 'italic text-neutral-500'}`}>{pageLabel(p)}</span>
-              <button
-                type="button"
-                onClick={() => restore(p.id)}
-                className="shrink-0 rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-              >
-                Restore
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-8">
+          {roots.length > 0 && (
+            <section aria-labelledby="trash-notes">
+              <h2 id="trash-notes" className="mb-2 text-sm font-semibold text-neutral-500">Notes</h2>
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {roots.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className={`truncate ${p.title ? '' : 'italic text-neutral-500'}`}>{pageLabel(p)}</span>
+                    <button type="button" onClick={() => restore(p.id)} className={restoreButton}>Restore</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {trashedTasks.length > 0 && (
+            <section aria-labelledby="trash-tasks">
+              <h2 id="trash-tasks" className="mb-2 text-sm font-semibold text-neutral-500">Tasks</h2>
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {trashedTasks.map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate">
+                      <span className={t.title ? '' : 'italic text-neutral-500'}>{t.title || 'Untitled'}</span>
+                      <span className="ml-2 text-xs text-neutral-500">Deleted {new Date(t.deletedAt!).toLocaleDateString()}</span>
+                    </span>
+                    <button type="button" onClick={() => restoreT(t.id)} className={restoreButton}>Restore</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
     </div>
   )

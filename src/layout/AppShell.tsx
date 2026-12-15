@@ -5,6 +5,7 @@ import { usePagesStore } from '../notes/pagesStore'
 import { TrashView } from '../notes/TrashView'
 import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
+import { TasksView } from '../tasks/TasksView'
 import { SettingsView } from './SettingsView'
 
 function Badge() {
@@ -56,6 +57,18 @@ function PageRoute() {
   return id ? <NoteView pageId={id} /> : null
 }
 
+/** Placeholder until the calendar lands (Phase 2 Task 5). */
+function CalendarPlaceholder() {
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <h1 className="text-2xl font-bold">Calendar</h1>
+    </div>
+  )
+}
+
+const barItem = ({ isActive }: { isActive: boolean }) =>
+  `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`
+
 /** Phone only: what the desktop sidebar holds below the tree. */
 function More() {
   return (
@@ -83,6 +96,8 @@ export function AppShell() {
           <PageTree />
         </div>
         <nav className="space-y-0.5 border-t border-neutral-200 p-2 dark:border-neutral-800">
+          <NavLink to="/tasks" className={navItem}>Tasks</NavLink>
+          <NavLink to="/calendar" className={navItem}>Calendar</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
         </nav>
@@ -95,6 +110,8 @@ export function AppShell() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/page/:id" element={<PageRoute />} />
+          <Route path="/tasks/:id?" element={<TasksView />} />
+          <Route path="/calendar" element={<CalendarPlaceholder />} />
           <Route path="/trash" element={<TrashView />} />
           <Route path="/settings" element={<SettingsView />} />
           <Route path="/more" element={<More />} />
@@ -106,12 +123,10 @@ export function AppShell() {
         aria-label="Bottom bar"
         className="fixed inset-x-0 bottom-0 flex h-14 border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
       >
-        <NavLink to="/" end className={({ isActive }) => `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`}>
-          Notes
-        </NavLink>
-        <NavLink to="/more" className={({ isActive }) => `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`}>
-          More
-        </NavLink>
+        <NavLink to="/" end className={barItem}>Notes</NavLink>
+        <NavLink to="/tasks" className={barItem}>Tasks</NavLink>
+        <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
+        <NavLink to="/more" className={barItem}>More</NavLink>
       </nav>
     </div>
   )

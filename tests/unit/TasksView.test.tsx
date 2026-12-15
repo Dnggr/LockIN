@@ -1,0 +1,235 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+
+vi.mock('../../src/firebase/app', () => ({ db: {} }))
+vi.mock('../../src/sync/index', () => ({
+  syncTracker: { run: vi.fn(), notifyPending: vi.fn() },
+  isOnline: vi.fn(() => true),
+}))
+vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/tasks/tasksRepo')>()),
+  createTask: vi.fn(() => 'new-task'),
+  updateTask: vi.fn(),
+  setTaskDone: vi.fn(),
+  trashTask: vi.fn(),
+  restoreTask: vi.fn(),
+}))
+vi.mock('../../src/notes/pagesRepo', () => ({
+  listenLocalPages: vi.fn(),
+  listenRemoteChanges: vi.fn(),
+}))
+
+import { isOnline } from '../../src/sync/index'
+import { createTask, setTaskDone } from '../../src/tasks/tasksRepo'
+import { useTasksStore } from '../../src/tasks/tasksStore'
+import { usePagesStore } from '../../src/notes/pagesStore'
+import { TasksView } from '../../src/tasks/TasksView'
+import { useToday } from '../../src/tasks/useToday'
+import { addDays, todayStr } from '../../src/tasks/dates'
+import type { Task } from '../../src/tasks/taskModel'
+import type { Page } from '../../src/notes/pageModel'
+
+const today = todayStr()
+const task = (id: string, patch: Partial<Task> = {}): Task => ({
+  id, title: id, notes: '', priority: 0, deadline: null, targetDate: null, estimateMin: null, limitMin: null,
+  actualMin: null, status: 'open', reminderAt: null, repeat: 'none', pageId: null, seriesId: null,
+  completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null, ...patch,
+})
+const page = (id: string, patch: Partial<Page> = {}): Page => ({
+  id, title: id, content: '', parentId: null, order: 0, updatedAt: 0, syncedAt: null, deletedAt: null, ...patch,
+})
+
+const fixture: Task[] = [
+  task('Late', { deadline: addDays(today, -2), estimateMin: 60, limitMin: 45, priority: 3 }),
+  task('Now', { targetDate: today, deadline: addDays(today, 4), estimateMin: 25, limitMin: 19 }),
+  task('Later', { deadline: addDays(today, 3), estimateMin: 15, limitMin: 11 }),
+  task('Someday'),
+  task('Finished', { status: 'done', completedAt: 5 }),
+  task('Binned', { deletedAt: 9 }),
+]
+
+function Where() {
+  const l = useLocation()
+  return <div data-testid="where">{l.pathname + l.search}</div>
+}
+
+function show(path = '/tasks') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/tasks/:id?" element={<TasksView />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  )
+}
+
+const tab = (name: RegExp) => screen.getByRole('tab', { name })
+const titles = () => screen.queryAllByRole('link', { name: /^(Late|Now|Later|Someday|Finished|Binned)$/ }).map((a) => a.textContent)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(isOnline).mockReturnValue(true)
+  useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: fixture })
+  usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages: [] })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('TasksView tabs', () => {
+  it('buckets tasks into Today, Upcoming, No date and Done with counts', async () => {
+    show()
+    expect(tab(/^Today 2$/)).toHaveAttribute('aria-selected', 'true')
+    expect(tab(/^Upcoming 1$/)).toBeInTheDocument()
+    expect(tab(/^No date 1$/)).toBeInTheDocument()
+    expect(tab(/^Done 1$/)).toBeInTheDocument()
+    expect(titles()).toEqual(['Late', 'Now'])
+
+    await userEvent.click(tab(/^Upcoming/))
+    expect(titles()).toEqual(['Later'])
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks?tab=upcoming')
+    await userEvent.click(tab(/^No date/))
+    expect(titles()).toEqual(['Someday'])
+    await userEvent.click(tab(/^Done/))
+    expect(titles()).toEqual(['Finished'])
+  })
+
+  it('reads the tab from the URL and falls back to Today for an unknown one', () => {
+    show('/tasks?tab=nodate')
+    expect(titles()).toEqual(['Someday'])
+    cleanup()
+    show('/tasks?tab=bogus')
+    expect(titles()).toEqual(['Late', 'Now'])
+  })
+
+  it('a row shows Overdue, the estimate → limit chip and the priority', () => {
+    show()
+    const late = screen.getByRole('listitem', { name: 'Late' })
+    expect(within(late).getByText('Overdue')).toHaveClass('text-red-600')
+    expect(within(late).getByText('60 → 45 min')).toBeInTheDocument()
+    expect(within(late).getByLabelText('Priority: High')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'Now' })).getByText('Today')).toBeInTheDocument()
+  })
+
+  it('ticking a row calls setTaskDone with every known id, trashed included', async () => {
+    show()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Now' }))
+    expect(setTaskDone).toHaveBeenCalledTimes(1)
+    const [, t, done, ids] = vi.mocked(setTaskDone).mock.calls[0]
+    expect(t.id).toBe('Now')
+    expect(done).toBe(true)
+    expect([...ids].sort()).toEqual(fixture.map((f) => f.id).sort())
+  })
+
+  it('unticking a done task reopens it', async () => {
+    show('/tasks?tab=done')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Finished' }))
+    expect(vi.mocked(setTaskDone).mock.calls[0][2]).toBe(false)
+  })
+
+  it('a row link opens the editor keeping the tab, and Close returns to that tab', async () => {
+    show('/tasks?tab=upcoming')
+    await userEvent.click(screen.getByRole('link', { name: 'Later' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks/Later?tab=upcoming')
+    expect(screen.getByRole('complementary', { name: 'Task editor' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=upcoming$/)
+  })
+
+  it('an unknown task id renders no editor and does not redirect', () => {
+    show('/tasks/nope')
+    expect(screen.queryByRole('complementary', { name: 'Task editor' })).toBeNull()
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks/nope')
+  })
+})
+
+describe('TasksView open note', () => {
+  it('links a live page, says when it is in Trash, and shows nothing when the page is unknown', () => {
+    useTasksStore.setState({
+      tasks: [task('A', { pageId: 'p1' }), task('B', { pageId: 'p2' }), task('C', { pageId: 'p3' })],
+    })
+    usePagesStore.setState({ pages: [page('p1'), page('p2', { deletedAt: 3 })] })
+    show('/tasks?tab=nodate')
+    const a = screen.getByRole('listitem', { name: 'A' })
+    expect(within(a).getByRole('link', { name: 'Open note' })).toHaveAttribute('href', '/page/p1')
+    expect(within(screen.getByRole('listitem', { name: 'B' })).getByText('Note is in Trash')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'B' })).queryByRole('link', { name: 'Open note' })).toBeNull()
+    const c = screen.getByRole('listitem', { name: 'C' })
+    expect(within(c).queryByText('Open note')).toBeNull()
+    expect(within(c).queryByText('Note is in Trash')).toBeNull()
+  })
+})
+
+describe('TasksView quick add and empty state', () => {
+  it('Enter creates an undated task and says where it went', async () => {
+    show()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Add a task' }), '  Buy milk {Enter}')
+    expect(createTask).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({ title: 'Buy milk' })
+    expect(screen.getByRole('textbox', { name: 'Add a task' })).toHaveValue('')
+    expect(screen.getByText('Added to No date')).toBeInTheDocument()
+  })
+
+  it('the "Added to No date" note goes away after 3 seconds', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    show()
+    const input = screen.getByRole('textbox', { name: 'Add a task' })
+    fireEvent.change(input, { target: { value: 'Buy milk' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByText('Added to No date')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(2999))
+    expect(screen.getByText('Added to No date')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.queryByText('Added to No date')).toBeNull()
+  })
+
+  it('a blank title creates nothing', async () => {
+    show()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Add a task' }), '   {Enter}')
+    expect(createTask).not.toHaveBeenCalled()
+  })
+
+  it('shows no "No tasks" before the first server answer', () => {
+    useTasksStore.setState({ tasks: [], serverSynced: false })
+    show()
+    expect(screen.queryByText('No tasks')).toBeNull()
+  })
+
+  it('shows "No tasks" once the server has answered', () => {
+    useTasksStore.setState({ tasks: [], serverSynced: true })
+    show()
+    expect(screen.getByText('No tasks')).toBeInTheDocument()
+  })
+
+  it('offline with a cache, an empty tab says "No tasks" without waiting', () => {
+    vi.mocked(isOnline).mockReturnValue(false)
+    useTasksStore.setState({ tasks: [task('Someday')], serverSynced: false })
+    show()
+    expect(screen.getByText('No tasks')).toBeInTheDocument()
+  })
+})
+
+describe('useToday', () => {
+  it('flips at midnight on the 60 s tick', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date(2026, 11, 15, 23, 59, 30))
+    const { result } = renderHook(() => useToday())
+    expect(result.current).toBe('2026-12-15')
+    act(() => vi.advanceTimersByTime(60_000))
+    expect(result.current).toBe('2026-12-16')
+  })
+
+  it('updates when the page becomes visible on a new day', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(new Date(2026, 11, 15, 22, 0))
+    const { result } = renderHook(() => useToday())
+    vi.setSystemTime(new Date(2026, 11, 16, 8, 0))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(result.current).toBe('2026-12-16')
+  })
+})

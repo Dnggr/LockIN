@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
 import { getDeviceName, setDeviceName } from '../platform'
+import type { Prefs } from '../settings/prefsRepo'
+import { usePrefsStore } from '../settings/prefsStore'
 import { syncTracker } from '../sync/index'
 import { applyTheme, getTheme, type Theme } from './theme'
 
@@ -12,6 +14,8 @@ export function SettingsView() {
   const [theme, setTheme] = useState<Theme>(getTheme)
   const [device, setDevice] = useState(getDeviceName)
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const prefs = usePrefsStore((s) => s.prefs)
+  const setPrefs = usePrefsStore((s) => s.setPrefs)
 
   const onTheme = (t: Theme) => {
     setTheme(t)
@@ -38,6 +42,29 @@ export function SettingsView() {
           <option value="dark">Dark</option>
           <option value="light">Light</option>
           <option value="system">System</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Time limit
+        <select
+          className={field}
+          value={prefs.parkinsonPct}
+          onChange={(e) => setPrefs({ parkinsonPct: Number(e.target.value) as Prefs['parkinsonPct'] })}
+        >
+          <option value={50}>50% of estimate</option>
+          <option value={75}>75% of estimate</option>
+          <option value={100}>100% of estimate</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Week starts on
+        <select
+          className={field}
+          value={prefs.weekStart}
+          onChange={(e) => setPrefs({ weekStart: Number(e.target.value) as Prefs['weekStart'] })}
+        >
+          <option value={1}>Monday</option>
+          <option value={0}>Sunday</option>
         </select>
       </label>
       <label className="block text-sm">

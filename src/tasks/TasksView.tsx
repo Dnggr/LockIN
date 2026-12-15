@@ -1,0 +1,108 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { isOnline } from '../sync/index'
+import { TaskEditor } from './TaskEditor'
+import { TaskRow } from './TaskRow'
+import { createTask } from './tasksRepo'
+import { useTasksStore } from './tasksStore'
+import { bucket } from './taskModel'
+import { useToday } from './useToday'
+
+const TABS = [
+  { id: 'today', label: 'Today', key: 'today' },
+  { id: 'upcoming', label: 'Upcoming', key: 'upcoming' },
+  { id: 'nodate', label: 'No date', key: 'noDate' },
+  { id: 'done', label: 'Done', key: 'done' },
+] as const
+export type TabId = (typeof TABS)[number]['id']
+
+export function tabFrom(value: string | null): TabId {
+  return TABS.find((t) => t.id === value)?.id ?? 'today'
+}
+
+export function TasksView() {
+  const { id } = useParams()
+  const [search, setSearch] = useSearchParams()
+  const tab = tabFrom(search.get('tab'))
+  const today = useToday()
+  const tasks = useTasksStore((s) => s.tasks)
+  const serverSynced = useTasksStore((s) => s.serverSynced)
+  const buckets = useMemo(() => bucket(tasks, today), [tasks, today])
+  const [draft, setDraft] = useState('')
+  // Counts quick adds; non-zero shows the note. Each add restarts the 3 s timer.
+  const [added, setAdded] = useState(0)
+
+  useEffect(() => {
+    if (added === 0) return
+    const t = setTimeout(() => setAdded(0), 3000)
+    return () => clearTimeout(t)
+  }, [added])
+
+  const current = TABS.find((t) => t.id === tab)!
+  const list = buckets[current.key]
+  // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
+  const final = serverSynced || (tasks.length > 0 && !isOnline())
+
+  const quickAdd = () => {
+    const title = draft.trim()
+    if (!title) return
+    // R8: quick add is always undated; dates are set in the editor where the estimate rule applies.
+    createTask(useTasksStore.getState().ctx(), { title })
+    setDraft('')
+    setAdded((n) => n + 1)
+  }
+
+  return (
+    <div className="flex h-full">
+      <section className={`min-w-0 flex-1 overflow-y-auto ${id ? 'hidden md:block' : ''}`}>
+        <div className="mx-auto max-w-3xl px-6 py-8">
+          <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
+          <input
+            aria-label="Add a task"
+            placeholder="Add a task"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                quickAdd()
+              }
+            }}
+            className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
+          />
+          <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
+            {added > 0 && tab !== 'nodate' ? 'Added to No date' : ''}
+          </p>
+          <div role="tablist" aria-label="Task lists" className="mt-2 flex gap-1 border-b border-neutral-200 dark:border-neutral-800">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={t.id === tab}
+                onClick={() => setSearch({ tab: t.id })}
+                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
+                  t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+                }`}
+              >
+                {t.label} <span className="text-xs text-neutral-500">{buckets[t.key].length}</span>
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" aria-label={current.label}>
+            {list.length === 0 ? (
+              final ? <p className="py-6 text-neutral-500">No tasks</p> : null
+            ) : (
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {list.map((t) => (
+                  <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=${tab}`} />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
+      {id && <TaskEditor key={id} taskId={id} tab={tab} today={today} />}
+    </div>
+  )
+}
