@@ -135,6 +135,78 @@ describe('googleSignIn (loopback flow)', () => {
     expect(((await settled) as Error).message).toMatch(/invalid_grant/)
   })
 
+  it('ignores /favicon.ico and a wrong state, keeps waiting, then accepts the valid callback', async () => {
+    openExternal.mockResolvedValue(undefined)
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      if (!String(input).startsWith('https://oauth2.googleapis.com/token')) return realFetch(input, init)
+      return new Response(JSON.stringify({ id_token: 'tok' }), { status: 200 })
+    })
+    let done = false
+    const result = googleSignIn('cid', 'csecret').finally(() => {
+      done = true
+    })
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalled())
+    const authUrl = new URL(openExternal.mock.calls[0][0])
+    const base = authUrl.searchParams.get('redirect_uri')!
+
+    expect((await realFetch(`${base}/favicon.ico`)).status).toBe(404)
+    expect((await realFetch(`${base}/?code=x&state=wrong`)).status).toBe(404)
+    expect((await realFetch(`${base}/?code=x`)).status).toBe(404)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(done).toBe(false)
+
+    const ok = await realFetch(`${base}/?code=c&state=${authUrl.searchParams.get('state')}`)
+    expect(ok.status).toBe(200)
+    await expect(result).resolves.toEqual({ idToken: 'tok' })
+  })
+
+  it('rejects after 5 minutes and closes the server', async () => {
+    openExternal.mockResolvedValue(undefined)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const settled = googleSignIn('cid', 'csecret').catch((e: Error) => e)
+      await vi.waitFor(() => expect(openExternal).toHaveBeenCalled())
+      const base = new URL(openExternal.mock.calls[0][0]).searchParams.get('redirect_uri')!
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(((await settled) as Error).message).toMatch(/timed out/)
+      vi.useRealTimers()
+      await expect(realFetch(base)).rejects.toThrow()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives the token exchange a 30 s timeout and reports a timeout readably', async () => {
+    openExternal.mockResolvedValue(undefined)
+    let signal: AbortSignal | null | undefined
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      if (!String(input).startsWith('https://oauth2.googleapis.com/token')) return realFetch(input, init)
+      signal = init?.signal
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    })
+    const settled = googleSignIn('cid', 'csecret').catch((e: Error) => e)
+    await browserRedirect((u) => `code=c&state=${u.searchParams.get('state')}`)
+    const err = (await settled) as Error
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(err.message).toMatch(/timed out/i)
+    expect(err.message).not.toContain('csecret')
+  })
+
+  it('returns the same promise while a sign-in is in flight', async () => {
+    openExternal.mockResolvedValue(undefined)
+    const a = googleSignIn('cid', 'csecret')
+    const b = googleSignIn('cid', 'csecret')
+    expect(b).toBe(a)
+    const settled = a.catch((e: Error) => e)
+    await browserRedirect((u) => `error=access_denied&state=${u.searchParams.get('state')}`)
+    await settled
+    expect(openExternal).toHaveBeenCalledTimes(1)
+    openExternal.mockRejectedValue(new Error('no browser'))
+    const c = googleSignIn('cid', 'csecret')
+    expect(c).not.toBe(a)
+    await c.catch(() => undefined)
+  })
+
   it('rejects and closes the server when the browser cannot be opened', async () => {
     openExternal.mockRejectedValue(new Error('no browser'))
     await expect(googleSignIn('cid', 'csecret')).rejects.toThrow(/no browser/)

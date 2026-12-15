@@ -3,11 +3,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
+import { isAppUrl, resolveAppFile } from './appUrls'
 import { googleSignIn } from './googleAuth'
 
 const APP_ORIGIN = 'app://lockin/'
 const CLOSE_TIMEOUT_MS = 3000
-const devServerUrl = process.env.VITE_DEV_SERVER_URL
+// Packaged builds never load a dev server, whatever the environment says.
+const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL
 
 // A stable, secure, standard origin, so IndexedDB (Firestore's cache) and fetch work and the
 // storage location never changes between versions. Must run before `ready`.
@@ -26,10 +28,13 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.show()
-    mainWindow.focus()
+    // Can fire before the first window exists; wait for ready, then focus or create (never two).
+    void app.whenReady().then(() => {
+      if (!mainWindow) return createWindow()
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
+    })
   })
   app.whenReady().then(() => {
     serveDist()
@@ -43,14 +48,9 @@ if (!app.requestSingleInstanceLock()) {
 function serveDist(): void {
   const distDir = path.join(app.getAppPath(), 'dist')
   protocol.handle('app', async (request) => {
-    const url = new URL(request.url)
-    if (url.host !== 'lockin') return new Response('Not found', { status: 404 })
-    const rel = decodeURIComponent(url.pathname)
-    const file = path.normalize(path.join(distDir, rel === '/' ? 'index.html' : rel))
-    const inside = path.relative(distDir, file)
-    if (inside.startsWith('..') || path.isAbsolute(inside)) {
-      return new Response('Forbidden', { status: 403 })
-    }
+    const r = resolveAppFile(request.url, distDir)
+    if (r.status !== 200) return new Response(r.status === 403 ? 'Forbidden' : r.status === 400 ? 'Bad request' : 'Not found', { status: r.status })
+    const file = r.file
     try {
       return await net.fetch(pathToFileURL(file).toString())
     } catch {
@@ -64,11 +64,6 @@ function registerIpc(): void {
     event.returnValue = hostname()
   })
   ipcMain.handle('auth:google', () => googleSignIn(GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET))
-}
-
-function isAppUrl(url: string): boolean {
-  if (url.startsWith(APP_ORIGIN)) return true
-  return !!devServerUrl && url.startsWith(devServerUrl)
 }
 
 function openInBrowser(url: string): void {
@@ -96,7 +91,7 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url)) return
+    if (isAppUrl(url, devServerUrl)) return
     event.preventDefault()
     openInBrowser(url)
   })

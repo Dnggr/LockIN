@@ -6,6 +6,7 @@ import { shell } from 'electron'
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
 const TIMEOUT_MS = 5 * 60 * 1000
+const EXCHANGE_TIMEOUT_MS = 30_000
 const DONE_PAGE = 'You can close this tab and go back to LockIN.'
 
 function base64url(buf: Buffer): string {
@@ -54,18 +55,29 @@ async function exchangeCode(p: {
   verifier: string
   redirectUri: string
 }): Promise<{ idToken: string }> {
-  const res = await fetch(TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: p.clientId,
-      client_secret: p.clientSecret,
-      code: p.code,
-      code_verifier: p.verifier,
-      redirect_uri: p.redirectUri,
-      grant_type: 'authorization_code',
-    }).toString(),
-  })
+  let res: Response
+  try {
+    res = await fetch(TOKEN_ENDPOINT, {
+      method: 'POST',
+      signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: p.clientId,
+        client_secret: p.clientSecret,
+        code: p.code,
+        code_verifier: p.verifier,
+        redirect_uri: p.redirectUri,
+        grant_type: 'authorization_code',
+      }).toString(),
+    })
+  } catch (err) {
+    const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+    throw new Error(
+      timedOut
+        ? 'Google sign-in timed out while contacting Google. Check your connection and try again.'
+        : `Google sign-in could not reach Google: ${errorMessage(err)}`,
+    )
+  }
   const json = (await res.json().catch(() => ({}))) as {
     id_token?: string
     error?: string
@@ -85,6 +97,20 @@ async function exchangeCode(p: {
  * receives the code, which is exchanged with PKCE. The server is closed on every path.
  */
 export function googleSignIn(clientId: string, clientSecret: string): Promise<{ idToken: string }> {
+  // A second click while the browser flow is open joins the first one.
+  if (inFlight) return inFlight
+  const p = runSignIn(clientId, clientSecret)
+  inFlight = p
+  const clear = (): void => {
+    if (inFlight === p) inFlight = null
+  }
+  p.then(clear, clear)
+  return p
+}
+
+let inFlight: Promise<{ idToken: string }> | null = null
+
+function runSignIn(clientId: string, clientSecret: string): Promise<{ idToken: string }> {
   const { verifier, challenge } = createPkcePair()
   const state = base64url(randomBytes(16))
 
@@ -95,6 +121,11 @@ export function googleSignIn(clientId: string, clientSecret: string): Promise<{ 
       const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1')
       // Browsers also ask for /favicon.ico; only the root path is the redirect.
       if (reqUrl.pathname !== '/' || settled) {
+        res.writeHead(404).end()
+        return
+      }
+      // Anything without our state (stray local requests) is ignored; the flow keeps waiting.
+      if (reqUrl.searchParams.get('state') !== state) {
         res.writeHead(404).end()
         return
       }
