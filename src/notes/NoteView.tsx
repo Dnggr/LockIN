@@ -78,7 +78,7 @@ function OpenNote({ pageId }: { pageId: string }) {
         value={title}
         onChange={(e) => onTitle(e.target.value)}
       />
-      <NoteEditor content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} />
+      <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} />
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { EditorContent, Extension, useEditor, type JSONContent } from '@tiptap/react'
+import { EditorContent, Extension, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { TaskItem } from '@tiptap/extension-task-item'
 import { TaskList } from '@tiptap/extension-task-list'
 import { useEffect, useRef, useState } from 'react'
+import { createTask } from '../tasks/tasksRepo'
+import { useTasksStore } from '../tasks/tasksStore'
+import { LinkedTask, MAKE_TASK } from './linkedTask'
 import { contentBytes, NOTE_LIMIT_BYTES } from './pageModel'
 
 type SizeState = 'ok' | 'near' | 'full'
@@ -39,7 +41,7 @@ function sizeGuard({ isFull, onRejected }: GuardDeps) {
         new Plugin({
           key: new PluginKey('sizeGuard'),
           filterTransaction: (tr) => {
-            if (!tr.docChanged || tr.getMeta(STORED_CONTENT)) return true
+            if (!tr.docChanged || tr.getMeta(STORED_CONTENT) || tr.getMeta(MAKE_TASK)) return true
             const growth = tr.doc.content.size - tr.before.content.size
             if (growth <= 0) return true
             const ui = tr.getMeta('uiEvent')
@@ -57,6 +59,8 @@ function sizeGuard({ isFull, onRejected }: GuardDeps) {
 }
 
 interface Props {
+  /** The page this note is. Tasks made from its lines link back to it. */
+  pageId: string
   /** Stored content. A new value replaces the editor's doc unless it already matches. */
   content: string
   /** Bumped on every remote apply, so an apply whose value equals the previous prop still reaches the editor. */
@@ -65,7 +69,7 @@ interface Props {
   sizeState: SizeState
 }
 
-export function NoteEditor({ content, revision = 0, onChange, sizeState }: Props) {
+export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState }: Props) {
   // A change was refused for size: show the full banner until the next accepted change.
   const [rejected, setRejected] = useState(false)
   const fullRef = useRef(sizeState === 'full')
@@ -77,7 +81,12 @@ export function NoteEditor({ content, revision = 0, onChange, sizeState }: Props
     extensions: [
       StarterKit.configure({ link: { openOnClick: false } }),
       TaskList,
-      TaskItem.configure({ nested: true }),
+      LinkedTask.configure({
+        nested: true,
+        // Not awaited: the id is known at once and the write is queued. No user (store stopped): no task.
+        createTask: (title) =>
+          useTasksStore.getState().uid === null ? null : createTask(useTasksStore.getState().ctx(), { title, pageId }),
+      }),
       sizeGuard({ isFull: () => fullRef.current, onRejected: () => setRejected(true) }),
     ],
     content: parseContent(content),
@@ -86,6 +95,11 @@ export function NoteEditor({ content, revision = 0, onChange, sizeState }: Props
       setRejected(false)
       onChangeRef.current(JSON.stringify(e.getJSON()))
     },
+  })
+
+  const canMakeTask = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e ? e.isFocused && e.can().makeTask() : false),
   })
 
   useEffect(() => {
@@ -105,6 +119,19 @@ export function NoteEditor({ content, revision = 0, onChange, sizeState }: Props
           This note is close to the 500 KB limit.
         </p>
       )}
+      <div className="mb-2 flex gap-1 border-b border-neutral-200 pb-1 dark:border-neutral-800">
+        <button
+          type="button"
+          title="Make task (Ctrl+Shift+T)"
+          disabled={!canMakeTask}
+          // Keep the editor focused, or the button would disable itself before the click lands.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor?.commands.makeTask()}
+          className="rounded px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
+        >
+          Make task
+        </button>
+      </div>
       <EditorContent editor={editor} />
     </div>
   )
