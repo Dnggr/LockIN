@@ -1,0 +1,157 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
+
+vi.mock('../../src/firebase/app', () => ({ db: {} }))
+vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() } }))
+vi.mock('../../src/notes/pagesRepo', () => ({
+  savePage: vi.fn(),
+  listenLocalPages: vi.fn(),
+  listenRemoteChanges: vi.fn(),
+}))
+vi.mock('../../src/notes/versionsRepo', () => ({ saveVersion: vi.fn() }))
+
+import { savePage } from '../../src/notes/pagesRepo'
+import { usePagesStore } from '../../src/notes/pagesStore'
+import { autosaver } from '../../src/notes/autosaverInstance'
+import { NoteView } from '../../src/notes/NoteView'
+import type { Page } from '../../src/notes/pageModel'
+import type { Editor } from '@tiptap/react'
+
+// ProseMirror measures layout; jsdom has none.
+beforeAll(() => {
+  document.elementFromPoint = () => null
+  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+})
+
+const doc = (text: string) =>
+  JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+
+const page = (patch: Partial<Page> = {}): Page => ({
+  id: 'p1', title: 'Hello', content: doc('first'), parentId: null, order: 0,
+  updatedAt: 0, syncedAt: null, deletedAt: null, ...patch,
+})
+
+const setPage = (p: Page) => act(() => usePagesStore.setState({ pages: [p] }))
+const editorText = () => document.querySelector('.ProseMirror')?.textContent
+// TipTap attaches the editor to its root element.
+const editor = () => (document.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }).editor
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page()] })
+})
+afterEach(() => {
+  cleanup()
+  autosaver.dispose()
+  autosaver.flush() // drop anything pending so tests stay independent
+  vi.useRealTimers()
+})
+
+describe('NoteView', () => {
+  it('renders nothing when the page is missing', () => {
+    const { container } = render(<NoteView pageId="nope" />)
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('shows the stored title and content', () => {
+    render(<NoteView pageId="p1" />)
+    expect(screen.getByDisplayValue('Hello')).toBeTruthy()
+    expect(editorText()).toBe('first')
+  })
+
+  it('saves the title once 2000 ms after typing stops', () => {
+    render(<NoteView pageId="p1" />)
+    fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'New title' } })
+    vi.advanceTimersByTime(1999)
+    expect(savePage).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][1]).toBe('p1')
+    // Title edit must not wipe the body.
+    expect(vi.mocked(savePage).mock.calls[0][2]).toEqual({ title: 'New title', content: doc('first') })
+  })
+
+  it('mounting alone never saves', () => {
+    render(<NoteView pageId="p1" />)
+    vi.advanceTimersByTime(5000)
+    expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a store update while not dirty updates the editor and title', () => {
+    render(<NoteView pageId="p1" />)
+    setPage(page({ title: 'Remote title', content: doc('remote text') }))
+    expect(editorText()).toBe('remote text')
+    expect(screen.getByDisplayValue('Remote title')).toBeTruthy()
+    vi.advanceTimersByTime(5000)
+    expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a store update while dirty keeps the local text', () => {
+    render(<NoteView pageId="p1" />)
+    // isDirty is per page: a title edit makes the page dirty.
+    fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Local title' } })
+    setPage(page({ title: 'Remote title', content: doc('remote text') }))
+    expect(editorText()).toBe('first')
+    expect(screen.getByDisplayValue('Local title')).toBeTruthy()
+  })
+
+  it('empty content renders an empty editor', () => {
+    render(<NoteView pageId="p1" />)
+    setPage(page({ content: '' }))
+    expect(editorText()).toBe('')
+  })
+
+  it('shows the full banner at 500_000 bytes', () => {
+    const big = doc('a'.repeat(500_000))
+    usePagesStore.setState({ pages: [page({ content: big })] })
+    render(<NoteView pageId="p1" />)
+    expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
+  })
+
+  it('while full, typing is rejected but deleting works and nothing is dropped', () => {
+    const big = doc('a'.repeat(500_000))
+    usePagesStore.setState({ pages: [page({ content: big })] })
+    render(<NoteView pageId="p1" />)
+    const before = editor().getText().length
+    act(() => { editor().commands.insertContentAt(1, 'more') })
+    expect(editor().getText().length).toBe(before)
+    act(() => { editor().commands.deleteRange({ from: 1, to: 11 }) })
+    expect(editor().getText().length).toBe(before - 10)
+  })
+
+  it('typing in the editor marks the page dirty and saves the content', () => {
+    render(<NoteView pageId="p1" />)
+    act(() => { editor().commands.insertContentAt(1, 'typed ') })
+    setPage(page({ content: doc('remote text') }))
+    expect(editorText()).toBe('typed first')
+    vi.advanceTimersByTime(2000)
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(vi.mocked(savePage).mock.calls[0][2].content as string).content[0].content[0].text).toBe('typed first')
+  })
+
+  it('shows the near banner from 450_000 bytes', () => {
+    usePagesStore.setState({ pages: [page({ content: doc('a'.repeat(460_000)) })] })
+    render(<NoteView pageId="p1" />)
+    expect(screen.getByText('This note is close to the 500 KB limit.')).toBeTruthy()
+  })
+
+  it('closes the page on unmount, flushing pending edits', () => {
+    const { unmount } = render(<NoteView pageId="p1" />)
+    fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Bye' } })
+    unmount()
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][2]).toMatchObject({ title: 'Bye' })
+  })
+
+  it('switching pageId saves the pending edit to the old page', () => {
+    usePagesStore.setState({ pages: [page(), page({ id: 'p2', title: 'Second' })] })
+    const { rerender } = render(<NoteView pageId="p1" />)
+    fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'A edit' } })
+    rerender(<NoteView pageId="p2" />)
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][1]).toBe('p1')
+    expect(screen.getByDisplayValue('Second')).toBeTruthy()
+  })
+})

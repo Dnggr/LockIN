@@ -107,17 +107,25 @@ function toPage(snap: QueryDocumentSnapshot): Page {
 }
 
 /** All pages from the on-device cache only, deleted ones included. Never reads from the server itself. */
-export function listenLocalPages(ctx: RepoCtx, cb: (pages: Page[], hasPendingWrites: boolean) => void): Unsubscribe {
+export function listenLocalPages(
+  ctx: RepoCtx,
+  cb: (pages: Page[], hasPendingWrites: boolean) => void,
+  onError: (err: Error) => void = (err) => console.error('listenLocalPages failed', err),
+): Unsubscribe {
   return onSnapshot(
     pagesCol(ctx),
     { source: 'cache', includeMetadataChanges: true },
     (snap) => cb(snap.docs.map(toPage), snap.metadata.hasPendingWrites),
-    (err) => console.error('listenLocalPages failed', err),
+    onError,
   )
 }
 
 /** Pulls pages changed on the server since the cursor into the cache. Renders nothing. */
-export function listenRemoteChanges(ctx: RepoCtx, cursor: SyncCursor): Unsubscribe {
+export function listenRemoteChanges(
+  ctx: RepoCtx,
+  cursor: SyncCursor,
+  onError: (err: Error) => void = (err) => console.error('listenRemoteChanges failed', err),
+): Unsubscribe {
   const q = query(pagesCol(ctx), where('syncedAt', '>', cursor.get()))
   return onSnapshot(
     q,
@@ -131,6 +139,6 @@ export function listenRemoteChanges(ctx: RepoCtx, cursor: SyncCursor): Unsubscri
       }
       if (max) cursor.advance(max)
     },
-    (err) => console.error('listenRemoteChanges failed', err),
+    onError,
   )
 }
