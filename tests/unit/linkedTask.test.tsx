@@ -181,6 +181,15 @@ describe('Make task', () => {
     expect(blocks()).toEqual([p('one'), linkedItem('two', 't1')])
   })
 
+  it('works on a full note: the small conversion passes the size guard, so no task is left without its line', async () => {
+    await open(docOf(p('a'.repeat(500_000)), p('Send email')))
+    expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
+    cursorIn('Send')
+    act(() => { editor().commands.makeTask() })
+    expect(createTask).toHaveBeenCalledTimes(1)
+    expect(taskItems()[0].attrs?.taskId).toBe('t1')
+  })
+
   it('Enter at the end of a linked line starts an unlinked item', async () => {
     await open(docOf(linkedItem('Linked', 't1')), [task('t1')])
     act(() => { editor().commands.focus('end') })
