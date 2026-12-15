@@ -38,3 +38,14 @@ describe('firestore rules', () => {
     await assertFails(getDoc(doc(unauth, 'users/alice')))
   })
 })
+
+describe('tasks and prefs rules', () => {
+  it('second account cannot read first account tasks or prefs', async () => {
+    const alice = env.authenticatedContext('u1').firestore()
+    await assertSucceeds(setDoc(doc(alice, 'users/u1/tasks/x'), { title: 't' }))
+    await assertSucceeds(setDoc(doc(alice, 'users/u1/settings/prefs'), { parkinsonPct: 75 }))
+    const u2 = env.authenticatedContext('u2').firestore()
+    await assertFails(getDoc(doc(u2, 'users/u1/tasks/x')))
+    await assertFails(getDoc(doc(u2, 'users/u1/settings/prefs')))
+  })
+})

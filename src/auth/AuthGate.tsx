@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { usePagesStore } from '../notes/pagesStore'
+import { usePrefsStore } from '../settings/prefsStore'
+import { useTasksStore } from '../tasks/tasksStore'
 import { useAuthUser } from './authService'
 import { LoginScreen } from './LoginScreen'
 
@@ -16,16 +18,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Starts the pages store for the signed-in user. Children render only once start() has run,
+ * Starts the pages, tasks and prefs stores for the signed-in user. Children render only once start() has run,
  * so the sync badge never paints `Synced` before writes queued by an earlier session are known.
  * Until the first cache snapshot the tree is simply empty.
  */
 function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
   const [started, setStarted] = useState(false)
   useLayoutEffect(() => {
-    const stop = usePagesStore.getState().start(uid)
+    const stops = [
+      usePagesStore.getState().start(uid),
+      useTasksStore.getState().start(uid),
+      usePrefsStore.getState().start(uid),
+    ]
     setStarted(true)
-    return stop
+    return () => stops.forEach((stop) => stop())
   }, [uid])
   return started ? <>{children}</> : null
 }
