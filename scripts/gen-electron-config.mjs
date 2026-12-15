@@ -27,7 +27,7 @@ const missing = KEYS.filter((k) => !values[k])
 if (missing.length) {
   console.error(
     `gen-electron-config: missing ${missing.join(' and ')} in .env.local.\n` +
-      'Create a Google OAuth client of type "Desktop app" (docs: README, prerequisite P3) and add both keys.',
+      'Create a Google OAuth client of type "Desktop app" (see docs/SETUP.md, prerequisite P3) and add both keys.',
   )
   process.exit(1)
 }

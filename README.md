@@ -4,11 +4,11 @@ Notes, tasks, calendar, health and motivation in one app that works offline.
 You can write with no internet; changes upload by themselves when the connection
 comes back and appear on your other devices.
 
-> **Status: Phase 1 in progress.** Login, nested notes, autosave, sync status,
-> Trash and Settings work today **in a web browser**. The Windows/Linux desktop
-> installers and the Android app (`.apk`) are not built yet: they come later in
-> Phase 1 (see `docs/superpowers/plans/2026-12-15-phase1-offline-core.md`).
-> Until then, you run LockIN from source with the steps below.
+> **Status: Phase 1 nearly done.** Login, nested notes, autosave, sync status,
+> Trash and Settings work in a web browser and in the **Linux desktop app**
+> (`.deb` and `.AppImage`, built with `npm run dist:linux`; see `docs/SETUP.md`).
+> The Android app (`.apk`) and the Windows installer are not built yet: Android
+> comes at the end of Phase 1, Windows in Phase 6.
 
 ---
 
