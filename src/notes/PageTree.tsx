@@ -1,0 +1,295 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
+import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
+import { createPage, savePage, trashPage } from './pagesRepo'
+import { usePagesStore } from './pagesStore'
+
+export const pageLabel = (p: Page) => p.title || 'Untitled'
+
+/**
+ * New order for `activeId` dropped on `overId` within one sibling list, or null when nothing
+ * should be written. Only the moved page changes. When the neighbours are too close for a
+ * number between them (no rebalance in Phase 1) the move is skipped with a warning.
+ */
+export function siblingDropOrder(siblings: Page[], activeId: string, overId: string): number | null {
+  const from = siblings.findIndex((p) => p.id === activeId)
+  const to = siblings.findIndex((p) => p.id === overId)
+  if (from < 0 || to < 0 || from === to) return null
+  const moved = arrayMove(siblings, from, to)
+  const prev = moved[to - 1]
+  const next = moved[to + 1]
+  const order = orderBetween(prev?.order ?? null, next?.order ?? null)
+  if ((prev && order === prev.order) || (next && order === next.order)) {
+    console.warn('Page order precision exhausted; move skipped', activeId)
+    return null
+  }
+  return order
+}
+
+/** Creates a root page after the last one and opens it. */
+export function useNewRootPage(): () => void {
+  const navigate = useNavigate()
+  return () => {
+    const { pages, ctx } = usePagesStore.getState()
+    const roots = buildTree(pages)
+    const last = roots[roots.length - 1]?.page
+    const id = createPage(ctx(), { parentId: null, order: orderBetween(last?.order ?? null, null) })
+    navigate(`/page/${id}`)
+  }
+}
+
+interface Menu { id: string }
+
+export function PageTree() {
+  const pages = usePagesStore((s) => s.pages)
+  const tree = useMemo(() => buildTree(pages), [pages])
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const newRootPage = useNewRootPage()
+
+  const sensors = useSensors(
+    // A small distance keeps clicks on links and buttons working.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menu])
+
+  const toggle = (id: string) =>
+    setCollapsed((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+
+  const addSubpage = (node: TreeNode) => {
+    const last = node.children[node.children.length - 1]?.page
+    const id = createPage(usePagesStore.getState().ctx(), {
+      parentId: node.page.id,
+      order: orderBetween(last?.order ?? null, null),
+    })
+    setCollapsed((s) => {
+      const n = new Set(s)
+      n.delete(node.page.id)
+      return n
+    })
+    navigate(`/page/${id}`)
+  }
+
+  const moveToTrash = (id: string) => {
+    setMenu(null)
+    const { pages: all, ctx } = usePagesStore.getState()
+    const page = all.find((p) => p.id === id)
+    if (!page || page.deletedAt !== null) return
+    trashPage(ctx(), all, id)
+    const open = matchPath('/page/:id', location.pathname)?.params.id
+    if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/')
+  }
+
+  const siblingsOf = (parentId: string | null): Page[] | null => {
+    if (parentId === null) return tree.map((n) => n.page)
+    const find = (nodes: TreeNode[]): TreeNode | null => {
+      for (const n of nodes) {
+        if (n.page.id === parentId) return n
+        const hit = find(n.children)
+        if (hit) return hit
+      }
+      return null
+    }
+    return find(tree)?.children.map((n) => n.page) ?? null
+  }
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const byId = new Map(pages.map((p) => [p.id, p]))
+    const a = byId.get(String(active.id))
+    const o = byId.get(String(over.id))
+    // Within the same parent only.
+    if (!a || !o || a.parentId !== o.parentId) return
+    const siblings = siblingsOf(a.parentId)
+    if (!siblings) return
+    const order = siblingDropOrder(siblings, a.id, o.id)
+    if (order === null) return
+    savePage(usePagesStore.getState().ctx(), a.id, { order })
+  }
+
+  const renderList = (nodes: TreeNode[], depth: number) => (
+    <SortableContext items={nodes.map((n) => n.page.id)} strategy={verticalListSortingStrategy}>
+      <ul role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Pages' : undefined}>
+        {nodes.map((node) => (
+          <Row
+            key={node.page.id}
+            node={node}
+            depth={depth}
+            expanded={!collapsed.has(node.page.id)}
+            menuOpen={menu?.id === node.page.id}
+            onToggle={() => toggle(node.page.id)}
+            onAdd={() => addSubpage(node)}
+            onMenu={() => setMenu({ id: node.page.id })}
+            onCloseMenu={() => setMenu(null)}
+            onTrash={() => moveToTrash(node.page.id)}
+          >
+            {node.children.length > 0 && !collapsed.has(node.page.id) && renderList(node.children, depth + 1)}
+          </Row>
+        ))}
+      </ul>
+    </SortableContext>
+  )
+
+  return (
+    <div className="text-sm">
+      <div className="flex items-center justify-between px-3 py-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Notes</h2>
+        <button
+          type="button"
+          aria-label="New page"
+          title="New page"
+          onClick={newRootPage}
+          className="rounded px-1.5 text-lg leading-none text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          +
+        </button>
+      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        {renderList(tree, 0)}
+      </DndContext>
+    </div>
+  )
+}
+
+interface RowProps {
+  node: TreeNode
+  depth: number
+  expanded: boolean
+  menuOpen: boolean
+  onToggle(): void
+  onAdd(): void
+  onMenu(): void
+  onCloseMenu(): void
+  onTrash(): void
+  children?: ReactNode
+}
+
+// Hidden until hover on pointer devices; always visible on phones (no hover there).
+const HOVER_ONLY = 'md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100'
+const ICON_BTN =
+  'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
+
+function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, children }: RowProps) {
+  const { page } = node
+  const label = pageLabel(page)
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: page.id,
+  })
+  const style: CSSProperties = {
+    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+    transition,
+    opacity: isDragging ? 0.5 : undefined,
+  }
+  const hasChildren = node.children.length > 0
+
+  return (
+    <li ref={setNodeRef} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
+      <div
+        className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800/70"
+        style={{ paddingLeft: depth * 14 + 4 }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          onMenu()
+        }}
+      >
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          aria-label={`Reorder ${label}`}
+          className={`${ICON_BTN} cursor-grab ${HOVER_ONLY}`}
+          {...attributes}
+          {...listeners}
+        >
+          ⋮⋮
+        </button>
+        {hasChildren ? (
+          <button
+            type="button"
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
+            onClick={onToggle}
+            className={ICON_BTN}
+          >
+            <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}>›</span>
+          </button>
+        ) : (
+          <span className="h-6 w-6 shrink-0" />
+        )}
+        <NavLink
+          to={`/page/${page.id}`}
+          className={({ isActive }) =>
+            `min-w-0 flex-1 truncate rounded px-1 py-1 ${
+              isActive ? 'font-medium text-neutral-900 dark:text-white' : 'text-neutral-700 dark:text-neutral-300'
+            } ${page.title ? '' : 'italic text-neutral-500'}`
+          }
+        >
+          {label}
+        </NavLink>
+        <button type="button" aria-label={`Add subpage to ${label}`} title="Add subpage" onClick={onAdd} className={`${ICON_BTN} ${HOVER_ONLY}`}>
+          +
+        </button>
+        <button
+          type="button"
+          aria-label={`More actions for ${label}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={onMenu}
+          className={`${ICON_BTN} ${HOVER_ONLY}`}
+        >
+          …
+        </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={onCloseMenu} onContextMenu={(e) => { e.preventDefault(); onCloseMenu() }} />
+            <div
+              role="menu"
+              className="absolute right-1 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                autoFocus
+                onClick={onTrash}
+                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-neutral-100 dark:text-red-400 dark:hover:bg-neutral-800"
+              >
+                Move to Trash
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      {children}
+    </li>
+  )
+}

@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+
+vi.mock('../../src/firebase/app', () => ({ db: {} }))
+vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() } }))
+vi.mock('../../src/notes/pagesRepo', () => ({
+  createPage: vi.fn(() => 'new-id'),
+  savePage: vi.fn(),
+  trashPage: vi.fn(),
+  restorePage: vi.fn(),
+  listenLocalPages: vi.fn(),
+  listenRemoteChanges: vi.fn(),
+}))
+
+import { createPage, trashPage } from '../../src/notes/pagesRepo'
+import { usePagesStore } from '../../src/notes/pagesStore'
+import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
+import type { Page } from '../../src/notes/pageModel'
+
+const page = (id: string, patch: Partial<Page> = {}): Page => ({
+  id, title: id.toUpperCase(), content: '', parentId: null, order: 1000,
+  updatedAt: 0, syncedAt: null, deletedAt: null, ...patch,
+})
+
+const fixture: Page[] = [
+  page('a', { title: 'Alpha', order: 1000 }),
+  page('b', { title: 'Beta', order: 2000 }),
+  page('a1', { title: 'Alpha child', parentId: 'a', order: 1000 }),
+  page('a2', { title: 'Alpha child two', parentId: 'a', order: 2000 }),
+  page('a1x', { title: 'Grandchild', parentId: 'a1', order: 1000 }),
+  page('gone', { title: 'Gone', deletedAt: 5 }),
+]
+
+function Where() {
+  return <div data-testid="where">{useLocation().pathname}</div>
+}
+
+function renderTree(path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="*" element={<><PageTree /><Where /></>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  usePagesStore.setState({ uid: 'u1', loaded: true, pages: fixture })
+})
+afterEach(cleanup)
+
+describe('PageTree', () => {
+  it('renders nested titles, not trashed ones', () => {
+    renderTree()
+    for (const t of ['Alpha', 'Beta', 'Alpha child', 'Alpha child two', 'Grandchild']) {
+      expect(screen.getByRole('link', { name: t })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('link', { name: 'Gone' })).toBeNull()
+  })
+
+  it('collapse hides children, expand shows them again', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse Alpha' }))
+    expect(screen.queryByRole('link', { name: 'Alpha child' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Expand Alpha' }))
+    expect(screen.getByRole('link', { name: 'Alpha child' })).toBeInTheDocument()
+  })
+
+  it('+ on a page creates a subpage after its last child and opens it', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'Add subpage to Alpha' }))
+    expect(createPage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createPage).mock.calls[0][1]).toEqual({ parentId: 'a', order: 3000 })
+    expect(screen.getByTestId('where')).toHaveTextContent('/page/new-id')
+  })
+
+  it('+ on a page without children uses the first order', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'Add subpage to Beta' }))
+    expect(vi.mocked(createPage).mock.calls[0][1]).toEqual({ parentId: 'b', order: 1000 })
+  })
+
+  it('New page creates a root page after the last root', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'New page' }))
+    expect(vi.mocked(createPage).mock.calls[0][1]).toEqual({ parentId: null, order: 3000 })
+    expect(screen.getByTestId('where')).toHaveTextContent('/page/new-id')
+  })
+
+  it('Move to Trash calls trashPage with that id', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha child' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
+    expect(trashPage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(trashPage).mock.calls[0][1]).toBe(fixture)
+    expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('a1')
+  })
+
+  it('right-click opens the same menu', async () => {
+    renderTree()
+    await userEvent.pointer({ keys: '[MouseRight]', target: screen.getByRole('link', { name: 'Beta' }) })
+    const menu = screen.getByRole('menu')
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Move to Trash' }))
+    expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('b')
+  })
+
+  it('trashing the open page goes home', async () => {
+    renderTree('/page/a1x')
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/)
+  })
+
+  it('trashing another page keeps the open one', async () => {
+    renderTree('/page/b')
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/page/b')
+  })
+})
+
+describe('siblingDropOrder', () => {
+  const sibs = [page('x', { order: 1000 }), page('y', { order: 2000 }), page('z', { order: 3000 })]
+
+  it('moving down places the page between its new neighbours', () => {
+    expect(siblingDropOrder(sibs, 'x', 'y')).toBe(2500)
+  })
+  it('moving to the top goes before the first', () => {
+    expect(siblingDropOrder(sibs, 'z', 'x')).toBe(0)
+  })
+  it('moving to the end goes after the last', () => {
+    expect(siblingDropOrder(sibs, 'x', 'z')).toBe(4000)
+  })
+  it('a drop on itself or outside the siblings writes nothing', () => {
+    expect(siblingDropOrder(sibs, 'x', 'x')).toBeNull()
+    expect(siblingDropOrder(sibs, 'x', 'other')).toBeNull()
+  })
+  it('exhausted precision writes nothing', () => {
+    const tight = [page('p', { order: 1 }), page('q', { order: 1 + Number.EPSILON }), page('r', { order: 5 })]
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(siblingDropOrder(tight, 'r', 'q')).toBeNull()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})

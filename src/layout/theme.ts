@@ -1,0 +1,35 @@
+export type Theme = 'dark' | 'light' | 'system'
+
+export const THEME_KEY = 'lockin.theme'
+const THEMES: readonly Theme[] = ['dark', 'light', 'system']
+
+export function getTheme(): Theme {
+  const saved = localStorage.getItem(THEME_KEY)
+  return THEMES.includes(saved as Theme) ? (saved as Theme) : 'dark'
+}
+
+const systemQuery = () =>
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+
+function paint(t: Theme) {
+  const dark = t === 'dark' || (t === 'system' && (systemQuery()?.matches ?? true))
+  document.documentElement.classList.toggle('dark', dark)
+}
+
+/** Stores the choice and applies it. */
+export function applyTheme(t: Theme): void {
+  localStorage.setItem(THEME_KEY, t)
+  paint(t)
+}
+
+/** Applies the stored theme (dark by default) and follows the OS while it is `system`. */
+export function initTheme(): () => void {
+  paint(getTheme())
+  const q = systemQuery()
+  if (!q) return () => {}
+  const onChange = () => {
+    if (getTheme() === 'system') paint('system')
+  }
+  q.addEventListener('change', onChange)
+  return () => q.removeEventListener('change', onChange)
+}

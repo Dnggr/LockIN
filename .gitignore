@@ -9,3 +9,7 @@ release
 android/app/google-services.json
 *.log
 .DS_Store
+test-results
+playwright-report
+blob-report
+playwright/.cache

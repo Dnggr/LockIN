@@ -1,12 +1,15 @@
 import { HashRouter } from 'react-router'
-
-// Dark is the default theme. Task 9 replaces this with theme.ts.
-document.documentElement.classList.add('dark')
+import { AuthGate } from './auth/AuthGate'
+import { AppShell } from './layout/AppShell'
 
 export default function App() {
+  // No startTransition for route changes: in a transition, store updates keep restarting the
+  // render, so the previous note stayed on screen (and took typing) after the URL had changed.
   return (
-    <HashRouter>
-      <div>LockIN</div>
+    <HashRouter useTransitions={false}>
+      <AuthGate>
+        <AppShell />
+      </AuthGate>
     </HashRouter>
   )
 }

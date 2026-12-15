@@ -1,0 +1,116 @@
+import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
+import { NoteView } from '../notes/NoteView'
+import { PageTree, useNewRootPage } from '../notes/PageTree'
+import { usePagesStore } from '../notes/pagesStore'
+import { TrashView } from '../notes/TrashView'
+import { syncTracker } from '../sync/index'
+import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
+import { SettingsView } from './SettingsView'
+
+function Badge() {
+  const status = useSyncStatus(syncTracker)
+  return (
+    <div aria-label="Sync status">
+      <SyncBadge status={status} onRetry={() => syncTracker.retry()} />
+    </div>
+  )
+}
+
+const navItem = ({ isActive }: { isActive: boolean }) =>
+  `block rounded px-3 py-1.5 text-sm ${
+    isActive
+      ? 'bg-neutral-200 font-medium text-neutral-900 dark:bg-neutral-800 dark:text-white'
+      : 'text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800'
+  }`
+
+function Home() {
+  const hasPages = usePagesStore((s) => s.pages.some((p) => p.deletedAt === null))
+  const newRootPage = useNewRootPage()
+  return (
+    <>
+      {/* Phone: the Notes tab is the tree itself. */}
+      <div className="p-2 md:hidden">
+        <PageTree />
+      </div>
+      <div className="flex flex-col items-center justify-center px-6 py-16 md:h-full">
+        {hasPages ? (
+          <p className="hidden text-neutral-500 md:block">Pick a page from the sidebar.</p>
+        ) : (
+          <button
+            type="button"
+            onClick={newRootPage}
+            className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500"
+          >
+            Create your first page
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
+function PageRoute() {
+  const { id } = useParams()
+  return id ? <NoteView pageId={id} /> : null
+}
+
+/** Phone only: what the desktop sidebar holds below the tree. */
+function More() {
+  return (
+    <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
+      <h1 className="text-2xl font-bold">More</h1>
+      <nav className="space-y-1">
+        <NavLink to="/trash" className={navItem}>Trash</NavLink>
+        <NavLink to="/settings" className={navItem}>Settings</NavLink>
+      </nav>
+      <div className="px-3">
+        <Badge />
+      </div>
+    </div>
+  )
+}
+
+export function AppShell() {
+  return (
+    <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+      <aside
+        aria-label="Sidebar"
+        className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:flex dark:border-neutral-800 dark:bg-neutral-900/60"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <PageTree />
+        </div>
+        <nav className="space-y-0.5 border-t border-neutral-200 p-2 dark:border-neutral-800">
+          <NavLink to="/trash" className={navItem}>Trash</NavLink>
+          <NavLink to="/settings" className={navItem}>Settings</NavLink>
+        </nav>
+        <div className="border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <Badge />
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 overflow-y-auto pb-14 md:pb-0">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/page/:id" element={<PageRoute />} />
+          <Route path="/trash" element={<TrashView />} />
+          <Route path="/settings" element={<SettingsView />} />
+          <Route path="/more" element={<More />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+
+      <nav
+        aria-label="Bottom bar"
+        className="fixed inset-x-0 bottom-0 flex h-14 border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
+      >
+        <NavLink to="/" end className={({ isActive }) => `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`}>
+          Notes
+        </NavLink>
+        <NavLink to="/more" className={({ isActive }) => `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`}>
+          More
+        </NavLink>
+      </nav>
+    </div>
+  )
+}

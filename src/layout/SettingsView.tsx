@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { signOutAndClear } from '../auth/authService'
+import { LogoutDialog } from '../auth/LogoutDialog'
+import { getDeviceName, setDeviceName } from '../platform'
+import { syncTracker } from '../sync/index'
+import { applyTheme, getTheme, type Theme } from './theme'
+
+const field =
+  'mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
+
+export function SettingsView() {
+  const [theme, setTheme] = useState<Theme>(getTheme)
+  const [device, setDevice] = useState(getDeviceName)
+  const [confirmLogout, setConfirmLogout] = useState(false)
+
+  const onTheme = (t: Theme) => {
+    setTheme(t)
+    applyTheme(t)
+  }
+
+  const onDeviceBlur = () => {
+    const name = device.trim()
+    if (name) setDeviceName(name)
+    setDevice(getDeviceName())
+  }
+
+  const logOut = () => {
+    if (syncTracker.hasUnsynced()) setConfirmLogout(true)
+    else void signOutAndClear()
+  }
+
+  return (
+    <div className="mx-auto max-w-xl space-y-6 px-6 py-8">
+      <h1 className="text-2xl font-bold">Settings</h1>
+      <label className="block text-sm">
+        Theme
+        <select className={field} value={theme} onChange={(e) => onTheme(e.target.value as Theme)}>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+          <option value="system">System</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Device name
+        <input className={field} value={device} onChange={(e) => setDevice(e.target.value)} onBlur={onDeviceBlur} />
+        <span className="mt-1 block text-xs text-neutral-500">Shown on the history copies saved from this device.</span>
+      </label>
+      <button
+        type="button"
+        onClick={logOut}
+        className="rounded border border-red-500 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+      >
+        Log out
+      </button>
+      {confirmLogout && <LogoutDialog onCancel={() => setConfirmLogout(false)} onDiscard={() => void signOutAndClear()} />}
+    </div>
+  )
+}

@@ -8,10 +8,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run tests/unit",
-    "test:emu": "firebase emulators:exec --project demo-lockin --only firestore,auth \"vitest run --passWithNoTests tests/rules tests/emulator\""
+    "test:emu": "firebase emulators:exec --project demo-lockin --only firestore,auth \"vitest run --passWithNoTests tests/rules tests/emulator\"",
+    "test:e2e": "vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth \"playwright test\""
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tiptap/extension-task-item": "^3.35.2",
     "@tiptap/extension-task-list": "^3.35.2",
@@ -27,6 +30,7 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
