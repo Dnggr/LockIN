@@ -71,7 +71,7 @@ export function useCanGoBack(): boolean {
   const location = useLocation()
   return location.key !== 'default' && !(location.state as { noBack?: boolean } | null)?.noBack
 }
-export const replaceState = (canGoBack: boolean) => ({ noBack: !canGoBack })
+export const replaceState = (canGoBack: boolean, created = false) => ({ noBack: !canGoBack, created })
 
 /** Close: back to where the user came from, or to the list when the editor was opened directly. */
 function useClose(tab: string) {
@@ -85,24 +85,28 @@ function useClose(tab: string) {
 
 export function TaskEditor({ taskId, tab, today, newDeadline = null }: { taskId: string; tab: string; today: DateStr; newDeadline?: string | null }) {
   const task = useTasksStore((s) => s.tasks.find((t) => t.id === taskId && t.deletedAt === null))
+  // Just deleted here: the task leaves the store before the route does; do not flash "not found".
+  const [leaving, setLeaving] = useState(false)
+  // Just created by Save: the store gets it a moment after the route changes.
+  const created = Boolean((useLocation().state as { created?: boolean } | null)?.created)
   if (taskId === NEW_TASK_ID) {
     return <EditorForm task={blankTask(validDate(newDeadline) ? newDeadline : null, today)} tab={tab} today={today} isNew />
   }
-  if (!task) return <MissingTask tab={tab} />
-  return <EditorForm task={task} tab={tab} today={today} />
+  if (!task) return <MissingTask tab={tab} quiet={leaving || created} />
+  return <EditorForm task={task} tab={tab} today={today} onLeave={() => setLeaving(true)} />
 }
 
 /** Calendar and notes deep-link here before the cache loads: say "not found" only once that is final. */
-function MissingTask({ tab }: { tab: string }) {
+function MissingTask({ tab, quiet }: { tab: string; quiet: boolean }) {
   const close = useClose(tab)
-  const final = useTasksStore((s) => s.serverSynced || (s.tasks.length > 0 && !isOnline()))
+  const final = useTasksStore((s) => s.serverSynced || (s.tasks.length > 0 && !isOnline())) && !quiet
   return (
     <aside
       aria-label="Missing task"
       className="w-full shrink-0 border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
     >
-      <div className="flex items-center justify-between px-6 py-6">
-        <h2 className="text-lg font-semibold">{final ? 'Task not found' : ''}</h2>
+      <div className={`flex items-center px-6 py-6 ${final ? 'justify-between' : 'justify-end'}`}>
+        {final && <h2 className="text-lg font-semibold">Task not found</h2>}
         <button type="button" onClick={close} className={button}>Close</button>
       </div>
     </aside>
@@ -117,7 +121,7 @@ const storedOf = (t: Task): Stored => ({
 })
 type DateKey = 'deadline' | 'targetDate'
 
-function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: string; today: DateStr; isNew?: boolean }) {
+function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; tab: string; today: DateStr; isNew?: boolean; onLeave?: () => void }) {
   const navigate = useNavigate()
   const canGoBack = useCanGoBack()
   const goBack = useClose(tab)
@@ -166,12 +170,23 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
   const setLimitError = (b: boolean) => { errRef.current.limit = b; setLimitErrorState(b) }
   const setCustomError = (b: boolean) => { errRef.current.custom = b; setCustomErrorState(b) }
 
+  // The pending patch (see flush below): title, notes, priority, repeat, and the draft keys the user changed.
+  const pending = useRef<Partial<TaskInput>>({})
+  const draftKeys = useRef(new Set<DraftKey>())
+
   // Another device changed the task: take its value for every field the user has not changed here.
   const stored = storedOf(task)
   if (!isNew && (Object.keys(stored) as (keyof Stored)[]).some((k) => stored[k] !== seen[k])) {
     const changed = (k: keyof Stored) => stored[k] !== seen[k]
-    if (changed('title') && title === seen.title && !titleError) setTitle(stored.title)
-    if (changed('notes') && notes === seen.notes) setNotes(stored.notes)
+    // A pending value equal to the old stored one (typed, then undone) must not write it back.
+    if (changed('title') && title === seen.title && !titleError) {
+      setTitle(stored.title)
+      delete pending.current.title
+    }
+    if (changed('notes') && notes === seen.notes) {
+      setNotes(stored.notes)
+      delete pending.current.notes
+    }
     const dirty: Record<DraftKey, boolean> = {
       deadline: rawDate.deadline !== undefined,
       targetDate: rawDate.targetDate !== undefined,
@@ -211,8 +226,6 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
   // when the page is hidden, and by flushAll (logout, desktop close). Title and notes are written
   // as typed; the R7 draft fields only once the whole draft is valid, and only those the user
   // changed (plus a limit or target that followed them) and that differ from the stored task.
-  const pending = useRef<Partial<TaskInput>>({})
-  const draftKeys = useRef(new Set<DraftKey>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const flush = useRef(() => {})
   flush.current = () => {
@@ -227,12 +240,13 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
     if (draftKeys.current.size > 0 && !blocked && validateTask({ ...d, title: 'title' }) === null) {
       for (const k of draftKeys.current) if (d[k] !== t[k]) Object.assign(patch, { [k]: d[k] })
       draftKeys.current.clear()
-      // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
-      const deadline = 'deadline' in patch ? patch.deadline : t.deadline
-      const targetDate = 'targetDate' in patch ? patch.targetDate : t.targetDate
-      if (deadline === null && targetDate === null && t.repeat !== 'none' && !('repeat' in patch)) patch.repeat = 'none'
     }
-    if (Object.keys(patch).length > 0) updateTask(ctx(), t.id, patch)
+    if (Object.keys(patch).length === 0) return
+    // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
+    const deadline = 'deadline' in patch ? patch.deadline : t.deadline
+    const targetDate = 'targetDate' in patch ? patch.targetDate : t.targetDate
+    if (deadline === null && targetDate === null && (patch.repeat ?? t.repeat) !== 'none') patch.repeat = 'none'
+    updateTask(ctx(), t.id, patch)
   }
   const schedule = () => {
     if (timer.current !== null) clearTimeout(timer.current)
@@ -357,6 +371,7 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
 
   const onDelete = () => {
     flush.current()
+    onLeave?.()
     trashTask(ctx(), task.id)
     goBack()
   }
@@ -373,10 +388,12 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
       repeat: hasDate ? extra.repeat : 'none',
       ...draft,
     })
-    navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack) })
+    navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack, true) })
   }
 
-  const hasDate = isNew ? draft.deadline !== null || draft.targetDate !== null : task.deadline !== null || task.targetDate !== null
+  // Repeat needs a date both in the draft and (for a saved task) in what a flush would leave stored.
+  const draftHasDate = draft.deadline !== null || draft.targetDate !== null
+  const hasDate = isNew ? draftHasDate : draftHasDate && (task.deadline !== null || task.targetDate !== null)
   const suggested = !targetTouched && draft.targetDate !== null
 
   return (
@@ -494,7 +511,7 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
           <select
             id={ids.repeat}
             className={field}
-            value={isNew ? (hasDate ? extra.repeat : 'none') : task.repeat}
+            value={hasDate ? (isNew ? extra.repeat : task.repeat) : 'none'}
             disabled={!hasDate}
             onChange={(e) => {
               const repeat = e.target.value as Repeat

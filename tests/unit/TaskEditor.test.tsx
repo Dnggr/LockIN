@@ -360,6 +360,27 @@ describe('TaskEditor', () => {
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=done$/)
   })
 
+  it('clearing the last date disables Repeat at once, before the write, and a flush never leaves a repeat without a date', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open(task({ deadline: addDays(today, 3), estimateMin: 25, limitMin: 19, repeat: 'weekly' }))
+    setDate('Deadline', '')
+    expect(screen.getByLabelText('Repeat')).toBeDisabled()
+    flushAll()
+    expect(lastPatch()).toEqual({ deadline: null, repeat: 'none' })
+  })
+
+  it('a remote title change drops a pending local title that went back to the stored one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const t = task({ title: 'Mine' })
+    open(t)
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine 2' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine' } })
+    act(() => useTasksStore.setState({ tasks: [{ ...t, title: 'Theirs' }] }))
+    expect(screen.getByLabelText('Title')).toHaveValue('Theirs')
+    act(() => vi.advanceTimersByTime(2000))
+    expect(updateTask).not.toHaveBeenCalled()
+  })
+
   it('Close and Delete go back when there is in-app history', async () => {
     const at = (path: string) => {
       act(() => useTasksStore.setState({ tasks: [task()] }))
@@ -452,6 +473,9 @@ describe('TaskEditor', () => {
         title: 'Plan trip', deadline, targetDate: addDays(today, 5), estimateMin: 60, limitMin: 45,
       })
       expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\/new-task/)
+      // The new task reaches the store a moment later: no "Task not found" flash meanwhile.
+      expect(screen.queryByText('Task not found')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
     })
 
     it('opened directly, Save then Close reaches the list (the replaced entry has no history)', async () => {
