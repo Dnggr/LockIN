@@ -62,6 +62,8 @@ function commitPatches(ctx: RepoCtx, patches: Array<[string, DocumentData]>): vo
 /** Trashes the page and its live descendants with one shared deletedAt. Already-trashed descendants keep theirs. */
 export function trashPage(ctx: RepoCtx, pages: Page[], id: string): void {
   const byId = new Map(pages.map((p) => [p.id, p]))
+  // Re-stamping a trashed page would split it from the children trashed with it.
+  if ((byId.get(id)?.deletedAt ?? null) !== null) return
   const now = Date.now()
   const ids = [id, ...descendantIds(pages, id).filter((d) => byId.get(d)?.deletedAt === null)]
   commitPatches(ctx, ids.map((d) => [d, { deletedAt: now, ...stamp(now) }]))

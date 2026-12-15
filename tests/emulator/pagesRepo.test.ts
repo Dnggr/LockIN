@@ -166,6 +166,34 @@ describe('pagesRepo', () => {
     local.unsub()
   })
 
+  it('trashing a page already in Trash is a no-op, so restore still brings its children back', { timeout: 20000 }, async () => {
+    const d = await openDevice(uniqueEmail('retrash'), true)
+    const local = localPages(d.ctx)
+    const a = createPage(d.ctx, { parentId: null, order: 1 })
+    const b = createPage(d.ctx, { parentId: a, order: 1 })
+    await waitFor(() => local.state.pages.length === 2, 5000, 'two pages')
+    let spy = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    try {
+      trashPage(d.ctx, local.state.pages, a)
+    } finally {
+      spy.mockRestore()
+    }
+    await waitFor(() => local.state.pages.every((p) => p.deletedAt === 1_000), 5000, 'trashed')
+    spy = vi.spyOn(Date, 'now').mockReturnValue(2_000)
+    try {
+      trashPage(d.ctx, local.state.pages, a)
+    } finally {
+      spy.mockRestore()
+    }
+    await d.flush()
+    expect((await getDoc(pageRef(d, a))).get('deletedAt')).toBe(1_000)
+    restorePage(d.ctx, local.state.pages, a)
+    await d.flush()
+    expect((await getDoc(pageRef(d, a))).get('deletedAt')).toBeNull()
+    expect((await getDoc(pageRef(d, b))).get('deletedAt')).toBeNull()
+    local.unsub()
+  })
+
   it('restore of a child whose parent is still in Trash moves it to the root', { timeout: 20000 }, async () => {
     const d = await openDevice(uniqueEmail('orphan'), true)
     const local = localPages(d.ctx)
