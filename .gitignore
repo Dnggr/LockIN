@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-e2e
+dist-electron
+electron/generated
+release
+*.local
+.env.local
+android/app/google-services.json
+*.log
+.DS_Store
