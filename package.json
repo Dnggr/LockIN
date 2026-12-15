@@ -3,6 +3,12 @@
   "productName": "LockIN",
   "private": true,
   "version": "0.0.0",
+  "description": "Offline-first notes",
+  "author": {
+    "name": "LockIN",
+    "email": "noreply@lockin.app"
+  },
+  "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +17,9 @@
     "build": "tsc -b && vite build",
     "test": "vitest run tests/unit",
     "test:emu": "firebase emulators:exec --project demo-lockin --only firestore,auth \"vitest run --passWithNoTests tests/rules tests/emulator\"",
-    "test:e2e": "vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth \"playwright test\""
+    "test:e2e": "vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth \"playwright test\"",
+    "electron:dev": "node scripts/gen-electron-config.mjs && tsc -p electron && concurrently -k -n vite,electron \"vite --port 5173 --strictPort\" \"wait-on http://localhost:5173 && VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "dist:linux": "vite build && node scripts/gen-electron-config.mjs && tsc -p electron && electron-builder --linux AppImage deb"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
@@ -40,10 +48,14 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "firebase-tools": "^15.40.0",
     "jsdom": "^31.3.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
   }
 }

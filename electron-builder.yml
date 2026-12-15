@@ -1,0 +1,21 @@
+appId: com.lockin.app
+productName: LockIN
+directories:
+  output: release
+  buildResources: build
+# Vite already bundles every renderer dependency and the main process uses only Electron and
+# Node built-ins, so no node_modules ship.
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - "!node_modules/**"
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Office
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  maintainer: LockIN <noreply@lockin.app>
+win:
+  target: nsis

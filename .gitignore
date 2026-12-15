@@ -2,7 +2,8 @@ node_modules
 dist
 dist-e2e
 dist-electron
-electron/generated
+electron/generated/*
+!electron/generated/config.d.ts
 release
 *.local
 .env.local
