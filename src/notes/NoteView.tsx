@@ -18,7 +18,8 @@ function OpenNote({ pageId }: { pageId: string }) {
 
   const [title, setTitle] = useState(storedTitle)
   // Content handed to the editor: initial or remote. Local typing does not change it.
-  const [editorContent, setEditorContent] = useState(storedContent)
+  // rev makes every remote apply reach the editor, even one equal to the previous value.
+  const [editorContent, setEditorContent] = useState({ value: storedContent, rev: 0 })
   const [size, setSize] = useState(() => sizeState(contentBytes(storedContent)))
   // Latest of both fields: savePage writes both, so neither may be stale.
   const latest = useRef({ title: storedTitle, content: storedContent })
@@ -29,7 +30,7 @@ function OpenNote({ pageId }: { pageId: string }) {
     if (autosaver.isDirty(pageId)) return // keep local text; the remote one is in its device's history
     latest.current = { title: storedTitle, content: storedContent }
     setTitle(storedTitle)
-    setEditorContent(storedContent)
+    setEditorContent((c) => ({ value: storedContent, rev: c.rev + 1 }))
     setSize(sizeState(contentBytes(storedContent)))
   }, [pageId, storedTitle, storedContent])
 
@@ -56,7 +57,7 @@ function OpenNote({ pageId }: { pageId: string }) {
         value={title}
         onChange={(e) => onTitle(e.target.value)}
       />
-      <NoteEditor content={editorContent} onChange={onContent} sizeState={size} />
+      <NoteEditor content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} />
     </div>
   )
 }

@@ -131,6 +131,44 @@ describe('NoteView', () => {
     expect(JSON.parse(vi.mocked(savePage).mock.calls[0][2].content as string).content[0].content[0].text).toBe('typed first')
   })
 
+  it('a remote update back to the content first handed to the editor is shown (probe)', () => {
+    render(<NoteView pageId="p1" />)
+    act(() => { editor().commands.insertContentAt(1, 'typed ') })
+    vi.advanceTimersByTime(2000) // saved, no longer dirty
+    const saved = vi.mocked(savePage).mock.calls[0][2].content as string
+    setPage(page({ content: saved })) // own echo
+    expect(editorText()).toBe('typed first')
+    setPage(page({ content: doc('first') }))
+    expect(editorText()).toBe('first')
+  })
+
+  it('a paste that would exceed 500_000 bytes from an ok state is rejected and shows the full banner', () => {
+    render(<NoteView pageId="p1" />)
+    expect(screen.queryByText('Note is full (500 KB). New text will not be added.')).toBeNull()
+    act(() => {
+      editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'x'.repeat(510_000)).run()
+    })
+    expect(editorText()).toBe('first')
+    expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
+    vi.advanceTimersByTime(5000)
+    expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a large non-paste insert over the limit is rejected too', () => {
+    render(<NoteView pageId="p1" />)
+    act(() => { editor().commands.insertContentAt(1, 'x'.repeat(510_000)) })
+    expect(editorText()).toBe('first')
+    expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
+  })
+
+  it('a small paste well under the limit goes through and clears the rejected banner', () => {
+    render(<NoteView pageId="p1" />)
+    act(() => { editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'x'.repeat(510_000)).run() })
+    act(() => { editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'pasted ').run() })
+    expect(editorText()).toBe('pasted first')
+    expect(screen.queryByText('Note is full (500 KB). New text will not be added.')).toBeNull()
+  })
+
   it('shows the near banner from 450_000 bytes', () => {
     usePagesStore.setState({ pages: [page({ content: doc('a'.repeat(460_000)) })] })
     render(<NoteView pageId="p1" />)

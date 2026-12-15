@@ -17,12 +17,16 @@ interface PagesState {
   ctx(): RepoCtx
 }
 
+// Cleanup of the running session, so a second start() cannot leak listeners.
+let stopCurrent: (() => void) | null = null
+
 export const usePagesStore = create<PagesState>()((set, get) => ({
   pages: [],
   loaded: false,
   uid: null,
 
   start(uid) {
+    stopCurrent?.()
     set({ uid, pages: [], loaded: false })
     const ctx = get().ctx()
     let active = true
@@ -53,14 +57,20 @@ export const usePagesStore = create<PagesState>()((set, get) => ({
       })
     }
 
-    return () => {
+    const stop = () => {
+      if (!active) return // already stopped (e.g. by a later start)
       active = false
       if (retry !== null) clearTimeout(retry)
       retry = null
       stopLocal()
       stopRemote()
-      set({ uid: null, pages: [], loaded: false })
+      if (stopCurrent === stop) {
+        stopCurrent = null
+        set({ uid: null, pages: [], loaded: false })
+      }
     }
+    stopCurrent = stop
+    return stop
   },
 
   ctx() {
