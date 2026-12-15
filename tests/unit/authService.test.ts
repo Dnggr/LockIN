@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const log: string[] = []
+const fail = vi.hoisted(() => ({ clear: false, signOut: false }))
 vi.mock('../../src/firebase/app', () => ({ auth: { name: 'auth' }, db: { name: 'db' } }))
 vi.mock('../../src/sync/index', () => ({
   flushAll: () => log.push('flushAll'),
@@ -8,10 +9,16 @@ vi.mock('../../src/sync/index', () => ({
 }))
 vi.mock('firebase/firestore', () => ({
   terminate: async () => { log.push('terminate') },
-  clearIndexedDbPersistence: async () => { log.push('clearIndexedDbPersistence') },
+  clearIndexedDbPersistence: async () => {
+    log.push('clearIndexedDbPersistence')
+    if (fail.clear) throw new Error('clear boom')
+  },
 }))
 vi.mock('firebase/auth', () => ({
-  signOut: async () => { log.push('signOut') },
+  signOut: async () => {
+    log.push('signOut')
+    if (fail.signOut) throw new Error('signOut boom')
+  },
   onAuthStateChanged: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
@@ -32,6 +39,30 @@ describe('signOutAndClear', () => {
     expect(log).toEqual(['flushAll', 'localCommit', 'terminate', 'clearIndexedDbPersistence', 'signOut', 'reload'])
     expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
     expect(localStorage.getItem('lockin.theme')).toBe('dark')
+  })
+
+  describe('failures', () => {
+    beforeEach(() => {
+      fail.clear = false
+      fail.signOut = false
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      localStorage.setItem('lockin.cursor.u1.pages', '5')
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    it('clearIndexedDbPersistence rejects: signOut and reload still run, cursors removed', async () => {
+      fail.clear = true
+      await signOutAndClear({ reload: () => { log.push('reload') } })
+      expect(log.slice(-2)).toEqual(['signOut', 'reload'])
+      expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
+    })
+
+    it('signOut rejects: reload still runs, cursors removed', async () => {
+      fail.signOut = true
+      await signOutAndClear({ reload: () => { log.push('reload') } })
+      expect(log.at(-1)).toBe('reload')
+      expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
+    })
   })
 })
 

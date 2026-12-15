@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -26,6 +26,17 @@ describe('LoginScreen', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'secret1')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
     expect(svc.signInEmail).toHaveBeenCalledWith('a@b.co', 'secret1')
+  })
+
+  it('disables buttons while an action is pending', async () => {
+    let resolve!: () => void
+    svc.signInEmail.mockReturnValueOnce(new Promise<void>((r) => { resolve = r }))
+    render(<LoginScreen />)
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+    resolve()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled())
   })
 
   it('shows friendly error on failure', async () => {

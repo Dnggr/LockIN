@@ -15,16 +15,20 @@ export function LoginScreen() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const offline = !navigator.onLine
 
   async function run(fn: () => Promise<void>, success?: string) {
     setError(null)
     setInfo(null)
+    setBusy(true)
     try {
       await fn()
       if (success) setInfo(success)
     } catch (err) {
       setError(messageOf(err))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -52,13 +56,14 @@ export function LoginScreen() {
           {error && <p role="alert" className="text-red-400">{error}</p>}
           {info && <p className="text-green-400">{info}</p>}
           <div className="flex gap-2">
-            <button type="submit" className={`${btn} flex-1 bg-blue-600 hover:bg-blue-500`}>Log in</button>
-            <button type="button" className={`${btn} flex-1`} onClick={() => void run(() => signUpEmail(email, password))}>
+            <button type="submit" disabled={busy} className={`${btn} flex-1 bg-blue-600 hover:bg-blue-500`}>Log in</button>
+            <button type="button" disabled={busy} className={`${btn} flex-1`} onClick={() => void run(() => signUpEmail(email, password))}>
               Create account
             </button>
           </div>
           <button
             type="button"
+            disabled={busy}
             className="text-sm text-neutral-400 underline"
             onClick={() => void run(() => resetPassword(email), 'Password reset email sent.')}
           >
@@ -66,7 +71,7 @@ export function LoginScreen() {
           </button>
         </form>
         {getPlatform() !== 'web' && (
-          <button type="button" className={`${btn} w-full`} onClick={() => void run(signInGoogle)}>
+          <button type="button" disabled={busy} className={`${btn} w-full`} onClick={() => void run(signInGoogle)}>
             Continue with Google
           </button>
         )}

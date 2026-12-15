@@ -41,13 +41,21 @@ export async function signOutAndClear(
   deps: { reload?: () => void } = {},
 ): Promise<void> {
   const reload = deps.reload ?? (() => location.reload())
-  flushAll()
-  await waitForLocalCommit(db)
-  await terminate(db)
-  await clearIndexedDbPersistence(db)
-  await signOut(auth)
+  try {
+    flushAll()
+    await waitForLocalCommit(db)
+    await terminate(db)
+    await clearIndexedDbPersistence(db)
+  } catch (err) {
+    console.error('Logout cleanup failed', err)
+  }
   for (const key of Object.keys(localStorage)) {
     if (key.startsWith('lockin.cursor.')) localStorage.removeItem(key)
+  }
+  try {
+    await signOut(auth)
+  } catch (err) {
+    console.error('Sign out failed', err)
   }
   reload()
 }
