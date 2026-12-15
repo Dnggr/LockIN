@@ -43,6 +43,8 @@ test('mouse: dragging a chip to another day reschedules it, a click opens it', a
   await expect(page.locator(`[data-day="${from}"]`).getByRole('button', { name: 'Drag me' })).toHaveCount(0)
   await page.locator(`[data-day="${to}"]`).getByRole('button', { name: 'Drag me' }).click()
   await expect(page).toHaveURL(/#\/tasks\/[^/?]+/)
+  // Phase 2 check: the new day is what Tasks shows.
+  await expect(page.getByRole('complementary', { name: 'Task editor' }).getByLabel('Deadline')).toHaveValue(to)
 })
 
 test('touch: long-pressing a chip and moving it to another day reschedules it', async ({ browser }) => {

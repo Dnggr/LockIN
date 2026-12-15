@@ -4,11 +4,27 @@ Notes, tasks, calendar, health and motivation in one app that works offline.
 You can write with no internet; changes upload by themselves when the connection
 comes back and appear on your other devices.
 
-> **Status: Phase 1 nearly done.** Login, nested notes, autosave, sync status,
-> Trash and Settings work in a web browser and in the **Linux desktop app**
-> (`.deb` and `.AppImage`, built with `npm run dist:linux`; see `docs/SETUP.md`).
-> The Android app (`.apk`) and the Windows installer are not built yet: Android
-> comes at the end of Phase 1, Windows in Phase 6.
+> **Status: Phase 2 done.** Login, nested notes, autosave, sync status, Trash and
+> Settings (Phase 1), plus tasks and a calendar (Phase 2), work in a web browser
+> and in the **Linux desktop app** (`.deb` and `.AppImage`, built with
+> `npm run dist:linux`; see `docs/SETUP.md`). The Android app (`.apk`) and the
+> Windows installer are not built yet: Android is still pending, Windows comes
+> in Phase 6.
+
+## What it does
+
+- **Notes:** nested pages, autosave, last 10 versions kept, Trash with 30-day restore.
+- **Tasks:** quick add, priority, deadline and target date, repeat (daily, weekly,
+  monthly), and Today / Upcoming / No date / Done lists.
+- **Estimates and time limits:** a dated task needs an estimate (15, 25, 45, 60, 90
+  minutes or custom). The time limit is pre-filled a bit shorter (75% by default;
+  50% or 100% in Settings) and you can edit it.
+- **Calendar:** month and week views; drag a task to another day to reschedule it.
+- **Make task:** turns a note line into a checkbox linked to a real task. Ticking
+  it in the note marks the task done, and the other way round. Press
+  `Ctrl+Shift+T` (works in the desktop app; a browser may take that shortcut) or use
+  the **Make task** button in the note toolbar, which always works.
+- **Offline:** all of it works with no internet and syncs when you are back online.
 
 ---
 
