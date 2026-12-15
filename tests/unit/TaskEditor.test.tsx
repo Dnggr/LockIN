@@ -111,7 +111,8 @@ describe('TaskEditor', () => {
     fireEvent.change(screen.getByLabelText('Time limit (min)'), { target: { value: '50' } })
     await userEvent.click(chip('25 min'))
     expect(screen.getByLabelText('Time limit (min)')).toHaveValue('50')
-    expect(lastPatch()).toEqual({ deadline: null, targetDate: null, estimateMin: 25, limitMin: 50 })
+    // Only what the user changed (plus a limit that follows the estimate) is written.
+    expect(lastPatch()).toEqual({ estimateMin: 25, limitMin: 50 })
   })
 
   it('a limit that is not a whole number of at least 1 shows a message and saves nothing', async () => {
@@ -128,7 +129,102 @@ describe('TaskEditor', () => {
     await userEvent.click(chip('Custom'))
     await userEvent.type(screen.getByLabelText('Custom minutes'), '120')
     expect(screen.getByText('Over 90 minutes. Consider splitting it into smaller tasks.')).toBeInTheDocument()
-    expect(lastPatch()).toEqual({ deadline: null, targetDate: null, estimateMin: 120, limitMin: 90 })
+  })
+
+  it('typing a custom estimate "120" writes once, 2 s after typing stops, with the limit at 75%', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open()
+    fireEvent.click(chip('Custom'))
+    for (const v of ['1', '12', '120']) fireEvent.change(screen.getByLabelText('Custom minutes'), { target: { value: v } })
+    expect(screen.getByLabelText('Time limit (min)')).toHaveValue('90')
+    act(() => vi.advanceTimersByTime(1999))
+    expect(updateTask).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ estimateMin: 120, limitMin: 90 })
+  })
+
+  it('typing a limit writes once after typing stops', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open(task({ estimateMin: 60, limitMin: 45 }))
+    for (const v of ['3', '30']) fireEvent.change(screen.getByLabelText('Time limit (min)'), { target: { value: v } })
+    expect(updateTask).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(2000))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ limitMin: 30 })
+  })
+
+  it('typing a date year digit by digit writes nothing until the year is complete', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open(task({ estimateMin: 25, limitMin: 19 }))
+    const deadline = addDays(today, 10)
+    const [y, rest] = [deadline.slice(0, 4), deadline.slice(4)]
+    for (const year of [`000${y[0]}`, `00${y.slice(0, 2)}`, `0${y.slice(0, 3)}`]) {
+      setDate('Deadline', year + rest)
+      act(() => vi.advanceTimersByTime(2500))
+      expect(updateTask).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alert')).toBeNull()
+    }
+    setDate('Deadline', deadline)
+    act(() => vi.advanceTimersByTime(2000))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ deadline, targetDate: addDays(today, 5) })
+  })
+
+  it('a date that is still not a full date on blur says so, and is not saved', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open(task({ estimateMin: 25, limitMin: 19 }))
+    setDate('Deadline', '0020-12-20')
+    expect(screen.queryByText('Enter a full date.')).toBeNull()
+    fireEvent.blur(screen.getByLabelText('Deadline'))
+    expect(screen.getByText('Enter a full date.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Deadline')).toHaveValue('0020-12-20')
+    act(() => vi.advanceTimersByTime(5000))
+    expect(updateTask).not.toHaveBeenCalled()
+    setDate('Deadline', '2120-12-20')
+    fireEvent.blur(screen.getByLabelText('Deadline'))
+    expect(screen.getByText('Enter a full date.')).toBeInTheDocument()
+  })
+
+  it('Close writes a pending draft once', async () => {
+    open(task({ estimateMin: 25, limitMin: 19 }))
+    const deadline = addDays(today, 10)
+    setDate('Deadline', deadline)
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'n' } })
+    await userEvent.click(chip('Close'))
+    cleanup()
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ notes: 'n', deadline, targetDate: addDays(today, 5) })
+  })
+
+  it("another device's date change is shown while the field is untouched, and not reverted by an estimate change", async () => {
+    const d1 = addDays(today, 3)
+    const d2 = addDays(today, 8)
+    const t = task({ deadline: d1, targetDate: d1, estimateMin: 25, limitMin: 19 })
+    open(t)
+    act(() => useTasksStore.setState({ tasks: [{ ...t, deadline: d2, targetDate: addDays(today, 4), updatedAt: 9 }] }))
+    expect(screen.getByLabelText('Deadline')).toHaveValue(d2)
+    expect(screen.getByLabelText('Target date')).toHaveValue(addDays(today, 4))
+    expect(updateTask).not.toHaveBeenCalled()
+    await userEvent.click(chip('60 min'))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ estimateMin: 60, limitMin: 45 })
+    expect(screen.getByLabelText('Deadline')).toHaveValue(d2)
+  })
+
+  it('a field the user is editing keeps the local value when another device changes it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const t = task({ deadline: addDays(today, 3), targetDate: addDays(today, 3), estimateMin: 25, limitMin: 19, title: 'Mine' })
+    open(t)
+    setDate('Deadline', addDays(today, 6))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine 2' } })
+    act(() => useTasksStore.setState({ tasks: [{ ...t, deadline: addDays(today, 9), title: 'Theirs', estimateMin: 45, limitMin: 34 }] }))
+    expect(screen.getByLabelText('Deadline')).toHaveValue(addDays(today, 6))
+    expect(screen.getByLabelText('Title')).toHaveValue('Mine 2')
+    expect(screen.getByLabelText('Time limit (min)')).toHaveValue('34')
+    act(() => vi.advanceTimersByTime(2000))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ title: 'Mine 2', deadline: addDays(today, 6) })
   })
 
   it('a custom estimate outside whole 1 to 1440 shows a message and saves nothing', async () => {
@@ -248,10 +344,12 @@ describe('TaskEditor', () => {
   })
 
   it('clearing the last date also turns repeat off in the same write', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     open(task({ deadline: addDays(today, 3), estimateMin: 25, limitMin: 19, repeat: 'weekly' }))
     setDate('Deadline', '')
+    act(() => vi.advanceTimersByTime(2000))
     expect(updateTask).toHaveBeenCalledTimes(1)
-    expect(lastPatch()).toEqual({ deadline: null, targetDate: null, estimateMin: 25, limitMin: 19, repeat: 'none' })
+    expect(lastPatch()).toEqual({ deadline: null, repeat: 'none' })
   })
 
   it('Delete trashes the task and goes back to the list on the same tab', async () => {
@@ -259,6 +357,55 @@ describe('TaskEditor', () => {
     await userEvent.click(chip('Delete'))
     expect(trashTask).toHaveBeenCalledTimes(1)
     expect(vi.mocked(trashTask).mock.calls[0][1]).toBe('t1')
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=done$/)
+  })
+
+  it('Close and Delete go back when there is in-app history', async () => {
+    const at = (path: string) => {
+      act(() => useTasksStore.setState({ tasks: [task()] }))
+      render(
+        <MemoryRouter initialEntries={['/calendar', path]} initialIndex={1}>
+          <Routes>
+            <Route path="/tasks/:id?" element={<TasksView />} />
+            <Route path="*" element={null} />
+          </Routes>
+          <Where />
+        </MemoryRouter>,
+      )
+    }
+    at('/tasks/t1?tab=nodate')
+    await userEvent.click(chip('Close'))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/calendar$/)
+    cleanup()
+    at('/tasks/t1?tab=nodate')
+    await userEvent.click(chip('Delete'))
+    expect(trashTask).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/calendar$/)
+  })
+
+  it('switching tab or task while the editor is open does not stack history, so Close still leaves', async () => {
+    act(() => useTasksStore.setState({ tasks: [task(), task({ id: 't2', title: 'Other' })] }))
+    render(
+      <MemoryRouter initialEntries={['/calendar', '/tasks/t1?tab=nodate']} initialIndex={1}>
+        <Routes>
+          <Route path="/tasks/:id?" element={<TasksView />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Where />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('tab', { name: /Done/ }))
+    await userEvent.click(screen.getByRole('tab', { name: /No date/ }))
+    await userEvent.click(screen.getByRole('link', { name: 'Other' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks/t2?tab=nodate')
+    await userEvent.click(chip('Close'))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/calendar$/)
+  })
+
+  it('opened directly, Close still reaches the list after a tab switch replaced the entry', async () => {
+    open(task(), '/tasks/t1?tab=nodate')
+    await userEvent.click(screen.getByRole('tab', { name: /Done/ }))
+    await userEvent.click(chip('Close'))
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=done$/)
   })
 
@@ -305,6 +452,17 @@ describe('TaskEditor', () => {
         title: 'Plan trip', deadline, targetDate: addDays(today, 5), estimateMin: 60, limitMin: 45,
       })
       expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\/new-task/)
+    })
+
+    it('opened directly, Save then Close reaches the list (the replaced entry has no history)', async () => {
+      openNew()
+      act(() => useTasksStore.setState({ tasks: [task({ id: 'new-task', title: 'Plan trip' })] }))
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Plan trip' } })
+      await userEvent.click(chip('60 min'))
+      await userEvent.click(saveBtn())
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\/new-task/)
+      await userEvent.click(chip('Close'))
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=today$/)
     })
 
     it('a blank title keeps Save disabled even with an estimate', async () => {

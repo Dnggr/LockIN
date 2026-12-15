@@ -30,7 +30,7 @@ export function TrashView() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <h1 className="mb-2 text-2xl font-bold">Trash</h1>
-      <p className="mb-6 text-sm text-neutral-500">Items in Trash are deleted after 30 days.</p>
+      <p className="mb-6 text-sm text-neutral-500">Items stay in Trash until you restore them. Automatic clean-up after 30 days comes in a later update.</p>
       {empty ? (
         <p className="text-neutral-500">Trash is empty.</p>
       ) : (

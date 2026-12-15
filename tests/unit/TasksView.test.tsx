@@ -141,10 +141,34 @@ describe('TasksView tabs', () => {
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=upcoming$/)
   })
 
-  it('an unknown task id renders no editor and does not redirect', () => {
-    show('/tasks/nope')
+  it('an unknown task id shows "Task not found" with Close once synced, and does not redirect', async () => {
+    show('/tasks/nope?tab=upcoming')
     expect(screen.queryByRole('complementary', { name: 'Task editor' })).toBeNull()
+    const pane = screen.getByRole('complementary', { name: 'Missing task' })
+    expect(pane).toHaveTextContent('Task not found')
     expect(screen.getByTestId('where')).toHaveTextContent('/tasks/nope')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=upcoming$/)
+  })
+
+  it('a trashed task id is not found either', () => {
+    show('/tasks/Binned')
+    expect(screen.getByText('Task not found')).toBeInTheDocument()
+  })
+
+  it('before the first server answer an unknown id shows only Close', async () => {
+    useTasksStore.setState({ serverSynced: false })
+    show('/tasks/nope')
+    expect(screen.queryByText('Task not found')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=today$/)
+  })
+
+  it('offline with a cache an unknown id says "Task not found" without waiting', () => {
+    useTasksStore.setState({ serverSynced: false })
+    vi.mocked(isOnline).mockReturnValue(false)
+    show('/tasks/nope')
+    expect(screen.getByText('Task not found')).toBeInTheDocument()
   })
 })
 

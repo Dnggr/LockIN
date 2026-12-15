@@ -7,7 +7,8 @@ type LinkState = 'none' | 'missing' | 'trashed' | 'open' | 'done'
 
 /**
  * A task item. Linked to a task that is in the store and not trashed: the box shows the task's status.
- * Otherwise (unlinked, task trashed, missing or not downloaded yet) it is a plain box using its own attr.
+ * Unlinked or task trashed (R3): a plain box using its own attr. Linked but the task is not in the
+ * store (not downloaded yet): shows its own attr, disabled, so a tick is not lost on the wrong record.
  */
 export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeViewProps) {
   const taskId = (node.attrs.taskId as string | null) ?? null
@@ -22,14 +23,15 @@ export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeView
   const checked = fromTask ? state === 'done' : Boolean(node.attrs.checked)
 
   const toggle = () => {
-    if (!editor.isEditable) return
+    if (!editor.isEditable || state === 'missing') return
     const next = !checked
     if (fromTask) {
       const task = useTasksStore.getState().tasks.find((x) => x.id === taskId)
       if (task) toggleDone(task, next)
     }
     // Also stored in the note, so the line keeps a sensible state if the task is later trashed.
-    updateAttributes({ checked: next })
+    // Skipped when it already matches, so ticking a task done elsewhere does not rewrite the note.
+    if (Boolean(node.attrs.checked) !== next) updateAttributes({ checked: next })
   }
 
   const label = `Task item checkbox for ${node.textContent || 'empty task item'}`
@@ -40,12 +42,14 @@ export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeView
           type="checkbox"
           aria-label={label}
           checked={checked}
+          disabled={state === 'missing'}
+          title={state === 'missing' ? 'Task is still syncing' : undefined}
           onMouseDown={(e) => e.preventDefault()}
           onChange={toggle}
         />
       </label>
       <NodeViewContent className={`min-w-0 flex-1 ${checked ? 'text-neutral-500 line-through' : ''}`} />
-      {taskId !== null && state !== 'trashed' && (
+      {fromTask && (
         <span contentEditable={false} suppressContentEditableWarning className="select-none">
           <Link to={`/tasks/${taskId}`} className="text-xs whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400">
             → Task

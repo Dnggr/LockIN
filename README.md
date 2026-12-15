@@ -13,7 +13,8 @@ comes back and appear on your other devices.
 
 ## What it does
 
-- **Notes:** nested pages, autosave, last 10 versions kept, Trash with 30-day restore.
+- **Notes:** nested pages, autosave, last 10 versions kept, Trash with
+  restore (automatic clean-up after 30 days comes in a later update).
 - **Tasks:** quick add, priority, deadline and target date, repeat (daily, weekly,
   monthly), and Today / Upcoming / No date / Done lists.
 - **Estimates and time limits:** a dated task needs an estimate (15, 25, 45, 60, 90

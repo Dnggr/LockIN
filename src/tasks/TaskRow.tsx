@@ -41,7 +41,8 @@ export function NoteLink({ pageId }: { pageId: string }) {
   )
 }
 
-export function TaskRow({ task, today, href }: { task: Task; today: DateStr; href: string }) {
+/** `replaceState`: open the task in place of the current entry (an editor is already open). */
+export function TaskRow({ task, today, href, replaceState }: { task: Task; today: DateStr; href: string; replaceState?: object }) {
   const done = task.status === 'done'
   const day = taskDay(task)
   const overdue = isOverdue(task, today)
@@ -63,6 +64,8 @@ export function TaskRow({ task, today, href }: { task: Task; today: DateStr; hre
       )}
       <Link
         to={href}
+        replace={replaceState !== undefined}
+        state={replaceState}
         className={`min-w-0 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${task.title ? '' : 'italic'}`}
       >
         {task.title || 'Untitled'}

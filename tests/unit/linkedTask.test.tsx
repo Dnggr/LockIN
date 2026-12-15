@@ -224,14 +224,28 @@ describe('Linked checkbox', () => {
     expect(savePage).not.toHaveBeenCalled()
   })
 
-  it('a missing task: the box toggles its own attr and no repo call is made', async () => {
-    await open(docOf(linkedItem('Send email', 'gone', false)))
+  it('a missing task (not downloaded yet): the box is disabled, nothing changes, no link', async () => {
+    await open(docOf(linkedItem('Send email', 'gone', true)))
     const box = screen.getByRole('checkbox') as HTMLInputElement
-    expect(box.checked).toBe(false)
+    expect(box.checked).toBe(true)
+    expect(box.disabled).toBe(true)
+    expect(box.title).toBe('Task is still syncing')
+    expect(screen.queryByRole('link', { name: '→ Task' })).toBeNull()
     await act(async () => { fireEvent.click(box) })
     expect(setTaskDone).not.toHaveBeenCalled()
     expect(taskItems()[0].attrs?.checked).toBe(true)
-    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    vi.advanceTimersByTime(5000)
+    expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('clicking when the stored attr already matches the new state does not write the note', async () => {
+    // Done elsewhere, then unticked here: the line's own attr is already false.
+    await open(docOf(linkedItem('Send email', 't1', false)), [task('t1', { status: 'done' })])
+    act(() => { fireEvent.click(screen.getByRole('checkbox')) })
+    expect(setTaskDone).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(setTaskDone).mock.calls[0][2]).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(savePage).not.toHaveBeenCalled()
   })
 
   it('a trashed task: plain checkbox from its own attr, no link, no repo call', async () => {
@@ -253,6 +267,25 @@ describe('Linked checkbox', () => {
   it('an unlinked task item shows no link', async () => {
     await open(docOf(linkedItem('Plain', null)))
     expect(screen.queryByRole('link', { name: '→ Task' })).toBeNull()
+  })
+})
+
+describe('Phase 1 notes', () => {
+  it('opening a note whose task items have no taskId writes nothing', async () => {
+    const phase1 = docOf({
+      type: 'taskList',
+      content: [
+        { type: 'taskItem', attrs: { checked: true }, content: [p('old done')] },
+        { type: 'taskItem', attrs: { checked: false }, content: [p('old open')] },
+      ],
+    })
+    const markDirty = vi.spyOn(autosaver, 'change')
+    await open(phase1)
+    expect(screen.getAllByRole('checkbox').map((b) => (b as HTMLInputElement).checked)).toEqual([true, false])
+    vi.advanceTimersByTime(5000)
+    expect(markDirty).not.toHaveBeenCalled()
+    expect(savePage).not.toHaveBeenCalled()
+    markDirty.mockRestore()
   })
 })
 

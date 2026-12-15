@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { isOnline } from '../sync/index'
-import { TaskEditor } from './TaskEditor'
+import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
 import { TaskRow } from './TaskRow'
 import { createTask } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
@@ -37,6 +37,10 @@ export function TasksView() {
     const t = setTimeout(() => setAdded(0), 3000)
     return () => clearTimeout(t)
   }, [added])
+
+  const canGoBack = useCanGoBack()
+  // With the editor open, switching tab or task replaces the entry, so Close (back) still leaves the editor.
+  const inPlace = id ? replaceState(canGoBack) : undefined
 
   const current = TABS.find((t) => t.id === tab)!
   const list = buckets[current.key]
@@ -80,7 +84,7 @@ export function TasksView() {
                 type="button"
                 role="tab"
                 aria-selected={t.id === tab}
-                onClick={() => setSearch({ tab: t.id })}
+                onClick={() => setSearch({ tab: t.id }, { replace: inPlace !== undefined, state: inPlace })}
                 className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
                   t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
                 }`}
@@ -95,7 +99,7 @@ export function TasksView() {
             ) : (
               <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {list.map((t) => (
-                  <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=${tab}`} />
+                  <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=${tab}`} replaceState={inPlace} />
                 ))}
               </ul>
             )}

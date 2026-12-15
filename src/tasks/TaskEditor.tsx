@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { AUTOSAVE_DELAY_MS } from '../notes/autosaver'
 import { usePrefsStore } from '../settings/prefsStore'
 import { registerFlush } from '../sync/flushRegistry'
+import { isOnline } from '../sync/index'
 import { addDays, type DateStr } from './dates'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
@@ -52,6 +53,9 @@ const Err = ({ msg }: { msg: string | null }) =>
 export const NEW_TASK_ID = 'new'
 
 const validDate = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d
+/** A date input reports each year prefix while typing (0002-…, 0020-…): only years 2000–2100 count. */
+const fullDate = (d: string): d is DateStr => validDate(d) && d >= '2000' && d < '2101'
+const DATE_MSG = 'Enter a full date.'
 
 const blankTask = (deadline: DateStr | null, today: DateStr): Task => ({
   id: '', title: '', notes: '', priority: 0, deadline, targetDate: deadline ? suggestTarget(today, deadline) : null,
@@ -59,19 +63,64 @@ const blankTask = (deadline: DateStr | null, today: DateStr): Task => ({
   pageId: null, seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null,
 })
 
+/**
+ * In-app history to go back to. A replaced entry gets a new key, so replacing the first entry
+ * passes `noBack` along (see `replaceState`).
+ */
+export function useCanGoBack(): boolean {
+  const location = useLocation()
+  return location.key !== 'default' && !(location.state as { noBack?: boolean } | null)?.noBack
+}
+export const replaceState = (canGoBack: boolean) => ({ noBack: !canGoBack })
+
+/** Close: back to where the user came from, or to the list when the editor was opened directly. */
+function useClose(tab: string) {
+  const navigate = useNavigate()
+  const canGoBack = useCanGoBack()
+  return () => {
+    if (canGoBack) navigate(-1)
+    else navigate(`/tasks?tab=${tab}`)
+  }
+}
+
 export function TaskEditor({ taskId, tab, today, newDeadline = null }: { taskId: string; tab: string; today: DateStr; newDeadline?: string | null }) {
   const task = useTasksStore((s) => s.tasks.find((t) => t.id === taskId && t.deletedAt === null))
   if (taskId === NEW_TASK_ID) {
     return <EditorForm task={blankTask(validDate(newDeadline) ? newDeadline : null, today)} tab={tab} today={today} isNew />
   }
-  // Not in the store (yet): render nothing. Calendar and notes deep-link here before the cache loads.
-  if (!task) return null
+  if (!task) return <MissingTask tab={tab} />
   return <EditorForm task={task} tab={tab} today={today} />
 }
 
+/** Calendar and notes deep-link here before the cache loads: say "not found" only once that is final. */
+function MissingTask({ tab }: { tab: string }) {
+  const close = useClose(tab)
+  const final = useTasksStore((s) => s.serverSynced || (s.tasks.length > 0 && !isOnline()))
+  return (
+    <aside
+      aria-label="Missing task"
+      className="w-full shrink-0 border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
+    >
+      <div className="flex items-center justify-between px-6 py-6">
+        <h2 className="text-lg font-semibold">{final ? 'Task not found' : ''}</h2>
+        <button type="button" onClick={close} className={button}>Close</button>
+      </div>
+    </aside>
+  )
+}
+
+type DraftKey = keyof Draft
+const DRAFT_KEYS: DraftKey[] = ['deadline', 'targetDate', 'estimateMin', 'limitMin']
+type Stored = Draft & Pick<Task, 'title' | 'notes'>
+const storedOf = (t: Task): Stored => ({
+  title: t.title, notes: t.notes, deadline: t.deadline, targetDate: t.targetDate, estimateMin: t.estimateMin, limitMin: t.limitMin,
+})
+type DateKey = 'deadline' | 'targetDate'
+
 function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: string; today: DateStr; isNew?: boolean }) {
   const navigate = useNavigate()
-  const canGoBack = useLocation().key !== 'default'
+  const canGoBack = useCanGoBack()
+  const goBack = useClose(tab)
   const pct = usePrefsStore((s) => s.prefs.parkinsonPct)
   const uid = useId()
   const ids = {
@@ -79,12 +128,14 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
     target: `${uid}-target`, custom: `${uid}-custom`, limit: `${uid}-limit`, repeat: `${uid}-repeat`,
   }
 
-  // Seeded once from the task (the editor is keyed by id); later snapshots must not wipe a half-typed draft.
+  // Seeded from the task (the editor is keyed by id). Later snapshots update only fields the user
+  // has not changed (see "Another device" below), so a half-typed draft is never wiped.
   const [seed] = useState(task)
+  const [seen, setSeen] = useState<Stored>(() => storedOf(seed))
   const [title, setTitle] = useState(seed.title)
   const [titleError, setTitleError] = useState(false)
   const [notes, setNotes] = useState(seed.notes)
-  const [draft, setDraft] = useState<Draft>({
+  const [draft, setDraftState] = useState<Draft>({
     deadline: seed.deadline, targetDate: seed.targetDate, estimateMin: seed.estimateMin, limitMin: seed.limitMin,
   })
   const [draftError, setDraftError] = useState<string | null>(null)
@@ -94,88 +145,149 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
     seed.limitMin !== null && seed.estimateMin !== null && seed.limitMin !== limitFor(seed.estimateMin, pct),
   )
   const [limitText, setLimitText] = useState(seed.limitMin === null ? '' : String(seed.limitMin))
-  const [limitError, setLimitError] = useState(false)
+  const [limitError, setLimitErrorState] = useState(false)
   const seedCustom = seed.estimateMin !== null && !(CHIPS as readonly number[]).includes(seed.estimateMin)
   const [customOpen, setCustomOpen] = useState(seedCustom)
   const [customText, setCustomText] = useState(seedCustom ? String(seed.estimateMin) : '')
-  const [customError, setCustomError] = useState(false)
+  const [customError, setCustomErrorState] = useState(false)
+  // A date being typed that is not a full date yet (e.g. year 0020): shown, never saved.
+  const [rawDate, setRawDate] = useState<Partial<Record<DateKey, string>>>({})
+  const [dateError, setDateError] = useState<Partial<Record<DateKey, boolean>>>({})
+
+  // Refs mirror what a flush reads, so a flush in the same handler as a change sees the change.
+  const draftRef = useRef(draft)
+  const errRef = useRef({ limit: false, custom: false })
+  const taskRef = useRef(task)
+  taskRef.current = task
+  const setDraft = (next: Draft) => {
+    draftRef.current = next
+    setDraftState(next)
+  }
+  const setLimitError = (b: boolean) => { errRef.current.limit = b; setLimitErrorState(b) }
+  const setCustomError = (b: boolean) => { errRef.current.custom = b; setCustomErrorState(b) }
+
+  // Another device changed the task: take its value for every field the user has not changed here.
+  const stored = storedOf(task)
+  if (!isNew && (Object.keys(stored) as (keyof Stored)[]).some((k) => stored[k] !== seen[k])) {
+    const changed = (k: keyof Stored) => stored[k] !== seen[k]
+    if (changed('title') && title === seen.title && !titleError) setTitle(stored.title)
+    if (changed('notes') && notes === seen.notes) setNotes(stored.notes)
+    const dirty: Record<DraftKey, boolean> = {
+      deadline: rawDate.deadline !== undefined,
+      targetDate: rawDate.targetDate !== undefined,
+      estimateMin: customError,
+      limitMin: limitError,
+    }
+    const next = { ...draft }
+    let adopted = false
+    for (const k of DRAFT_KEYS) {
+      if (changed(k) && draft[k] === seen[k] && !dirty[k]) {
+        Object.assign(next, { [k]: stored[k] })
+        adopted = true
+      }
+    }
+    if (adopted) {
+      setDraft(next)
+      setDraftError(validateTask({ ...next, title: 'title' }))
+      if (next.targetDate !== draft.targetDate && next.targetDate !== null) setTargetTouched(true)
+      if (next.estimateMin !== draft.estimateMin) {
+        const custom = next.estimateMin !== null && !(CHIPS as readonly number[]).includes(next.estimateMin)
+        setCustomOpen(custom)
+        setCustomText(custom ? String(next.estimateMin) : '')
+      }
+      if (next.limitMin !== draft.limitMin) setLimitText(next.limitMin === null ? '' : String(next.limitMin))
+      if (next.limitMin !== draft.limitMin || next.estimateMin !== draft.estimateMin) {
+        setLimitTouched(next.limitMin !== null && next.estimateMin !== null && next.limitMin !== limitFor(next.estimateMin, pct))
+      }
+    }
+    setSeen(stored)
+  }
 
   const ctx = () => useTasksStore.getState().ctx()
   // A new task is a draft (R7): priority and repeat are held here until Save creates it.
   const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat })
-  const save = (patch: Partial<TaskInput>) => updateTask(ctx(), task.id, patch)
 
-  // Title and notes are saved once typing stops (spec §6), and flushed on close, delete, unmount,
-  // when the page is hidden, and by flushAll (logout, desktop close).
-  const pending = useRef<Partial<Pick<TaskInput, 'title' | 'notes'>>>({})
+  // One pending patch, written once typing stops (spec §6) and flushed on close, delete, unmount,
+  // when the page is hidden, and by flushAll (logout, desktop close). Title and notes are written
+  // as typed; the R7 draft fields only once the whole draft is valid, and only those the user
+  // changed (plus a limit or target that followed them) and that differ from the stored task.
+  const pending = useRef<Partial<TaskInput>>({})
+  const draftKeys = useRef(new Set<DraftKey>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const flushText = useRef(() => {})
-  flushText.current = () => {
+  const flush = useRef(() => {})
+  flush.current = () => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    const patch = pending.current
+    if (isNew) return
+    const t = taskRef.current
+    const patch: Partial<TaskInput> = pending.current
     pending.current = {}
-    if (Object.keys(patch).length > 0 && !isNew) save(patch)
+    const d = draftRef.current
+    const blocked = errRef.current.limit || errRef.current.custom
+    if (draftKeys.current.size > 0 && !blocked && validateTask({ ...d, title: 'title' }) === null) {
+      for (const k of draftKeys.current) if (d[k] !== t[k]) Object.assign(patch, { [k]: d[k] })
+      draftKeys.current.clear()
+      // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
+      const deadline = 'deadline' in patch ? patch.deadline : t.deadline
+      const targetDate = 'targetDate' in patch ? patch.targetDate : t.targetDate
+      if (deadline === null && targetDate === null && t.repeat !== 'none' && !('repeat' in patch)) patch.repeat = 'none'
+    }
+    if (Object.keys(patch).length > 0) updateTask(ctx(), t.id, patch)
   }
-  const scheduleText = (patch: Partial<Pick<TaskInput, 'title' | 'notes'>>) => {
-    pending.current = { ...pending.current, ...patch }
+  const schedule = () => {
     if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = setTimeout(() => flushText.current(), AUTOSAVE_DELAY_MS)
+    timer.current = setTimeout(() => flush.current(), AUTOSAVE_DELAY_MS)
+  }
+  /** Clicks and selects are one deliberate change each: written at once, with anything pending. */
+  const saveNow = (patch: Partial<TaskInput>) => {
+    pending.current = { ...pending.current, ...patch }
+    flush.current()
   }
   useEffect(() => {
-    const flush = () => flushText.current()
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
-    const unregister = registerFlush(flush)
-    window.addEventListener('pagehide', flush)
+    const flushNow = () => flush.current()
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flushNow() }
+    const unregister = registerFlush(flushNow)
+    window.addEventListener('pagehide', flushNow)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       unregister()
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('pagehide', flushNow)
       document.removeEventListener('visibilitychange', onVisibility)
-      flush()
+      flushNow()
     }
   }, [])
 
   const close = () => {
-    flushText.current()
-    // A draft opened from the calendar's "+" goes back to where it came from.
-    if (isNew && canGoBack) navigate(-1)
-    else navigate(`/tasks?tab=${tab}`)
+    flush.current()
+    goBack()
   }
 
-  /** Holds the draft; writes it (one updateTask) only when it is valid and differs from the task. */
-  const commit = (next: Draft, blocked = limitError || customError) => {
+  /** Holds the draft; the changed fields are written with the pending patch once it is valid. */
+  const commit = (next: Draft, keys: DraftKey[], now = false) => {
     setDraft(next)
     // The title is validated and saved on its own.
-    const err = validateTask({ ...next, title: 'title' })
-    setDraftError(err)
-    if (err || blocked || isNew) return
-    const same = next.deadline === task.deadline && next.targetDate === task.targetDate
-      && next.estimateMin === task.estimateMin && next.limitMin === task.limitMin
-    if (same) return
-    // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
-    const repeatOff = next.deadline === null && next.targetDate === null && task.repeat !== 'none'
-    save(repeatOff ? { ...next, repeat: 'none' } : { ...next })
+    setDraftError(validateTask({ ...next, title: 'title' }))
+    for (const k of keys) draftKeys.current.add(k)
+    if (now) flush.current()
+    else schedule()
   }
 
-  const setEstimate = (est: number | null, blocked = limitError && limitTouched) => {
+  const setEstimate = (est: number | null, now: boolean) => {
     let limit = draft.limitMin
-    let limitBlocked = blocked
     if (est === null) limit = null
     else if (!limitTouched || limit === null) limit = limitFor(est, pct)
     if (est === null || !limitTouched) {
       setLimitText(limit === null ? '' : String(limit))
       setLimitError(false)
       setLimitTouched(false)
-      limitBlocked = false
     }
-    commit({ ...draft, estimateMin: est, limitMin: limit }, limitBlocked)
+    commit({ ...draft, estimateMin: est, limitMin: limit }, ['estimateMin', 'limitMin'], now)
   }
 
   const onChip = (n: number) => {
     setCustomOpen(false)
     setCustomError(false)
-    setEstimate(draft.estimateMin === n && !customOpen ? null : n)
+    setEstimate(draft.estimateMin === n && !customOpen ? null : n, true)
   }
 
   const onCustomOpen = () => {
@@ -187,7 +299,7 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
     setCustomText(text)
     const n = wholeIn(text, 1, 1440)
     setCustomError(n === null)
-    if (n !== null) setEstimate(n)
+    if (n !== null) setEstimate(n, false)
   }
 
   const onLimit = (text: string) => {
@@ -195,23 +307,39 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
     setLimitTouched(true)
     const n = wholeIn(text, 1, Number.MAX_SAFE_INTEGER)
     setLimitError(n === null)
-    if (n !== null) commit({ ...draft, limitMin: n }, customError)
+    if (n !== null) commit({ ...draft, limitMin: n }, ['limitMin'])
   }
-
-  /** Chrome reports '' while a date segment is half-erased: only a genuinely empty field is a clear. */
-  const dateValue = (e: ChangeEvent<HTMLInputElement>): string | null =>
-    e.target.validity.badInput ? null : e.target.value
 
   const onDeadline = (value: string) => {
     const deadline = value || null
     const targetDate = targetTouched ? draft.targetDate : deadline ? suggestTarget(today, deadline) : null
-    commit({ ...draft, deadline, targetDate })
+    if (!targetTouched) setRawDate((r) => ({ ...r, targetDate: undefined }))
+    commit({ ...draft, deadline, targetDate }, targetTouched ? ['deadline'] : ['deadline', 'targetDate'])
   }
 
   const onTarget = (value: string) => {
     setTargetTouched(true)
-    commit({ ...draft, targetDate: value || null })
+    commit({ ...draft, targetDate: value || null }, ['targetDate'])
   }
+
+  const onDateInput = (key: DateKey, e: ChangeEvent<HTMLInputElement>) => {
+    // Chrome reports '' while a date segment is half-erased: only a genuinely empty field is a clear.
+    if (e.target.validity.badInput) return
+    const value = e.target.value
+    setDateError((x) => ({ ...x, [key]: false }))
+    if (value !== '' && !fullDate(value)) {
+      if (key === 'targetDate') setTargetTouched(true)
+      setRawDate((r) => ({ ...r, [key]: value }))
+      return
+    }
+    setRawDate((r) => ({ ...r, [key]: undefined }))
+    if (key === 'deadline') onDeadline(value)
+    else onTarget(value)
+  }
+  const onDateBlur = (key: DateKey) => {
+    if (rawDate[key] !== undefined) setDateError((x) => ({ ...x, [key]: true }))
+  }
+  const dateShown = (key: DateKey) => rawDate[key] ?? draft[key] ?? ''
 
   const onTitle = (value: string) => {
     setTitle(value)
@@ -222,14 +350,15 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
       // Never save an empty title; drop a pending one so the last valid title is not overwritten either.
       delete pending.current.title
     } else {
-      scheduleText({ title: value })
+      pending.current.title = value
+      schedule()
     }
   }
 
   const onDelete = () => {
-    flushText.current()
+    flush.current()
     trashTask(ctx(), task.id)
-    close()
+    goBack()
   }
 
   const canCreate =
@@ -244,7 +373,7 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
       repeat: hasDate ? extra.repeat : 'none',
       ...draft,
     })
-    navigate(`/tasks/${id}?tab=${tab}`, { replace: true })
+    navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack) })
   }
 
   const hasDate = isNew ? draft.deadline !== null || draft.targetDate !== null : task.deadline !== null || task.targetDate !== null
@@ -271,7 +400,10 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
             rows={4}
             className={field}
             value={notes}
-            onChange={(e) => { setNotes(e.target.value); if (!isNew) scheduleText({ notes: e.target.value }) }}
+            onChange={(e) => {
+              setNotes(e.target.value)
+              if (!isNew) { pending.current.notes = e.target.value; schedule() }
+            }}
           />
         </Field>
 
@@ -283,15 +415,15 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
             onChange={(e) => {
               const priority = Number(e.target.value) as Task['priority']
               if (isNew) setExtra((x) => ({ ...x, priority }))
-              else save({ priority })
+              else saveNow({ priority })
             }}
           >
             {PRIORITY_NAMES.map((name, i) => <option key={name} value={i}>{name}</option>)}
           </select>
         </Field>
 
-        <Field label="Deadline" id={ids.deadline}>
-          <input id={ids.deadline} type="date" className={field} value={draft.deadline ?? ''} onChange={(e) => { const v = dateValue(e); if (v !== null) onDeadline(v) }} />
+        <Field label="Deadline" id={ids.deadline} note={<Err msg={dateError.deadline ? DATE_MSG : null} />}>
+          <input id={ids.deadline} type="date" className={field} value={dateShown('deadline')} onChange={(e) => onDateInput('deadline', e)} onBlur={() => onDateBlur('deadline')} />
         </Field>
 
         <Field
@@ -299,19 +431,24 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
           id={ids.target}
           note={
             <>
-              {(suggested || draft.targetDate !== null) && (
+              {(suggested || dateShown('targetDate') !== '') && (
                 <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
                   {suggested && <span>Suggested: halfway to the deadline</span>}
-                  <button type="button" onClick={() => { setTargetTouched(true); commit({ ...draft, targetDate: null }) }} className="text-blue-600 hover:underline dark:text-blue-400">
+                  <button type="button" onClick={() => {
+                      setTargetTouched(true)
+                      setRawDate((r) => ({ ...r, targetDate: undefined }))
+                      commit({ ...draft, targetDate: null }, ['targetDate'], true)
+                    }} className="text-blue-600 hover:underline dark:text-blue-400">
                     No target
                   </button>
                 </div>
               )}
+              <Err msg={dateError.targetDate ? DATE_MSG : null} />
               <Err msg={draftError === TARGET_MSG ? draftError : null} />
             </>
           }
         >
-          <input id={ids.target} type="date" className={field} value={draft.targetDate ?? ''} onChange={(e) => { const v = dateValue(e); if (v !== null) onTarget(v) }} />
+          <input id={ids.target} type="date" className={field} value={dateShown('targetDate')} onChange={(e) => onDateInput('targetDate', e)} onBlur={() => onDateBlur('targetDate')} />
         </Field>
 
         <div className="text-sm">
@@ -362,7 +499,7 @@ function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: stri
             onChange={(e) => {
               const repeat = e.target.value as Repeat
               if (isNew) setExtra((x) => ({ ...x, repeat }))
-              else save({ repeat })
+              else saveNow({ repeat })
             }}
           >
             {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
