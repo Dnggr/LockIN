@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { db } from '../firebase/app'
 import { isOnline, syncTracker } from '../sync/index'
-import { createSyncCursor } from '../sync/syncCursor'
+import { startCollectionSync } from '../sync/collectionSync'
 import type { Page } from './pageModel'
 import { listenLocalPages, listenRemoteChanges, type RepoCtx } from './pagesRepo'
 
-export const REMOTE_RETRY_MS = 5000
+export { REMOTE_RETRY_MS } from '../sync/collectionSync'
 
 interface PagesState {
   pages: Page[]
@@ -37,63 +37,22 @@ export const usePagesStore = create<PagesState>()((set, get) => ({
     const ctx = get().ctx()
     let active = true
 
-    // The tracker starts at Synced; writes queued by an earlier session must still show.
-    syncTracker.notifyPending()
-
-    // Remote first: the local callback may restart it.
-    const cursor = createSyncCursor(localStorage, uid)
-    let retry: ReturnType<typeof setTimeout> | null = null
-    let stopRemote = subscribeRemote()
-
-    function subscribeRemote() {
-      return listenRemoteChanges(
-        ctx,
-        cursor,
-        (err) => {
-          console.error('listenRemoteChanges failed', err)
-          if (!active || retry !== null) return
-          retry = setTimeout(() => {
-            retry = null
-            if (!active) return
-            stopRemote()
-            stopRemote = subscribeRemote()
-          }, REMOTE_RETRY_MS)
-        },
-        () => {
-          if (active && !get().serverSynced) set({ serverSynced: true })
-        },
-      )
-    }
-
-    /** Pull every page again: the cache lost what the cursor says this device already has. */
-    function resubscribeFromZero() {
-      cursor.clear()
-      if (retry !== null) clearTimeout(retry)
-      retry = null
-      stopRemote()
-      stopRemote = subscribeRemote()
-    }
-
-    let firstLocal = true
-    const stopLocal = listenLocalPages(ctx, (pages, hasPendingWrites) => {
-      if (!active) return
-      if (firstLocal) {
-        firstLocal = false
-        // Persistence can fall back to a memory cache (IndexedDB still leased right after a hard kill).
-        if (pages.length === 0 && cursor.get().toMillis() > 0) resubscribeFromZero()
-      }
-      set({ pages, loaded: true })
-      if (pages.length > 0 && !isOnline() && !get().serverSynced) set({ serverSynced: true })
-      if (hasPendingWrites) syncTracker.notifyPending()
+    const stopSync = startCollectionSync<Page>({
+      ctx,
+      uid,
+      collection: 'pages',
+      onItems: (pages) => set({ pages, loaded: true }),
+      onServerSynced: () => { if (!get().serverSynced) set({ serverSynced: true }) },
+      isOnline,
+      notifyPending: () => syncTracker.notifyPending(),
+      listenLocal: listenLocalPages,
+      listenRemote: listenRemoteChanges,
     })
 
     const stop = () => {
       if (!active) return // already stopped (e.g. by a later start)
       active = false
-      if (retry !== null) clearTimeout(retry)
-      retry = null
-      stopLocal()
-      stopRemote()
+      stopSync()
       if (stopCurrent === stop) {
         stopCurrent = null
         set({ uid: null, pages: [], loaded: false, serverSynced: false })

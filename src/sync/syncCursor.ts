@@ -2,8 +2,8 @@ import { Timestamp } from 'firebase/firestore'
 
 export type SyncCursor = { get(): Timestamp; advance(t: Timestamp): void; clear(): void }
 
-export function createSyncCursor(storage: Storage, uid: string): SyncCursor {
-  const key = `lockin.cursor.${uid}.pages`
+export function createSyncCursor(storage: Storage, uid: string, collection = 'pages'): SyncCursor {
+  const key = `lockin.cursor.${uid}.${collection}`
   const read = () => {
     const n = Number(storage.getItem(key))
     return Number.isFinite(n) ? n : 0

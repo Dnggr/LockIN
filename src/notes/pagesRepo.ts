@@ -1,22 +1,19 @@
 import {
   collection,
   doc,
-  onSnapshot,
-  query,
   serverTimestamp,
   setDoc,
   Timestamp,
-  where,
   writeBatch,
   type DocumentData,
-  type Firestore,
   type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { listenLocal, listenRemoteChanges as listenRemote, type RepoCtx } from '../sync/collectionSync'
 import type { SyncCursor } from '../sync/syncCursor'
 import { descendantIds, MAX_TITLE_LENGTH, type Page } from './pageModel'
 
-export interface RepoCtx { db: Firestore; uid: string; run: (op: () => Promise<unknown>) => void }
+export type { RepoCtx }
 
 type PagePatch = Partial<Pick<Page, 'title' | 'content' | 'parentId' | 'order'>>
 
@@ -113,12 +110,7 @@ export function listenLocalPages(
   cb: (pages: Page[], hasPendingWrites: boolean) => void,
   onError: (err: Error) => void = (err) => console.error('listenLocalPages failed', err),
 ): Unsubscribe {
-  return onSnapshot(
-    pagesCol(ctx),
-    { source: 'cache', includeMetadataChanges: true },
-    (snap) => cb(snap.docs.map(toPage), snap.metadata.hasPendingWrites),
-    onError,
-  )
+  return listenLocal(ctx, 'pages', toPage, cb, onError)
 }
 
 /**
@@ -131,22 +123,5 @@ export function listenRemoteChanges(
   onError: (err: Error) => void = (err) => console.error('listenRemoteChanges failed', err),
   onServerSnapshot: () => void = () => {},
 ): Unsubscribe {
-  const q = query(pagesCol(ctx), where('syncedAt', '>', cursor.get()))
-  return onSnapshot(
-    q,
-    // Without metadata changes, a reconnect that brings no new pages raises no snapshot at all.
-    { includeMetadataChanges: true },
-    (snap) => {
-      if (snap.metadata.fromCache) return
-      onServerSnapshot()
-      let max: Timestamp | null = null
-      for (const d of snap.docs) {
-        if (d.metadata.hasPendingWrites) continue
-        const t: unknown = d.get('syncedAt', { serverTimestamps: 'none' })
-        if (t instanceof Timestamp && (max === null || t.toMillis() > max.toMillis())) max = t
-      }
-      if (max) cursor.advance(max)
-    },
-    onError,
-  )
+  return listenRemote(ctx, 'pages', cursor, onError, onServerSnapshot)
 }

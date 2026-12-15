@@ -23,4 +23,13 @@ describe('syncCursor', () => {
     a.clear()
     expect(a.get().toMillis()).toBe(0)
   })
+  it('keys the cursor per collection; default stays pages', () => {
+    const t = createSyncCursor(localStorage, 'u1', 'tasks')
+    t.advance(Timestamp.fromMillis(7))
+    expect(localStorage.getItem('lockin.cursor.u1.tasks')).toBe('7')
+    expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
+    createSyncCursor(localStorage, 'u1').advance(Timestamp.fromMillis(3))
+    expect(localStorage.getItem('lockin.cursor.u1.pages')).toBe('3')
+    expect(t.get().toMillis()).toBe(7)
+  })
 })
