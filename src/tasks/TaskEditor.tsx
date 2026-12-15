@@ -1,6 +1,8 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { AUTOSAVE_DELAY_MS } from '../notes/autosaver'
 import { usePrefsStore } from '../settings/prefsStore'
+import { registerFlush } from '../sync/flushRegistry'
 import type { DateStr } from './dates'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { trashTask, updateTask, type TaskInput } from './tasksRepo'
@@ -85,7 +87,42 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
 
   const ctx = () => useTasksStore.getState().ctx()
   const save = (patch: Partial<TaskInput>) => updateTask(ctx(), task.id, patch)
-  const close = () => navigate(`/tasks?tab=${tab}`)
+
+  // Title and notes are saved once typing stops (spec §6), and flushed on close, delete, unmount,
+  // when the page is hidden, and by flushAll (logout, desktop close).
+  const pending = useRef<Partial<Pick<TaskInput, 'title' | 'notes'>>>({})
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const flushText = useRef(() => {})
+  flushText.current = () => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    const patch = pending.current
+    pending.current = {}
+    if (Object.keys(patch).length > 0) save(patch)
+  }
+  const scheduleText = (patch: Partial<Pick<TaskInput, 'title' | 'notes'>>) => {
+    pending.current = { ...pending.current, ...patch }
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = setTimeout(() => flushText.current(), AUTOSAVE_DELAY_MS)
+  }
+  useEffect(() => {
+    const flush = () => flushText.current()
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+    const unregister = registerFlush(flush)
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      unregister()
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+      flush()
+    }
+  }, [])
+
+  const close = () => {
+    flushText.current()
+    navigate(`/tasks?tab=${tab}`)
+  }
 
   /** Holds the draft; writes it (one updateTask) only when it is valid and differs from the task. */
   const commit = (next: Draft, blocked = limitError || customError) => {
@@ -142,6 +179,10 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     if (n !== null) commit({ ...draft, limitMin: n }, customError)
   }
 
+  /** Chrome reports '' while a date segment is half-erased: only a genuinely empty field is a clear. */
+  const dateValue = (e: ChangeEvent<HTMLInputElement>): string | null =>
+    e.target.validity.badInput ? null : e.target.value
+
   const onDeadline = (value: string) => {
     const deadline = value || null
     const targetDate = targetTouched ? draft.targetDate : deadline ? suggestTarget(today, deadline) : null
@@ -157,10 +198,16 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     setTitle(value)
     const empty = value.trim() === ''
     setTitleError(empty)
-    if (!empty) save({ title: value })
+    if (empty) {
+      // Never save an empty title; drop a pending one so the last valid title is not overwritten either.
+      delete pending.current.title
+    } else {
+      scheduleText({ title: value })
+    }
   }
 
   const onDelete = () => {
+    flushText.current()
     trashTask(ctx(), task.id)
     close()
   }
@@ -189,7 +236,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
             rows={4}
             className={field}
             value={notes}
-            onChange={(e) => { setNotes(e.target.value); save({ notes: e.target.value }) }}
+            onChange={(e) => { setNotes(e.target.value); scheduleText({ notes: e.target.value }) }}
           />
         </Field>
 
@@ -205,7 +252,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
         </Field>
 
         <Field label="Deadline" id={ids.deadline}>
-          <input id={ids.deadline} type="date" className={field} value={draft.deadline ?? ''} onChange={(e) => onDeadline(e.target.value)} />
+          <input id={ids.deadline} type="date" className={field} value={draft.deadline ?? ''} onChange={(e) => { const v = dateValue(e); if (v !== null) onDeadline(v) }} />
         </Field>
 
         <Field
@@ -225,7 +272,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
             </>
           }
         >
-          <input id={ids.target} type="date" className={field} value={draft.targetDate ?? ''} onChange={(e) => onTarget(e.target.value)} />
+          <input id={ids.target} type="date" className={field} value={draft.targetDate ?? ''} onChange={(e) => { const v = dateValue(e); if (v !== null) onTarget(v) }} />
         </Field>
 
         <div className="text-sm">

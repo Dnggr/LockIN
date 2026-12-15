@@ -28,6 +28,7 @@ import { usePrefsStore } from '../../src/settings/prefsStore'
 import { TasksView } from '../../src/tasks/TasksView'
 import { addDays, todayStr } from '../../src/tasks/dates'
 import { TITLE_MAX, type Task } from '../../src/tasks/taskModel'
+import { flushAll } from '../../src/sync/flushRegistry'
 
 const today = todayStr()
 const task = (patch: Partial<Task> = {}): Task => ({
@@ -64,7 +65,10 @@ beforeEach(() => {
   usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages: [] })
   usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1 } })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('TaskEditor', () => {
   it('opening a task writes nothing', () => {
@@ -157,19 +161,78 @@ describe('TaskEditor', () => {
     expect(updateTask).not.toHaveBeenCalled()
   })
 
-  it('title, notes and priority save on change; an empty title is not saved', async () => {
+  it('title and notes save once 2 s after typing stops; priority saves on change', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     open()
     const title = screen.getByLabelText('Title')
     expect(title).toHaveAttribute('maxLength', String(TITLE_MAX))
+    fireEvent.change(title, { target: { value: 'Write the' } })
     fireEvent.change(title, { target: { value: 'Write the report' } })
-    expect(lastPatch()).toEqual({ title: 'Write the report' })
-    fireEvent.change(title, { target: { value: '  ' } })
-    expect(screen.getByText('Title is required.')).toBeInTheDocument()
-    expect(updateTask).toHaveBeenCalledTimes(1)
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'two pages' } })
-    expect(lastPatch()).toEqual({ notes: 'two pages' })
-    await userEvent.selectOptions(screen.getByLabelText('Priority'), 'High')
+    act(() => vi.advanceTimersByTime(1999))
+    expect(updateTask).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ title: 'Write the report', notes: 'two pages' })
+    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: '3' } })
     expect(lastPatch()).toEqual({ priority: 3 })
+  })
+
+  it('an empty title is never saved', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: '  ' } })
+    expect(screen.getByText('Title is required.')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(5000))
+    expect(updateTask).not.toHaveBeenCalled()
+  })
+
+  it('Close flushes pending text at once', async () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'draft' } })
+    await userEvent.click(chip('Close'))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ notes: 'draft' })
+  })
+
+  it('unmount flushes pending text', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed' } })
+    cleanup()
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ title: 'Renamed' })
+  })
+
+  it('Delete flushes pending text before trashing', async () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed' } })
+    await userEvent.click(chip('Delete'))
+    expect(lastPatch()).toEqual({ title: 'Renamed' })
+    expect(vi.mocked(updateTask).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(trashTask).mock.invocationCallOrder[0])
+  })
+
+  it('flushAll and the page being hidden flush pending text', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'a' } })
+    flushAll()
+    expect(lastPatch()).toEqual({ notes: 'a' })
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'ab' } })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    expect(updateTask).toHaveBeenCalledTimes(2)
+    expect(lastPatch()).toEqual({ notes: 'ab' })
+  })
+
+  it('a half-erased date (badInput) changes nothing and keeps repeat', () => {
+    open(task({ deadline: addDays(today, 3), estimateMin: 25, limitMin: 19, repeat: 'weekly' }))
+    const input = screen.getByLabelText('Deadline') as HTMLInputElement
+    Object.defineProperty(input, 'validity', { configurable: true, value: { ...input.validity, badInput: true } })
+    fireEvent.change(input, { target: { value: '' } })
+    expect(updateTask).not.toHaveBeenCalled()
+    expect(input).toHaveValue(addDays(today, 3))
+    expect(screen.getByLabelText('Repeat')).toBeEnabled()
   })
 
   it('Repeat needs a date: disabled with a hint while the task has none', async () => {
