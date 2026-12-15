@@ -1,0 +1,56 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const svc = vi.hoisted(() => ({
+  signInEmail: vi.fn(async () => {}),
+  signUpEmail: vi.fn(async () => {}),
+  resetPassword: vi.fn(async () => {}),
+  signInGoogle: vi.fn(async () => {}),
+}))
+const plat = vi.hoisted(() => ({ getPlatform: vi.fn(() => 'electron') }))
+vi.mock('../../src/auth/authService', async () => ({
+  ...svc,
+  friendlyAuthError: (c: string) => `err:${c}`,
+}))
+vi.mock('../../src/platform', () => plat)
+
+import { LoginScreen } from '../../src/auth/LoginScreen'
+
+describe('LoginScreen', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); plat.getPlatform.mockReturnValue('electron') })
+
+  it('logs in with typed values', async () => {
+    render(<LoginScreen />)
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co')
+    await userEvent.type(screen.getByLabelText('Password'), 'secret1')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(svc.signInEmail).toHaveBeenCalledWith('a@b.co', 'secret1')
+  })
+
+  it('shows friendly error on failure', async () => {
+    svc.signInEmail.mockRejectedValueOnce({ code: 'auth/wrong-password' })
+    render(<LoginScreen />)
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co')
+    await userEvent.type(screen.getByLabelText('Password'), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByText('err:auth/wrong-password')).toBeInTheDocument()
+  })
+
+  it('sends reset email', async () => {
+    render(<LoginScreen />)
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co')
+    await userEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(svc.resetPassword).toHaveBeenCalledWith('a@b.co')
+    expect(await screen.findByText('Password reset email sent.')).toBeInTheDocument()
+  })
+
+  it('hides Google on web, shows on electron', () => {
+    const { unmount } = render(<LoginScreen />)
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    unmount()
+    plat.getPlatform.mockReturnValue('web')
+    render(<LoginScreen />)
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+  })
+})
