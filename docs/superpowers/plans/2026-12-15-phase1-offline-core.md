@@ -16,7 +16,7 @@
 - `package.json` `name`: `lockin`. `productName`: `LockIN` (placeholder display name, safe to change later).
 - Never `await` a Firestore write in a UI path. Every write goes through `SyncTracker.run`.
 - No Firestore transactions anywhere. `writeBatch` is allowed (it works offline).
-- Firestore cache: `persistentLocalCache({ tabManager: persistentSingleTabManager(undefined), cacheSizeBytes: CACHE_SIZE_UNLIMITED })`.
+- Firestore cache: `persistentLocalCache({ tabManager: persistentSingleTabManager(getPlatform() === 'web' ? undefined : { forceOwnership: true }), cacheSizeBytes: CACHE_SIZE_UNLIMITED })`. *(Amended by final-review ruling R10: on Electron/Android a fast relaunch after a hard kill would otherwise fall back to a memory cache. Task 11's single-instance lock and Android's single WebView guarantee one owner.)*
 - Autosave fires 2000 ms after typing stops, and immediately when the note closes or the app is hidden.
 - Delete = set `deletedAt` (Trash). **No hard deletes in Phase 1** **[call]**: the delta listener only sees documents that still exist, so a hard delete would never reach a device that was closed at the time. `Delete forever` and the 30-day purge come in Phase 6 as tombstone writes.
 - Note content is TipTap JSON **stored as a string** (avoids Firestore's 20-level map nesting limit). Limit 500 KB = `500_000` UTF-8 bytes of that string. Warning from `450_000` bytes **[call]**.
@@ -138,7 +138,7 @@ docs/SETUP.md
   - `orderBetween(null, null) === 1000`; `orderBetween(null, 1000) === 0`; `orderBetween(1000, null) === 2000`; `orderBetween(1000, 2000) === 1500`.
   - `contentBytes('é') === 2`.
   - `sizeState(449_999)==='ok'`, `sizeState(450_000)==='near'`, `sizeState(500_000)==='full'`.
-  - `buildTree` sorts siblings by `order` then `id`; nests by `parentId`; leaves out deleted pages **and everything under them**; puts a page whose parent id does not exist at the root.
+  - `buildTree` sorts siblings by `order` then `id`; nests by `parentId`; leaves out deleted pages; a **live** page whose ancestor chain reaches a deleted page is shown at the root *(amended by final-review ruling R11: a subpage added on another device under a parent trashed elsewhere must stay reachable)*. A normal trash cascade marks the whole subtree deleted, so it is still hidden. Puts a page whose parent id does not exist at the root.
   - `descendantIds` for A→B→C returns `['B','C']` (any order, compare sorted).
   - `trashRoots` returns deleted pages whose parent is not deleted, newest `deletedAt` first.
 - [ ] **Step 2:** Run `npx vitest run tests/unit/pageModel.test.ts`. Expected: FAIL (module missing).
