@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
+import { CalendarView } from '../calendar/CalendarView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { usePagesStore } from '../notes/pagesStore'
@@ -57,15 +58,6 @@ function PageRoute() {
   return id ? <NoteView pageId={id} /> : null
 }
 
-/** Placeholder until the calendar lands (Phase 2 Task 5). */
-function CalendarPlaceholder() {
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
-      <h1 className="text-2xl font-bold">Calendar</h1>
-    </div>
-  )
-}
-
 const barItem = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`
 
@@ -111,7 +103,7 @@ export function AppShell() {
           <Route path="/" element={<Home />} />
           <Route path="/page/:id" element={<PageRoute />} />
           <Route path="/tasks/:id?" element={<TasksView />} />
-          <Route path="/calendar" element={<CalendarPlaceholder />} />
+          <Route path="/calendar" element={<CalendarView />} />
           <Route path="/trash" element={<TrashView />} />
           <Route path="/settings" element={<SettingsView />} />
           <Route path="/more" element={<More />} />

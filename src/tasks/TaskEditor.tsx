@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { AUTOSAVE_DELAY_MS } from '../notes/autosaver'
 import { usePrefsStore } from '../settings/prefsStore'
 import { registerFlush } from '../sync/flushRegistry'
-import type { DateStr } from './dates'
+import { addDays, type DateStr } from './dates'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
-import { trashTask, updateTask, type TaskInput } from './tasksRepo'
+import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { limitFor, needsSplit, suggestTarget, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
 
@@ -48,15 +48,30 @@ function Field({ label, id, children, note }: { label: string; id: string; child
 const Err = ({ msg }: { msg: string | null }) =>
   msg ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{msg}</p> : null
 
-export function TaskEditor({ taskId, tab, today }: { taskId: string; tab: string; today: DateStr }) {
+/** The route id that opens an unsaved new-task draft (R7), e.g. /tasks/new?deadline=YYYY-MM-DD. */
+export const NEW_TASK_ID = 'new'
+
+const validDate = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d
+
+const blankTask = (deadline: DateStr | null, today: DateStr): Task => ({
+  id: '', title: '', notes: '', priority: 0, deadline, targetDate: deadline ? suggestTarget(today, deadline) : null,
+  estimateMin: null, limitMin: null, actualMin: null, status: 'open', reminderAt: null, repeat: 'none',
+  pageId: null, seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null,
+})
+
+export function TaskEditor({ taskId, tab, today, newDeadline = null }: { taskId: string; tab: string; today: DateStr; newDeadline?: string | null }) {
   const task = useTasksStore((s) => s.tasks.find((t) => t.id === taskId && t.deletedAt === null))
+  if (taskId === NEW_TASK_ID) {
+    return <EditorForm task={blankTask(validDate(newDeadline) ? newDeadline : null, today)} tab={tab} today={today} isNew />
+  }
   // Not in the store (yet): render nothing. Calendar and notes deep-link here before the cache loads.
   if (!task) return null
   return <EditorForm task={task} tab={tab} today={today} />
 }
 
-function EditorForm({ task, tab, today }: { task: Task; tab: string; today: DateStr }) {
+function EditorForm({ task, tab, today, isNew = false }: { task: Task; tab: string; today: DateStr; isNew?: boolean }) {
   const navigate = useNavigate()
+  const canGoBack = useLocation().key !== 'default'
   const pct = usePrefsStore((s) => s.prefs.parkinsonPct)
   const uid = useId()
   const ids = {
@@ -74,7 +89,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
   })
   const [draftError, setDraftError] = useState<string | null>(null)
   // A target the task already had, or one the user set or cleared, is never replaced by a suggestion.
-  const [targetTouched, setTargetTouched] = useState(seed.targetDate !== null)
+  const [targetTouched, setTargetTouched] = useState(!isNew && seed.targetDate !== null)
   const [limitTouched, setLimitTouched] = useState(
     seed.limitMin !== null && seed.estimateMin !== null && seed.limitMin !== limitFor(seed.estimateMin, pct),
   )
@@ -86,6 +101,8 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
   const [customError, setCustomError] = useState(false)
 
   const ctx = () => useTasksStore.getState().ctx()
+  // A new task is a draft (R7): priority and repeat are held here until Save creates it.
+  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat })
   const save = (patch: Partial<TaskInput>) => updateTask(ctx(), task.id, patch)
 
   // Title and notes are saved once typing stops (spec §6), and flushed on close, delete, unmount,
@@ -98,7 +115,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     timer.current = null
     const patch = pending.current
     pending.current = {}
-    if (Object.keys(patch).length > 0) save(patch)
+    if (Object.keys(patch).length > 0 && !isNew) save(patch)
   }
   const scheduleText = (patch: Partial<Pick<TaskInput, 'title' | 'notes'>>) => {
     pending.current = { ...pending.current, ...patch }
@@ -121,7 +138,9 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
 
   const close = () => {
     flushText.current()
-    navigate(`/tasks?tab=${tab}`)
+    // A draft opened from the calendar's "+" goes back to where it came from.
+    if (isNew && canGoBack) navigate(-1)
+    else navigate(`/tasks?tab=${tab}`)
   }
 
   /** Holds the draft; writes it (one updateTask) only when it is valid and differs from the task. */
@@ -130,7 +149,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     // The title is validated and saved on its own.
     const err = validateTask({ ...next, title: 'title' })
     setDraftError(err)
-    if (err || blocked) return
+    if (err || blocked || isNew) return
     const same = next.deadline === task.deadline && next.targetDate === task.targetDate
       && next.estimateMin === task.estimateMin && next.limitMin === task.limitMin
     if (same) return
@@ -198,6 +217,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     setTitle(value)
     const empty = value.trim() === ''
     setTitleError(empty)
+    if (isNew) return
     if (empty) {
       // Never save an empty title; drop a pending one so the last valid title is not overwritten either.
       delete pending.current.title
@@ -212,7 +232,22 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
     close()
   }
 
-  const hasDate = task.deadline !== null || task.targetDate !== null
+  const canCreate =
+    validateTask({ title, ...draft }) === null && !limitError && !customError && draft.estimateMin !== null
+
+  const onCreate = () => {
+    if (!canCreate) return
+    const id = createTask(ctx(), {
+      title: title.trim(),
+      notes,
+      priority: extra.priority,
+      repeat: hasDate ? extra.repeat : 'none',
+      ...draft,
+    })
+    navigate(`/tasks/${id}?tab=${tab}`, { replace: true })
+  }
+
+  const hasDate = isNew ? draft.deadline !== null || draft.targetDate !== null : task.deadline !== null || task.targetDate !== null
   const suggested = !targetTouched && draft.targetDate !== null
 
   return (
@@ -236,7 +271,7 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
             rows={4}
             className={field}
             value={notes}
-            onChange={(e) => { setNotes(e.target.value); scheduleText({ notes: e.target.value }) }}
+            onChange={(e) => { setNotes(e.target.value); if (!isNew) scheduleText({ notes: e.target.value }) }}
           />
         </Field>
 
@@ -244,8 +279,12 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
           <select
             id={ids.priority}
             className={field}
-            value={task.priority}
-            onChange={(e) => save({ priority: Number(e.target.value) as Task['priority'] })}
+            value={isNew ? extra.priority : task.priority}
+            onChange={(e) => {
+              const priority = Number(e.target.value) as Task['priority']
+              if (isNew) setExtra((x) => ({ ...x, priority }))
+              else save({ priority })
+            }}
           >
             {PRIORITY_NAMES.map((name, i) => <option key={name} value={i}>{name}</option>)}
           </select>
@@ -318,9 +357,13 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
           <select
             id={ids.repeat}
             className={field}
-            value={task.repeat}
+            value={isNew ? (hasDate ? extra.repeat : 'none') : task.repeat}
             disabled={!hasDate}
-            onChange={(e) => save({ repeat: e.target.value as Repeat })}
+            onChange={(e) => {
+              const repeat = e.target.value as Repeat
+              if (isNew) setExtra((x) => ({ ...x, repeat }))
+              else save({ repeat })
+            }}
           >
             {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
@@ -328,13 +371,27 @@ function EditorForm({ task, tab, today }: { task: Task; tab: string; today: Date
 
         {task.pageId && <div><NoteLink pageId={task.pageId} /></div>}
 
-        <button
-          type="button"
-          onClick={onDelete}
-          className="rounded border border-red-500 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-        >
-          Delete
-        </button>
+        {isNew ? (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onCreate}
+              disabled={!canCreate}
+              className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-50"
+            >
+              Save
+            </button>
+            <button type="button" onClick={close} className={button}>Cancel</button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="rounded border border-red-500 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+          >
+            Delete
+          </button>
+        )}
       </div>
     </aside>
   )

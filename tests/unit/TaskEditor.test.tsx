@@ -21,7 +21,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenRemoteChanges: vi.fn(),
 }))
 
-import { trashTask, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, trashTask, updateTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
@@ -267,5 +267,65 @@ describe('TaskEditor', () => {
     const ed = open(task({ pageId: 'p1' }))
     expect(ed.getByText('Note is in Trash')).toBeInTheDocument()
     expect(ed.queryByRole('link', { name: 'Open note' })).toBeNull()
+  })
+
+  describe('new task draft at /tasks/new?deadline=', () => {
+    const deadline = addDays(today, 10)
+    const openNew = (path = `/tasks/new?deadline=${deadline}`) => {
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/tasks/:id?" element={<TasksView />} />
+          </Routes>
+          <Where />
+        </MemoryRouter>,
+      )
+    }
+    const saveBtn = () => screen.getByRole('button', { name: 'Save' })
+
+    it('shows the deadline and a suggested target, with Save disabled and nothing created', () => {
+      openNew()
+      expect(screen.getByLabelText('Deadline')).toHaveValue(deadline)
+      expect(screen.getByLabelText('Target date')).toHaveValue(addDays(today, 5))
+      expect(saveBtn()).toBeDisabled()
+      expect(createTask).not.toHaveBeenCalled()
+      expect(updateTask).not.toHaveBeenCalled()
+    })
+
+    it('Save stays disabled until there is a title and an estimate, then creates once and opens the new id', async () => {
+      openNew()
+      await userEvent.type(screen.getByLabelText('Title'), 'Plan trip')
+      expect(saveBtn()).toBeDisabled()
+      await userEvent.click(chip('60 min'))
+      expect(saveBtn()).toBeEnabled()
+      expect(createTask).not.toHaveBeenCalled()
+      await userEvent.click(saveBtn())
+      expect(createTask).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({
+        title: 'Plan trip', deadline, targetDate: addDays(today, 5), estimateMin: 60, limitMin: 45,
+      })
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\/new-task/)
+    })
+
+    it('a blank title keeps Save disabled even with an estimate', async () => {
+      openNew()
+      await userEvent.type(screen.getByLabelText('Title'), '   ')
+      await userEvent.click(chip('25 min'))
+      expect(saveBtn()).toBeDisabled()
+    })
+
+    it('Cancel creates nothing and leaves the route', async () => {
+      openNew()
+      await userEvent.type(screen.getByLabelText('Title'), 'x')
+      await userEvent.click(chip('Cancel'))
+      expect(createTask).not.toHaveBeenCalled()
+      expect(updateTask).not.toHaveBeenCalled()
+      expect(screen.getByTestId('where').textContent).not.toMatch(/^\/tasks\/new/)
+    })
+
+    it('a missing or malformed deadline gives an undated draft', () => {
+      openNew('/tasks/new?deadline=garbage')
+      expect(screen.getByLabelText('Deadline')).toHaveValue('')
+    })
   })
 })
