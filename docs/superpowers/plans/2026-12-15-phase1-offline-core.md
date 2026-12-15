@@ -18,14 +18,14 @@
 - No Firestore transactions anywhere. `writeBatch` is allowed (it works offline).
 - Firestore cache: `persistentLocalCache({ tabManager: persistentSingleTabManager(undefined), cacheSizeBytes: CACHE_SIZE_UNLIMITED })`.
 - Autosave fires 2000 ms after typing stops, and immediately when the note closes or the app is hidden.
-- Delete = set `deletedAt` (Trash). Hard delete only from the Trash screen.
+- Delete = set `deletedAt` (Trash). **No hard deletes in Phase 1** **[call]**: the delta listener only sees documents that still exist, so a hard delete would never reach a device that was closed at the time. `Delete forever` and the 30-day purge come in Phase 6 as tombstone writes.
 - Note content is TipTap JSON **stored as a string** (avoids Firestore's 20-level map nesting limit). Limit 500 KB = `500_000` UTF-8 bytes of that string. Warning from `450_000` bytes **[call]**.
 - Keep the last 10 history copies per note. Copies are auto-ID docs, so devices never overwrite each other's copy.
 - Sync labels, exact copy: `Synced`, `Saving`, `Offline, changes saved on this device`, `Sync error` (+ `Retry` button).
 - Logout warning, exact copy: `Not uploaded yet. Stay logged in or discard.` Buttons: `Stay logged in`, `Discard and log out`.
 - Stable storage origin: Electron serves the app from `app://lockin/` (custom protocol registered as `standard` + `secure`, never `file://`). Capacitor pins `server.androidScheme: 'https'`, `server.hostname: 'localhost'`.
 - Dark mode is the default. Light/System are selectable in Settings and stored in `localStorage` (`lockin.theme`) for now **[call]**. Syncing settings comes in a later phase.
-- Search (`Ctrl+K`) and the 30-day automatic Trash purge are **not** in Phase 1 **[call]**: search moves to the start of Phase 2, auto-purge to Phase 6. The Version history *screen* is Phase 6 (spec). The copies are saved from Phase 1.
+- Search (`Ctrl+K`), `Delete forever` and the 30-day automatic Trash purge are **not** in Phase 1 **[call]**: search moves to the start of Phase 2; the other two move to Phase 6. The Version history *screen* is Phase 6 (spec). The copies are saved from Phase 1.
 - Installers for Windows and GitHub Actions are Phase 6. Phase 1 builds a Linux AppImage locally and a debug APK.
 
 ## Prerequisites (human steps, not tasks)
@@ -35,7 +35,7 @@ Tasks 1–9 need only P1. Do P2 before Task 10, P3 before Task 11, P4 before Tas
 - **P1. Node 24.** `nvm install 24 && nvm use 24` (nvm is already installed). The repo gets an `.nvmrc` containing `24` in Task 1. The Capacitor 9 CLI refuses Node 20.
 - **P2. Firebase project.** Create the project, enable Authentication (Email/Password + Google) and Cloud Firestore (production mode), and register a Web app. Copy its config into `.env.local` (keys in `.env.example`). Install the CLI with `npx firebase login`.
 - **P3. Desktop Google client.** In Google Cloud Console (same project), go to APIs & Services → Credentials → OAuth client ID → type **Desktop app**. Put the ID and secret into `.env.local` as `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET`. A desktop "secret" is not confidential by Google's design.
-- **P4. Android.** Install Android Studio. Set `ANDROID_HOME` and use the JDK bundled with Android Studio (JBR 21) for Gradle via `JAVA_HOME`. Do not use the system JDK 25: Capacitor 9's Gradle template is not verified against it. In Firebase, add an Android app with ID `com.lockin.app` and the debug SHA-1 (`./gradlew signingReport`), then download `google-services.json`.
+- **P4. Android.** Install Android Studio. Set `ANDROID_HOME` and use the JDK bundled with Android Studio (JBR 21) for Gradle via `JAVA_HOME`. Do not use the system JDK 25: Capacitor 9's Gradle template is not verified against it. In Firebase, add an Android app with ID `com.lockin.app` and the debug SHA-1 from `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android` (the keystore appears after Android Studio's first build of any project), then download `google-services.json`.
 
 ## File Structure
 
@@ -86,7 +86,7 @@ docs/SETUP.md
 **Interfaces:**
 - Produces: npm scripts `dev`, `build` (`tsc -b && vite build`), `test` (`vitest run tests/unit`). `App` renders inside `HashRouter`. `vite.config.ts` sets `base: './'` (needed for `app://` and Capacitor) and Vitest `environment: 'jsdom'` with `@testing-library/jest-dom`.
 
-- [ ] **Step 1:** Scaffold with `npm create vite@latest . -- --template react-ts`, then add `tailwindcss @tailwindcss/vite react-router zustand` and dev deps `vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event`. Write `.nvmrc` = `24`. `.gitignore` adds `.env.local`, `dist`, `dist-electron`, `release`, `android/app/google-services.json`.
+- [ ] **Step 1:** Scaffold with `npm create vite@latest . -- --template react-ts`, then add `tailwindcss @tailwindcss/vite react-router zustand` and dev deps `vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event`. Write `.nvmrc` = `24`. `.gitignore` adds `.env.local`, `dist`, `dist-e2e`, `dist-electron`, `electron/generated`, `release`, `android/app/google-services.json`.
 - [ ] **Step 2: Write the failing test** `smoke.test.tsx`: `render(<App />)` → `expect(document.documentElement).toHaveClass('dark')` (dark is the default theme).
 - [ ] **Step 3:** Run `npm test`. Expected: FAIL (no `dark` class).
 - [ ] **Step 4:** `src/main.tsx` adds class `dark` to `<html>` before render (Task 9 replaces this with `theme.ts`). `index.css` = `@import "tailwindcss"; @custom-variant dark (&:where(.dark, .dark *));`. `.env.example` lists `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_USE_EMULATOR`, `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET`.
@@ -203,7 +203,6 @@ docs/SETUP.md
   trashPage(ctx, pages: Page[], id: string): void       // one writeBatch: page + descendants get the same deletedAt
   restorePage(ctx, pages: Page[], id: string): void     // clears deletedAt on page + descendants with that same deletedAt;
                                                         // parentId -> null if the parent is still deleted
-  deleteForever(ctx, pages: Page[], id: string): Promise<void>  // batch-deletes page, descendants and their versions
   listenLocalPages(ctx, cb: (pages: Page[], hasPendingWrites: boolean) => void): Unsubscribe
   listenRemoteChanges(ctx, cursor: SyncCursor): Unsubscribe
   interface Version { id: string; content: string; savedAt: number; deviceName: string }
@@ -212,19 +211,20 @@ docs/SETUP.md
   listVersions(ctx, pageId: string): Promise<Version[]>   // newest first
   ```
 - Every write sets `updatedAt: Date.now()` and `syncedAt: serverTimestamp()`. `createPage` defaults: `title: ''`, `content: ''`, `deletedAt: null`.
-- `listenLocalPages` = `onSnapshot(pagesCol, { source: 'cache', includeMetadataChanges: true })`. `listenRemoteChanges` = `onSnapshot(query(pagesCol, where('syncedAt', '>', cursor.get())))`. On each snapshot with `!metadata.fromCache`, advance the cursor to the max `syncedAt` seen. It renders nothing: it only fills the cache.
+- `listenLocalPages` = `onSnapshot(pagesCol, { source: 'cache', includeMetadataChanges: true })`. `listenRemoteChanges` = `onSnapshot(query(pagesCol, where('syncedAt', '>', cursor.get())))`. On each snapshot with `!metadata.fromCache`, advance the cursor to the max `syncedAt` among docs where `!doc.metadata.hasPendingWrites` and `syncedAt` is non-null, read with `doc.get('syncedAt', { serverTimestamps: 'none' })`, so a device-clock estimate never enters the cursor. It renders nothing: it only fills the cache.
 - `saveVersion` = `addDoc` to `users/{uid}/pages/{pageId}/versions`, then prune: `getDocs(orderBy('savedAt','desc'))` and delete everything after the 10th. Plain deletes, not awaited by callers.
 
-Tests run in Node against the emulator with `getFirestore` (memory cache), signed in as a test user through the Auth emulator.
+Tests run in Node against the emulator with `initializeFirestore(app, { localCache: memoryLocalCache({ garbageCollector: memoryLruGarbageCollector() }) })` (the default eager collector would drop documents no listener holds), signed in as a test user through the Auth emulator.
 
 - [ ] **Step 1: Write the failing tests:**
   - `createPage then savePage updates the doc` (read back with `getDoc`).
+  - `local listener receives pages fetched only by the delta listener`: device 1 creates a page. Device 2 runs `listenLocalPages` and `listenRemoteChanges`, with no other query. Device 2's local callback eventually includes the page. This proves the read/sync split.
+  - `cursor ignores pending local writes`: device 2 writes offline. The cursor value is unchanged until the write is acknowledged.
   - `queued offline writes upload on reconnect`: `disableNetwork`, create and save 20 pages, `enableNetwork`, `waitForPendingWrites` → a second Firestore instance (second app, same user) sees 20 pages. Spec release test 1, minus the restart, which Task 9 covers.
   - `trash cascades and restore brings children back`: A→B→C, trash A → all three share one `deletedAt`. Restore A → all three `deletedAt === null`.
   - `restore of a child whose parent is still in Trash moves it to the root`.
   - `delta listener receives a change written with a stale client clock` (Review Focus 4): device 2 sets its cursor past device 1's initial sync. Device 1 writes with `Date.now` stubbed to 3 hours ago. Device 2's `listenRemoteChanges` puts the page into device 2's cache (`getDocFromCache` succeeds).
   - `saveVersion keeps only the newest 10`: 12 saves → `listVersions` returns 10, newest first.
-  - `deleteForever removes versions too`.
 - [ ] **Step 2:** Run `npm run test:emu`. Expected: new tests FAIL.
 - [ ] **Step 3:** Implement both repos.
 - [ ] **Step 4:** Run `npm run test:emu`. Expected: PASS.
@@ -343,19 +343,21 @@ Tests run in Node against the emulator with `getFirestore` (memory cache), signe
 
 **Files:**
 - Create: `src/layout/AppShell.tsx`, `src/layout/SettingsView.tsx`, `src/layout/theme.ts`, `src/notes/PageTree.tsx`, `src/notes/TrashView.tsx`, `playwright.config.ts`, `tests/e2e/helpers.ts`, `tests/e2e/phase1.spec.ts`
-- Modify: `src/App.tsx`, `src/main.tsx`, `package.json`
+- Modify: `src/App.tsx`, `src/main.tsx`, `src/sync/index.ts` (e2e-only offline flag and `window.__lockinTest`), `package.json`, `.gitignore`
 - Test: `tests/unit/PageTree.test.tsx`, `tests/e2e/phase1.spec.ts`
 
 **Interfaces:**
 - Consumes: everything above.
-- Produces: routes `#/` (empty-state "Create your first page"), `#/page/:id`, `#/trash`, `#/settings`. `theme.ts`: `applyTheme(t: 'dark'|'light'|'system')`, default `dark`, key `lockin.theme`. Script `test:e2e` = `vite build --mode e2e && firebase emulators:exec --project demo-lockin --only firestore,auth "playwright test"`, serving `dist` with `vite preview --port 4173`.
+- Produces: routes `#/` (empty-state "Create your first page"), `#/page/:id`, `#/trash`, `#/settings`. `theme.ts`: `applyTheme(t: 'dark'|'light'|'system')`, default `dark`, key `lockin.theme`. Script `test:e2e` = `vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth "playwright test"`, serving `dist-e2e` with `vite preview --outDir dist-e2e --port 4173`. The e2e build never goes into `dist`, so its test hooks can't be packaged.
 - **Desktop (≥ 768 px):** left sidebar = `Notes` header with `+`, page tree, `Trash`, `Settings`, `SyncBadge` at the bottom. **Phone (< 768 px):** bottom bar = `Notes`, `More` (More lists Trash, Settings and the sync label) **[call]**. Today/Tasks/Calendar are added by the phases that build them.
 - PageTree: expand/collapse, `+` on hover adds a subpage (`orderBetween(lastChild.order, null)`), drag reorders **within the same parent only** using `@dnd-kit/sortable`, writing only the moved page's `order` **[call]**. A context menu item `Move to Trash` calls `trashPage`.
-- TrashView: lists `trashRoots`; `Restore` and `Delete forever` (in-page confirm, not `window.confirm`).
+- TrashView: lists `trashRoots` with `Restore`. No `Delete forever` in Phase 1.
 - Settings: theme select, device name field, `Log out` (Task 6 logic).
 
 - [ ] **Step 1: Write the failing unit test** `PageTree.test.tsx`: renders nested titles from a fixture. `+` on a page calls `createPage` with that `parentId`. `Move to Trash` calls `trashPage` with that id.
-- [ ] **Step 2: Write the failing e2e tests** (two browser contexts = two devices, same email user created via the Auth emulator; `goOffline(ctx)` = `ctx.setOffline(true)`. If Firestore does not notice within 5 s, the helper also calls `window.__lockinTest.disableNetwork()`, exposed only in `--mode e2e`):
+- [ ] **Step 2: Write the failing e2e tests.** Two browser contexts act as two devices, with one email user created through the Auth emulator. Offline is simulated **without** `ctx.setOffline`, which would also block reloading the app itself from `localhost:4173`:
+  - `goOffline(ctx)`: `ctx.route(/127\.0\.0\.1:(8080|9099)/, r => r.abort())` (this survives reloads) and set `localStorage['lockin.e2e.offline']='1'`. In `--mode e2e` only, `src/sync/index.ts` reads `isOnline()` from that flag instead of `navigator.onLine`, so the badge shows the offline label. `goOnline(ctx)` reverses both and dispatches `online`.
+  - Before every simulated close (`page.reload()`), call `await page.evaluate(() => window.__lockinTest.commitLocal())`. This runs `flushAll()` then `waitForLocalCommit(db)`, so the test checks the queue and doesn't race the unload. `window.__lockinTest` exists only in `--mode e2e`.
   - `phase 1 check`: A offline → create a page, type `offline hello` → badge shows `Offline, changes saved on this device` → `page.reload()` (stands in for force-close) → text still there → A online → badge `Synced` → B shows `offline hello` without any click.
   - `release test 1`: A offline, create and edit 20 pages, reload, online → B lists 20 pages.
   - `release test 2`: A and B offline, edit the same page differently, each navigates away (closing the note), both online → the emulator REST read of `users/{uid}/pages/{id}/versions` holds both texts.
@@ -379,7 +381,7 @@ Tests run in Node against the emulator with `getFirestore` (memory cache), signe
 ### Task 11: Electron desktop shell (needs P3)
 
 **Files:**
-- Create: `electron/main.ts`, `electron/preload.ts`, `electron/googleAuth.ts`, `electron/tsconfig.json`, `electron-builder.yml`
+- Create: `electron/main.ts`, `electron/preload.ts`, `electron/googleAuth.ts`, `electron/tsconfig.json`, `electron-builder.yml`, `scripts/gen-electron-config.mjs`
 - Test: `tests/unit/googleAuth.test.ts`
 
 **Interfaces:**
@@ -395,7 +397,9 @@ Tests run in Node against the emulator with `getFirestore` (memory cache), signe
 - Google login uses a **loopback redirect**: a one-shot HTTP server on `127.0.0.1:<random port>`, `shell.openExternal(authUrl)`, then the code is exchanged with PKCE at `https://oauth2.googleapis.com/token`, with a 5-minute timeout. The browser tab shows `You can close this tab and go back to LockIN.` No hosted page and no custom URL scheme are needed.
 - `main.ts`: `protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])`, serve `dist/` at `app://lockin/`. In dev, load `VITE_DEV_SERVER_URL`. Use `app.requestSingleInstanceLock()`: a second launch focuses the first window (a second instance would break `persistentSingleTabManager`). `contextIsolation: true`, `nodeIntegration: false`.
 - Close handshake: on the window `close`, `preventDefault`, send `app:before-close`. The renderer runs `flushAll(); await waitForLocalCommit(db)` and replies `app:close-ready`. Main then destroys the window, or after a 3 s timeout.
-- Scripts: `electron:dev` (vite + electron), `dist:linux` (`vite build && tsc -p electron && electron-builder --linux AppImage deb`). `electron-builder.yml`: `appId: com.lockin.app`, `productName: LockIN`, `win.target: nsis` (built in Phase 6).
+- Client ID/secret embedding: `scripts/gen-electron-config.mjs` reads `.env.local` and writes `electron/generated/config.ts` (`export const GOOGLE_DESKTOP_CLIENT_ID = '...'; export const GOOGLE_DESKTOP_CLIENT_SECRET = '...'`, gitignored). It fails with a clear message if either key is missing. It runs before every `tsc -p electron`.
+- Links: `webContents.setWindowOpenHandler` and a `will-navigate` guard send any non-`app://` URL to `shell.openExternal` and keep it out of the app window.
+- Scripts: `electron:dev` (vite + electron), `dist:linux` (`vite build && node scripts/gen-electron-config.mjs && tsc -p electron && electron-builder --linux AppImage deb`). `electron-builder.yml`: `appId: com.lockin.app`, `productName: LockIN`, `win.target: nsis` (built in Phase 6).
 
 - [ ] **Step 1: Spike (throwaway, not committed):** with the P3 client, run the loopback flow by hand from a 30-line Node script and call `signInWithCredential` in the dev app. Expected: the Firebase user appears in the console. If Firebase rejects the token's audience, add the desktop client ID under Authentication → Google → "Safelist client IDs from external projects" and retry. Record the outcome in `docs/SETUP.md`.
 - [ ] **Step 2: Write the failing tests** `googleAuth.test.ts`:
@@ -405,7 +409,7 @@ Tests run in Node against the emulator with `getFirestore` (memory cache), signe
 - [ ] **Step 3:** Run `npx vitest run tests/unit/googleAuth.test.ts`. Expected: FAIL.
 - [ ] **Step 4:** Implement `googleAuth.ts`, `main.ts`, `preload.ts` (exposes `window.lockin`) and `electron-builder.yml`. Add deps `electron electron-builder concurrently wait-on`.
 - [ ] **Step 5:** Run the unit tests (PASS), then `npm run dist:linux`. Expected: `release/LockIN-*.AppImage` and `.deb` exist.
-- [ ] **Step 6: Manual check:** open the AppImage → Google login through the browser works → write a note → close the window within 1 s of typing → reopen offline (Wi-Fi off) → the text is there.
+- [ ] **Step 6: Manual check:** open the AppImage → Google login through the browser works → a link in a note opens in the system browser → write a note → close the window within 1 s of typing → reopen offline (Wi-Fi off) → the text is there.
 - [ ] **Step 7:** Commit `feat: electron desktop shell with browser google login`.
 
 ### Task 12: Capacitor Android shell (needs P4)
