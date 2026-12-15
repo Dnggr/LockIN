@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --mode demo",
+    "emulators": "firebase emulators:start --project demo-lockin --only firestore,auth",
     "build": "tsc -b && vite build",
     "test": "vitest run tests/unit",
     "test:emu": "firebase emulators:exec --project demo-lockin --only firestore,auth \"vitest run --passWithNoTests tests/rules tests/emulator\"",
