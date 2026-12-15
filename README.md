@@ -150,6 +150,8 @@ The first login on each device needs internet. After that it works offline.
 
 ---
 
+Full setup details (Google desktop login, installers, known limits): [`docs/SETUP.md`](docs/SETUP.md).
+
 ## Commands
 
 | Command | What it does |

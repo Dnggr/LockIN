@@ -1,0 +1,95 @@
+# LockIN setup guide
+
+Everything you set up by hand, in one place. Demo mode (see README) needs none of
+this except Node and Java.
+
+## Prerequisites
+
+**P1. Node and Java.** Node 24 (`nvm install 24`, then `nvm use`) and JDK 21 or newer
+(the Firebase emulators run on Java).
+
+**P2. A Firebase project.**
+1. Create it at https://console.firebase.google.com (free Spark plan).
+2. Authentication: enable **Email/Password** and **Google**.
+3. Firestore Database: create it in **production mode**.
+4. Project settings, Your apps: register a **Web app** and copy its config.
+5. Publish `firestore.rules`: paste it in the console Rules editor, or run
+   `npx firebase login` then `npx firebase deploy --only firestore:rules`.
+
+**P3. Google Desktop OAuth client** (for Google login in the desktop app).
+Google Cloud console, **Google Auth Platform, Clients, Create client, Desktop app**.
+Copy the client ID and client secret.
+
+**P4. Android toolchain** (not yet needed; for the later Android build). Android
+Studio with the SDK and its bundled JBR 21, the project's `google-services.json`
+(from Firebase, Android app), and your debug keystore's SHA-1 added to that Firebase
+Android app.
+
+## `.env.local`
+
+Copy `.env.example` to `.env.local` in the repo root. It is gitignored: never commit it.
+
+```
+VITE_FIREBASE_API_KEY=your-web-api-key
+VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your-project-id
+VITE_FIREBASE_APP_ID=1:000000000000:web:0000000000000000
+VITE_USE_EMULATOR=
+GOOGLE_DESKTOP_CLIENT_ID=000000000000-xxxx.apps.googleusercontent.com
+GOOGLE_DESKTOP_CLIENT_SECRET=your-desktop-client-secret
+```
+
+| Key | Where it comes from |
+|---|---|
+| `VITE_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_APP_ID` | P2 step 4: the Web app config |
+| `VITE_USE_EMULATOR` | Leave **blank** for your real project. `true` means the local demo Firebase |
+| `GOOGLE_DESKTOP_CLIENT_ID`, `GOOGLE_DESKTOP_CLIENT_SECRET` | P3: the Desktop app client |
+
+The two `GOOGLE_DESKTOP_*` keys are only read by the desktop build. They are baked
+into `electron/generated/config.ts` (also gitignored), so treat built installers as
+private.
+
+## Desktop Google login
+
+Verified 2026-12-15: Firebase accepted the desktop client's Google ID token with no
+safelisting. If a different project rejects the audience, add the desktop client ID
+under Authentication, Sign-in method, Google, **Safelist client IDs from external
+projects**.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Web app against your Firebase project |
+| `npm run dev:demo` + `npm run emulators` | Web app against the local demo Firebase (two terminals) |
+| `npm run electron:dev` | Desktop app in dev mode (needs the `GOOGLE_DESKTOP_*` keys) |
+| `npm test` | Unit tests |
+| `npm run test:emu` | Data-layer and rules tests against the emulators |
+| `npm run test:e2e` | Offline browser tests (first run: `npx playwright install chromium`) |
+| `npm run build` | Type-check and production build into `dist/` |
+| `npm run dist:linux` | Linux installers (AppImage and .deb) into `release/` |
+
+## Install on Linux
+
+```bash
+sudo apt install ./release/LockIN-<version>-amd64.deb
+sudo apt remove lockin        # uninstall
+```
+
+Prefer the `.deb`: it runs with Chromium's sandbox. The AppImage depends on
+electron-builder's launcher adding `--no-sandbox` on Ubuntu releases whose AppArmor
+restricts user namespaces.
+
+## Known limits
+
+- The first login on each device needs internet. After that you stay logged in offline.
+- Uploading needs the app open. If it was closed, sync happens the next time it opens.
+- Uninstalling or clearing app data before syncing deletes the unsynced changes.
+- Logging out with unsynced changes warns first; logging out clears this device's copy.
+- The local copy is not encrypted.
+- Two devices editing the same note: last write wins; each note keeps its last 10 versions.
+- A hard kill (crash, power loss) can lose up to the last 2 seconds of typing.
+- Note content is limited to 500,000 bytes (warning at 450,000); titles to 1000 characters.
+- Windows shows an "unknown publisher" warning: the app is not code-signed.
+- The APK is installed by hand, not from the Play Store.
+- Installers are large because Electron includes a browser.
