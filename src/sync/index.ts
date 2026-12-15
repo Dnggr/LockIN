@@ -33,7 +33,7 @@ export interface LockinTestHooks {
   commitLocal(): Promise<void>
   /** Stop Firestore's network (an open channel survives a request block). */
   disableNetwork(): Promise<void>
-  /** Restart Firestore's network, so it reconnects now instead of after its backoff. */
+  /** Turn Firestore's network back on after disableNetwork. */
   enableNetwork(): Promise<void>
 }
 

@@ -121,7 +121,7 @@ test('release test 4: logout with unsent changes warns', async ({ browser }) => 
   await expect(badge(a.page)).toHaveText(OFFLINE_LABEL)
 })
 
-test('restart with queued writes shows offline, never Synced', async ({ browser }) => {
+test('restart with queued writes shows offline, never Synced, and warns on logout', async ({ browser }) => {
   const user = await createUser('rs')
   const a = await device(browser, user, 'A')
 
@@ -134,4 +134,9 @@ test('restart with queued writes shows offline, never Synced', async ({ browser 
   await expect(editor(a.page)).toHaveText('queued')
   expect(await badgeLog(a.page)).not.toContain('Synced')
   expect(await badgeLog(a.page)).toContain(OFFLINE_LABEL)
+
+  // The writes came from the previous session; logging out must still warn.
+  await a.page.getByLabel('Sidebar').getByRole('link', { name: 'Settings' }).click()
+  await a.page.getByRole('button', { name: 'Log out' }).click()
+  await expect(a.page.getByText('Not uploaded yet. Stay logged in or discard.')).toBeVisible()
 })

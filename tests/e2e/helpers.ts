@@ -74,7 +74,7 @@ export async function goOffline(ctx: BrowserContext): Promise<void> {
   }
 }
 
-/** Reverses goOffline. disable+enable restarts Firestore's network now instead of after its backoff. */
+/** Reverses goOffline. enableNetwork undoes goOffline's disableNetwork in tests that did not reload; the disable first makes it a full restart. */
 export async function goOnline(ctx: BrowserContext): Promise<void> {
   await ctx.unroute(EMULATOR_HOSTS)
   for (const page of ctx.pages()) {
