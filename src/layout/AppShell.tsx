@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, Navigate, useMatch, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
 import { HealthView } from '../health/HealthView'
+import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
 import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
@@ -81,10 +82,23 @@ function NotesHome({ onSearch }: { onSearch(): void }) {
   )
 }
 
+/** Active on /journal and on any note under the live `Journal` root. */
+function JournalLink() {
+  const pages = usePagesStore((s) => s.pages)
+  const note = useMatch('/page/:id/*')
+  const active = useMatch('/journal') !== null || isInJournal(pages, note?.params.id)
+  return <Link to="/journal" aria-current={active ? 'page' : undefined} className={navItem({ isActive: active })}>Journal</Link>
+}
+
 /** `/journal` finds or makes today's note and replaces itself with it. */
 function JournalRoute() {
   const open = useOpenJournal()
-  useEffect(() => { open() }, [open])
+  useEffect(() => {
+    // Leaving /journal before the note is ready cancels the redirect.
+    let cancelled = false
+    open(() => cancelled)
+    return () => { cancelled = true }
+  }, [open])
   return null
 }
 
@@ -102,7 +116,7 @@ function More() {
     <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
-        <NavLink to="/journal" className={navItem}>Journal</NavLink>
+        <JournalLink />
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
@@ -183,7 +197,7 @@ export function AppShell() {
             <kbd className="text-xs text-neutral-400">Ctrl+K</kbd>
           </button>
           <NavLink to="/today" className={navItem}>Today</NavLink>
-          <NavLink to="/journal" className={navItem}>Journal</NavLink>
+          <JournalLink />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           <PageTree />

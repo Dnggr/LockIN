@@ -30,15 +30,38 @@ export const templateExists = (setting: string, own: NoteTemplate[]): boolean =>
   (setting.startsWith('builtin:') ? BUILTIN_NOTE_TEMPLATES.some((t) => t.name === setting.slice(8)) : own.some((t) => t.id === setting && !t.deletedAt))
 
 // Writes are not awaited, and the store may not show a new page yet when the next click arrives.
-// These remember what this session just created, so a second call reuses it.
-const madeNotes = new Map<string, string>()
-const madeRoots = new Map<string, string>()
+// These remember what this session just created, so a second call reuses it. `seen` turns true once the
+// store has shown the page: from then on a missing page means it was purged, and the entry is dropped.
+interface Made { id: string; seen: boolean }
+const madeNotes = new Map<string, Made>()
+const madeRoots = new Map<string, Made>()
 export function resetJournalGuard(): void {
   madeNotes.clear()
   madeRoots.clear()
 }
 
-const isTrashed = (pages: Page[], id: string) => pages.some((p) => p.id === id && p.deletedAt !== null)
+/** The remembered id if it is still usable (not trashed, not purged after being seen), else null and the entry is dropped. */
+function remembered(map: Map<string, Made>, key: string, pages: Page[]): string | null {
+  const m = map.get(key)
+  if (!m) return null
+  const p = pages.find((x) => x.id === m.id)
+  if (p) m.seen = true
+  if (p ? p.deletedAt === null : !m.seen) return m.id
+  map.delete(key)
+  return null
+}
+
+/** True when the page sits under a live root `Journal` (or is that root's descendant), all of it live. */
+export function isInJournal(pages: Page[], id: string | undefined): boolean {
+  const byId = new Map(pages.map((p) => [p.id, p]))
+  let p = id ? byId.get(id) : undefined
+  for (let n = 0; p && n < 100; n++) {
+    if (p.deletedAt !== null) return false
+    if (p.parentId === null) return n > 0 && p.title === JOURNAL_ROOT_TITLE
+    p = byId.get(p.parentId)
+  }
+  return false
+}
 
 /**
  * Finds today's note by exact title under any live root `Journal`, or creates it (and the root).
@@ -48,26 +71,26 @@ export function openJournal(ctx: RepoCtx, pages: Page[], date: DateStr, content:
   const title = journalTitle(date)
   const roots = buildTree(pages)
   const rootNodes = namedRoots(roots, JOURNAL_ROOT_TITLE)
+  const noteKey = `${ctx.uid}/${title}`
+  const rootKey = ctx.uid
+  // Looked up first so a page the store now shows is marked as seen.
+  const made = remembered(madeNotes, noteKey, pages)
+  const madeRoot = remembered(madeRoots, rootKey, pages)
   const found = noteUnder(rootNodes, title)
   if (found) return found.id
+  if (made) return made
 
-  const noteKey = `${ctx.uid}/${title}`
-  const made = madeNotes.get(noteKey)
-  if (made && !isTrashed(pages, made)) return made
-
-  const rootKey = ctx.uid
   let rootId = rootNodes[0]?.page.id
   if (!rootId) {
-    const madeRoot = madeRoots.get(rootKey)
-    if (madeRoot && !isTrashed(pages, madeRoot)) rootId = madeRoot
+    if (madeRoot) rootId = madeRoot
     else {
       rootId = createPage(ctx, { parentId: null, order: orderBetween(roots[roots.length - 1]?.page.order ?? null, null), title: JOURNAL_ROOT_TITLE })
-      madeRoots.set(rootKey, rootId)
+      madeRoots.set(rootKey, { id: rootId, seen: false })
     }
   }
   const last = rootNodes[0]?.children[rootNodes[0].children.length - 1]?.page.order ?? null
   const id = createPage(ctx, { parentId: rootId, order: orderBetween(last, null), title })
   if (content) savePage(ctx, id, { content })
-  madeNotes.set(noteKey, id)
+  madeNotes.set(noteKey, { id, seen: false })
   return id
 }

@@ -22,18 +22,26 @@ function until(store: Watchable, ready: (late: boolean) => boolean): Promise<voi
   })
 }
 
-/** Returns a function that opens (creating if needed) today's journal note, replacing the current history entry. The date is read when it is called. */
-export function useOpenJournal(): () => void {
+/**
+ * Returns a function that opens (creating if needed) today's journal note, replacing the current history entry.
+ * The date is read when it is called. If `cancelled()` is true when the wait ends, nothing happens.
+ */
+export function useOpenJournal(): (cancelled?: () => boolean) => void {
   const navigate = useNavigate()
-  return useCallback(() => {
+  return useCallback((cancelled?: () => boolean) => {
     const date = todayStr()
     // Never decide "missing" before the pages are known: an empty store would make a duplicate.
     const pagesKnown = until(usePagesStore, (late) => {
       const s = usePagesStore.getState()
       return s.loaded && (late || s.serverSynced || !isOnline())
     })
-    const templatesKnown = until(useTemplatesStore, () => useTemplatesStore.getState().loaded || usePrefsStore.getState().prefs.journalTemplate === 'blank')
+    // Prefs say which template; then, only if one is named, the templates must be there. A silent listener falls back to Blank.
+    const prefsKnown = until(usePrefsStore, (late) => late || usePrefsStore.getState().loaded)
+    const templatesKnown = prefsKnown.then(() =>
+      until(useTemplatesStore, (late) => late || useTemplatesStore.getState().loaded || usePrefsStore.getState().prefs.journalTemplate === 'blank'),
+    )
     void Promise.all([pagesKnown, templatesKnown]).then(() => {
+      if (cancelled?.()) return
       const { pages, ctx } = usePagesStore.getState()
       const content = resolveJournalTemplate(usePrefsStore.getState().prefs.journalTemplate, useTemplatesStore.getState().templates)
       navigate(`/page/${openJournal(ctx(), pages, date, content)}`, { replace: true })

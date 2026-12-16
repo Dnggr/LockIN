@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/notes/pagesRepo', () => ({ createPage: vi.fn(), savePage: vi.fn() }))
 
-import { journalContent, journalTitle, openJournal, resetJournalGuard, resolveJournalTemplate } from '../../src/journal/journal'
+import { isInJournal, journalContent, journalTitle, openJournal, resetJournalGuard, resolveJournalTemplate } from '../../src/journal/journal'
 import { createPage, savePage } from '../../src/notes/pagesRepo'
 import { BUILTIN_NOTE_TEMPLATES, type NoteTemplate } from '../../src/templates/noteTemplates'
 import type { Page } from '../../src/notes/pageModel'
@@ -81,5 +81,36 @@ describe('openJournal', () => {
     const a = openJournal(ctx, [], '2026-12-16', '')
     const pages = [page('new1', { title: 'Journal' }), page(a, { title: T, parentId: 'new1', deletedAt: 9 })]
     expect(openJournal(ctx, pages, '2026-12-16', '')).not.toBe(a)
+  })
+})
+
+describe('guard and purge', () => {
+  it('drops a remembered note once it was seen and is now gone (purged)', () => {
+    const a = openJournal(ctx, [], '2026-12-16', '')
+    const seen = [page('new1', { title: 'Journal' }), page(a, { title: T, parentId: 'new1' })]
+    expect(openJournal(ctx, seen, '2026-12-16', '')).toBe(a)
+    vi.mocked(createPage).mockClear()
+    const gone = [page('new1', { title: 'Journal' })]
+    const b = openJournal(ctx, gone, '2026-12-16', '')
+    expect(b).not.toBe(a)
+    expect(createPage).toHaveBeenCalledTimes(1)
+  })
+  it('drops a remembered root that was seen and is now gone', () => {
+    openJournal(ctx, [], '2026-12-16', '')
+    openJournal(ctx, [page('new1', { title: 'Journal' }), page('new2', { title: T, parentId: 'new1' })], '2026-12-16', '')
+    vi.mocked(createPage).mockClear()
+    openJournal(ctx, [], '2026-12-17', '')
+    expect(vi.mocked(createPage).mock.calls[0][1]).toMatchObject({ parentId: null, title: 'Journal' })
+  })
+})
+
+describe('isInJournal', () => {
+  const pages = [page('r', { title: 'Journal' }), page('n', { parentId: 'r' }), page('o'), page('tr', { title: 'Journal', deletedAt: 1 }), page('m', { parentId: 'tr' })]
+  it('is true under a live Journal root only', () => {
+    expect(isInJournal(pages, 'n')).toBe(true)
+    expect(isInJournal(pages, 'o')).toBe(false)
+    expect(isInJournal(pages, 'm')).toBe(false)
+    expect(isInJournal(pages, 'zzz')).toBe(false)
+    expect(isInJournal(pages, undefined)).toBe(false)
   })
 })

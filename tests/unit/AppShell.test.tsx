@@ -112,6 +112,16 @@ describe('AppShell navigation', () => {
     expect(links).toEqual(['Journal', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
   })
 
+  it('marks Journal active on a note under the live Journal root, in the sidebar', () => {
+    usePagesStore.setState({ pages: [page('jr', { title: 'Journal' }), page('jn', { parentId: 'jr' }), page('other')] })
+    show('/page/jn')
+    expect(screen.getByLabelText('Sidebar').querySelector('a[href="/journal"]')!.getAttribute('aria-current')).toBe('page')
+    cleanup()
+    usePagesStore.setState({ pages: [page('jr', { title: 'Journal' }), page('other')] })
+    show('/page/other')
+    expect(screen.getByLabelText('Sidebar').querySelector('a[href="/journal"]')!.getAttribute('aria-current')).toBeNull()
+  })
+
   it('the phone More screen links to Focus, and /focus offers a Pomodoro', () => {
     show('/more')
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Focus' })).toHaveAttribute('href', '/focus')
