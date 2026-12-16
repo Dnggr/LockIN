@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
@@ -12,11 +13,14 @@ vi.mock('../../src/notes/pagesRepo', () => ({ listenLocalPages: vi.fn(), listenR
 
 import { routeFadeKey } from '../../src/layout/AppShell'
 import { setTaskDone } from '../../src/tasks/tasksRepo'
-import { TaskRow, toggleDone } from '../../src/tasks/TaskRow'
+import { TasksView } from '../../src/tasks/TasksView'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import type { Task } from '../../src/tasks/taskModel'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  delete document.documentElement.dataset.motion
+})
 
 const base: Task = {
   id: 't1', title: 'Pop', notes: '', priority: 0, deadline: null, targetDate: null, estimateMin: null, limitMin: null,
@@ -24,16 +28,37 @@ const base: Task = {
   completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null,
 }
 
-it('a task just ticked pops, one that was already done does not; the write is not deferred', () => {
-  useTasksStore.setState({ uid: 'u' })
-  toggleDone(base, true)
-  expect(setTaskDone).toHaveBeenCalledTimes(1)
-  const row = (t: Task) => <MemoryRouter><ul><TaskRow task={t} today="2026-01-01" href="/x" /></ul></MemoryRouter>
-  render(row({ ...base, status: 'done' }))
-  expect(screen.getByLabelText('Done: Pop')).toHaveClass('fx-pop')
-  cleanup()
-  render(row({ ...base, id: 't2', status: 'done' }))
-  expect(screen.getByLabelText('Done: Pop')).not.toHaveClass('fx-pop')
+function ghostSetup(motion: string) {
+  document.documentElement.dataset.motion = motion
+  vi.mocked(setTaskDone).mockImplementation((_ctx, t) => {
+    useTasksStore.setState({ tasks: useTasksStore.getState().tasks.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x)) })
+  })
+  useTasksStore.setState({ uid: 'u', loaded: true, serverSynced: true, tasks: [base, { ...base, id: 't2', title: 'Other' }] })
+  render(<MemoryRouter initialEntries={['/tasks?tab=nodate']}><Routes><Route path="/tasks/:id?" element={<TasksView />} /></Routes></MemoryRouter>)
+}
+
+it('ticking under motion on leaves a visual ghost; the real task is in Done at once', async () => {
+  ghostSetup('on')
+  await userEvent.click(screen.getByLabelText('Done: Pop'))
+  expect(screen.getByRole('tab', { name: /^Done 1$/ })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Done: Pop')).toBeNull()
+  const ghost = document.querySelector('[data-ghost]')!
+  expect(ghost).toHaveAttribute('aria-hidden', 'true')
+  expect(ghost).toHaveClass('pointer-events-none')
+  expect(ghost).toHaveTextContent('Pop')
+  expect(ghost.querySelector('input')).toBeDisabled()
+  await waitFor(() => expect(document.querySelector('[data-ghost]')).toBeNull())
+})
+
+it('under reduced or off there is no ghost', async () => {
+  for (const m of ['off', 'reduced']) {
+    ghostSetup(m)
+    await userEvent.click(screen.getByLabelText('Done: Pop'))
+    expect(document.querySelector('[data-ghost]')).toBeNull()
+    expect(screen.getByRole('tab', { name: /^Done 1$/ })).toBeInTheDocument()
+    cleanup()
+    useTasksStore.setState({ tasks: [] })
+  }
 })
 
 it('the route fade key ignores the open task, page and review date', () => {

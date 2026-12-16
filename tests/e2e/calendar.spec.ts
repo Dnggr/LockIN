@@ -27,8 +27,6 @@ async function setup(browser: import('@playwright/test').Browser, hasTouch: bool
   const from = dayStr(0)
   const to = new Date().getDay() === 0 ? dayStr(-1) : dayStr(1)
   await addTask(page, from, 'Drag me')
-  // The route fade moves the pane for 160 ms; a drag measures rects, so start once it has settled.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
   return { page, from, to }
 }
 

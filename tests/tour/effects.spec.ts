@@ -26,7 +26,12 @@ test('effects shots', async ({ browser }) => {
 
     // Route fade: wrapper inside main, sidebar untouched.
     await page.getByLabel('Sidebar').getByRole('link', { name: 'Tasks' }).click()
-    expect(await anim(page, 'main .fx-route')).toBe('fx-rise')
+    expect(await anim(page, 'main .fx-route')).toBe('fx-fade')
+    // Opacity only: no transform, will-change or filter on the wrapper, during or after the fade.
+    const props = () => page.locator('main .fx-route').first().evaluate((el) => { const c = getComputedStyle(el); return [c.transform, c.willChange, c.filter].join('|') })
+    expect(await props()).toBe('none|auto|none')
+    await page.waitForTimeout(250)
+    expect(await props()).toBe('none|auto|none')
     expect(await page.locator('[aria-label="Sidebar"] .fx-route').count()).toBe(0)
     await page.getByLabel('Add a task').fill(`Pop ${t}`)
     await page.getByLabel('Add a task').press('Enter')
@@ -47,6 +52,11 @@ test('effects shots', async ({ browser }) => {
 
     // Task completion: the row leaves the list at once (the pop is covered by a unit test).
     await page.getByLabel(`Done: Pop ${t}`).click()
+    await page.waitForTimeout(90)
+    await expect(page.locator('[data-ghost]')).toHaveCount(1)
+    await page.screenshot({ path: `tour-shots/ux/7c-${t}-ghost-mid.png`, clip: { x: 256, y: 0, width: 600, height: 300 } })
+    await page.waitForTimeout(400)
+    await expect(page.locator('[data-ghost]')).toHaveCount(0)
     await expect(page.getByLabel(`Done: Pop ${t}`)).toHaveCount(0)
     await page.getByRole('tab', { name: /Done/ }).click()
     await expect(page.getByLabel(`Done: Pop ${t}`)).toBeChecked()

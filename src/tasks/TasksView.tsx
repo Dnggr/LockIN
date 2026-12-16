@@ -3,10 +3,11 @@ import { useParams, useSearchParams } from 'react-router'
 import { isOnline } from '../sync/index'
 import { tabKeys } from '../ui/tabKeys'
 import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
+import { GhostRow, useDoneGhosts, withGhosts } from './DoneGhost'
 import { TaskRow } from './TaskRow'
 import { createTask } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
-import { bucket } from './taskModel'
+import { bucket, type Task } from './taskModel'
 import { useToday } from './useToday'
 
 const TABS = [
@@ -45,6 +46,8 @@ export function TasksView() {
 
   const current = TABS.find((t) => t.id === tab)!
   const list = buckets[current.key]
+  const { ghosts, drop } = useDoneGhosts(list)
+  const rows = withGhosts(list, ghosts)
   // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
   const final = serverSynced || (tasks.length > 0 && !isOnline())
 
@@ -89,7 +92,7 @@ export function TasksView() {
             className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
           />
           <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
-            {added > 0 && tab !== 'nodate' ? 'Added to No date' : ''}
+            {added > 0 && tab !== 'nodate' ? <span className="fx-toast">Added to No date</span> : ''}
           </p>
           <div role="tablist" aria-label="Task lists" className="no-scrollbar mt-2 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-neutral-800">
             {TABS.map((t, i) => (
@@ -113,13 +116,13 @@ export function TasksView() {
             ))}
           </div>
           <div role="tabpanel" id="tasks-panel" aria-labelledby={`tasks-tab-${tab}`}>
-            {list.length === 0 ? (
+            {rows.length === 0 ? (
               final ? <p className="py-6 text-neutral-500">No tasks</p> : null
             ) : (
               <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {list.map((t) => (
-                  <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=${tab}`} replaceState={inPlace} />
-                ))}
+                {rows.map((r) => 'ghost' in r && r.ghost
+                  ? <GhostRow key={`g-${r.task.id}`} task={r.task} onDone={() => drop(r.task.id)} />
+                  : <TaskRow key={r.id} task={r as Task} today={today} href={`/tasks/${r.id}?tab=${tab}`} replaceState={inPlace} />)}
               </ul>
             )}
           </div>

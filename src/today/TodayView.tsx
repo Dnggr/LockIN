@@ -9,8 +9,9 @@ import { HabitList } from '../motivation/HabitList'
 import { QuoteCard } from '../motivation/QuoteCard'
 import { isOnline } from '../sync/index'
 import type { DateStr } from '../tasks/dates'
+import { GhostRow, useDoneGhosts, withGhosts } from '../tasks/DoneGhost'
 import { TaskRow } from '../tasks/TaskRow'
-import { bucket } from '../tasks/taskModel'
+import { bucket, type Task } from '../tasks/taskModel'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useHoursReady, useHoursStore } from '../templates/hoursStore'
 import { logSummary } from '../templates/ojtModel'
@@ -42,7 +43,9 @@ function TodayTasks({ today }: { today: DateStr }) {
   const list = useMemo(() => bucket(tasks, today).today, [tasks, today])
   // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
   const final = serverSynced || (tasks.length > 0 && !isOnline())
-  if (list.length === 0) {
+  const { ghosts, drop } = useDoneGhosts(list)
+  const rows = withGhosts(list, ghosts)
+  if (rows.length === 0) {
     return final ? (
       <p className="text-sm text-neutral-500">
         Nothing due today. <Link to="/tasks" className="underline">Open Tasks</Link>
@@ -51,7 +54,9 @@ function TodayTasks({ today }: { today: DateStr }) {
   }
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-      {list.map((t) => <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=today`} />)}
+      {rows.map((r) => 'ghost' in r && r.ghost
+        ? <GhostRow key={`g-${r.task.id}`} task={r.task} onDone={() => drop(r.task.id)} />
+        : <TaskRow key={r.id} task={r as Task} today={today} href={`/tasks/${r.id}?tab=today`} />)}
     </ul>
   )
 }

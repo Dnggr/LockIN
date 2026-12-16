@@ -72,14 +72,18 @@ html.dark { background: #0a0a0a; }
 /* Effects. Driven by data-motion on <html>: on = full, reduced = opacity fades <= 120 ms, off = none.
    Only opacity and transform move (progress bars: width). Nothing here delays input or navigation. */
 @keyframes fx-fade { from { opacity: 0; } }
-@keyframes fx-rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes fx-slide { from { opacity: 0; transform: translateX(16px); } }
 @keyframes fx-scale { from { opacity: 0; transform: scale(0.98); } }
 @keyframes fx-menu { from { opacity: 0; transform: scale(0.96); } }
 @keyframes fx-pop { 50% { transform: scale(1.15); } }
+@keyframes fx-ghost {
+  0%, 55% { opacity: 1; max-height: 3.5rem; }
+  100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+}
 @keyframes fx-bump { 50% { transform: scale(1.12); } }
 
-[data-motion="on"] .fx-route { animation: fx-rise 160ms ease-out; }
+/* Opacity only: a transform here would contain position:fixed descendants and skew drag measurements. */
+[data-motion="on"] .fx-route { animation: fx-fade 160ms ease-out; }
 [data-motion="on"] .fx-panel { animation: fx-fade 180ms ease-out; }
 @media (min-width: 768px) {
   [data-motion="on"] .fx-panel { animation-name: fx-slide; }
@@ -87,12 +91,14 @@ html.dark { background: #0a0a0a; }
 [data-motion="on"] .fx-dialog { animation: fx-scale 140ms ease-out; }
 [data-motion="on"] .fx-backdrop { animation: fx-fade 140ms ease-out; }
 [data-motion="on"] .fx-menu { animation: fx-menu 120ms ease-out; transform-origin: top right; }
-[data-motion="on"] .fx-toast, [data-motion="on"] .fx-strike { animation: fx-fade 180ms ease-out; }
-[data-motion="on"] .fx-pop { animation: fx-pop 180ms ease-out; }
+[data-motion="on"] .fx-toast { animation: fx-fade 180ms ease-out; }
+/* Done ghost: pop the ticked box, then fade and collapse the row (max-height is the one extra exception). */
+[data-motion="on"] .fx-ghost { animation: fx-ghost 250ms ease-out forwards; }
+[data-motion="on"] .fx-ghost-box { animation: fx-pop 150ms ease-out; }
 [data-motion="on"] .fx-bump { animation: fx-bump 160ms ease-out; }
 [data-motion="on"] .fx-bar { transition: width 300ms ease-out; }
 
-[data-motion="reduced"] :is(.fx-route, .fx-panel, .fx-dialog, .fx-backdrop, .fx-menu, .fx-toast, .fx-strike) {
+[data-motion="reduced"] :is(.fx-route, .fx-panel, .fx-dialog, .fx-backdrop, .fx-menu, .fx-toast) {
   animation: fx-fade 120ms ease-out;
 }
 
