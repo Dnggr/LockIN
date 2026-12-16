@@ -1,5 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
-import { addDays, addMonthsClamped, daysBetween, type DateStr } from './dates'
+import { addDays, addMonthsClamped, daysBetween, todayStr, type DateStr } from './dates'
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly'
 
@@ -65,6 +65,37 @@ const shifters: Record<Exclude<Repeat, 'none'>, (d: DateStr) => DateStr> = {
   monthly: (d) => addMonthsClamped(d, 1),
 }
 
+// R6: same interval as the repeat, same local clock time.
+export function shiftReminder(reminderAt: number, repeat: Exclude<Repeat, 'none'>): number {
+  const d = new Date(reminderAt)
+  const day = shifters[repeat](todayStr(d))
+  const [y, m, dd] = day.split('-').map(Number)
+  return new Date(y, m - 1, dd, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()).getTime()
+}
+
+const LEARN_WINDOW = 20
+const LEARN_MIN_SAMPLES = 5
+const LEARN_THRESHOLD = 1.2
+
+export function estimateRatio(tasks: Task[]): number | null {
+  const sample = tasks
+    .filter((t) => t.status === 'done' && t.deletedAt === null && (t.estimateMin ?? 0) > 0 && (t.actualMin ?? 0) > 0)
+    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+    .slice(0, LEARN_WINDOW)
+  if (sample.length < LEARN_MIN_SAMPLES) return null
+  const est = sample.reduce((n, t) => n + (t.estimateMin as number), 0)
+  const act = sample.reduce((n, t) => n + (t.actualMin as number), 0)
+  return act / est
+}
+
+export function effectivePct(pct: 50 | 75 | 100, ratio: number | null): 50 | 75 | 100 {
+  return ratio !== null && ratio >= LEARN_THRESHOLD ? 100 : pct
+}
+
+export function learningMessage(ratio: number | null): string | null {
+  return ratio !== null && ratio >= LEARN_THRESHOLD ? `Your tasks usually take ${ratio.toFixed(1)}x your estimate.` : null
+}
+
 export function nextOccurrence(t: Task, today: DateStr): { id: string; data: Omit<Task, 'id' | 'syncedAt'> } | null {
   if (t.repeat === 'none') return null
   const shift = shifters[t.repeat]
@@ -84,7 +115,7 @@ export function nextOccurrence(t: Task, today: DateStr): { id: string; data: Omi
       completedAt: null,
       actualMin: null,
       pageId: null,
-      reminderAt: null,
+      reminderAt: t.reminderAt === null ? null : shiftReminder(t.reminderAt, t.repeat),
       deletedAt: null,
     },
   }

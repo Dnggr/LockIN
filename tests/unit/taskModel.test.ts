@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bucket, isOverdue, limitFor, needsSplit, nextOccurrence, suggestTarget, taskDay, validateTask, TITLE_MAX,
+  bucket, effectivePct, estimateRatio, isOverdue, learningMessage, limitFor, shiftReminder, needsSplit, nextOccurrence, suggestTarget, taskDay, validateTask, TITLE_MAX,
   type Task,
 } from '../../src/tasks/taskModel'
 import { addDays } from '../../src/tasks/dates'
@@ -64,13 +64,13 @@ describe('nextOccurrence', () => {
   it('weekly shifts both dates', () => {
     const n = nextOccurrence(
       mk({ id: 'a', seriesId: 's', repeat: 'weekly', deadline: '2026-12-15', targetDate: '2026-12-14', estimateMin: 30,
-        limitMin: 23, pageId: 'p', status: 'done', completedAt: 5, actualMin: 20, reminderAt: 9, title: 'W', priority: 2 }),
+        limitMin: 23, pageId: 'p', status: 'done', completedAt: 5, actualMin: 20, reminderAt: new Date(2026, 11, 15, 9).getTime(), title: 'W', priority: 2 }),
       '2026-12-15',
     )!
     expect(n.id).toBe('s_2026-12-21')
     expect(n.data).toMatchObject({
       deadline: '2026-12-22', targetDate: '2026-12-21', status: 'open', completedAt: null, actualMin: null,
-      pageId: null, seriesId: 's', deletedAt: null, reminderAt: null, title: 'W', priority: 2, estimateMin: 30,
+      pageId: null, seriesId: 's', deletedAt: null, reminderAt: new Date(2026, 11, 22, 9).getTime(), title: 'W', priority: 2, estimateMin: 30,
       limitMin: 23, repeat: 'weekly',
     })
     expect(n.data).not.toHaveProperty('id')
@@ -126,5 +126,55 @@ describe('bucket', () => {
   it('overdue sorted before higher-priority today', () => {
     const b = bucket([mk({ id: 'h', deadline: today, priority: 3 }), mk({ id: 'o', deadline: '2026-12-01' })], today)
     expect(b.today.map((t) => t.id)).toEqual(['o', 'h'])
+  })
+})
+
+describe('R6 reminder shift', () => {
+  const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m, d, h, min).getTime()
+  it('daily keeps local clock time across a month end', () => {
+    expect(shiftReminder(at(2026, 0, 31, 9, 30), 'daily')).toBe(at(2026, 1, 1, 9, 30))
+  })
+  it('weekly +7 days', () => {
+    expect(shiftReminder(at(2026, 11, 28, 8, 15), 'weekly')).toBe(at(2027, 0, 4, 8, 15))
+  })
+  it('monthly clamps Jan 31 to Feb end', () => {
+    expect(shiftReminder(at(2027, 0, 31), 'monthly')).toBe(at(2027, 1, 28))
+    expect(shiftReminder(at(2028, 0, 31), 'monthly')).toBe(at(2028, 1, 29))
+  })
+  it('nextOccurrence shifts reminderAt, null stays null', () => {
+    const r = at(2026, 11, 15, 9)
+    expect(nextOccurrence(mk({ repeat: 'daily', deadline: '2026-12-15', reminderAt: r }), '2026-12-15')!.data.reminderAt)
+      .toBe(at(2026, 11, 16, 9))
+    expect(nextOccurrence(mk({ repeat: 'daily', deadline: '2026-12-15', reminderAt: null }), '2026-12-15')!.data.reminderAt)
+      .toBeNull()
+  })
+})
+
+describe('learning', () => {
+  const done = (i: number, est: number | null, act: number | null, o: Partial<Task> = {}) =>
+    mk({ id: `d${i}`, status: 'done', completedAt: i, estimateMin: est, actualMin: act, ...o })
+  const five = (act = 14) => Array.from({ length: 5 }, (_, i) => done(i, 10, act))
+  it('null below 5 samples', () => expect(estimateRatio(five().slice(0, 4))).toBeNull())
+  it('ratio of sums', () => expect(estimateRatio(five())).toBeCloseTo(1.4))
+  it('ignores unqualified tasks', () => {
+    const junk = [done(10, 10, null), done(11, 10, 0), done(12, null, 5), mk({ id: 'o', status: 'open', estimateMin: 10, actualMin: 99 }),
+      done(13, 10, 99, { deletedAt: 1 })]
+    expect(estimateRatio([...five().slice(0, 4), ...junk])).toBeNull()
+    expect(estimateRatio([...five(), ...junk])).toBeCloseTo(1.4)
+  })
+  it('only the 20 most recent by completedAt', () => {
+    const old = Array.from({ length: 10 }, (_, i) => done(i, 10, 100))
+    const recent = Array.from({ length: 20 }, (_, i) => done(100 + i, 10, 10))
+    expect(estimateRatio([...old, ...recent])).toBe(1)
+  })
+  it('effectivePct', () => {
+    expect(effectivePct(75, 1.4)).toBe(100)
+    expect(effectivePct(75, 1.1)).toBe(75)
+    expect(effectivePct(50, null)).toBe(50)
+  })
+  it('learningMessage', () => {
+    expect(learningMessage(1.4)).toBe('Your tasks usually take 1.4x your estimate.')
+    expect(learningMessage(1.1)).toBeNull()
+    expect(learningMessage(null)).toBeNull()
   })
 })
