@@ -3,6 +3,7 @@ import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
 import { HealthView } from '../health/HealthView'
+import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { usePagesStore } from '../notes/pagesStore'
@@ -72,6 +73,7 @@ function More() {
       <nav className="space-y-1">
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/health" className={navItem}>Health</NavLink>
+        <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
       </nav>
@@ -97,6 +99,7 @@ export function AppShell() {
           <NavLink to="/calendar" className={navItem}>Calendar</NavLink>
           <NavLink to="/focus" className={navItem}>Focus</NavLink>
           <NavLink to="/health" className={navItem}>Health</NavLink>
+          <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
         </nav>
@@ -115,6 +118,7 @@ export function AppShell() {
             <Route path="/calendar" element={<CalendarView />} />
             <Route path="/focus" element={<FocusView />} />
             <Route path="/health" element={<HealthView />} />
+            <Route path="/motivation" element={<MotivationView />} />
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/more" element={<More />} />

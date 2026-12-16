@@ -1,0 +1,86 @@
+import { useMemo, useState } from 'react'
+import { addToGoal, updateGoal } from './goalsRepo'
+import { trashGoal } from './goalsRepo'
+import { goalProgress, type Goal } from './motivationModel'
+import { useMotivationStore } from './motivationStore'
+import { ConfirmDelete } from './ConfirmDelete'
+
+const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
+const small = 'rounded border border-neutral-300 px-2 py-0.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+const ctx = () => useMotivationStore.getState().ctx()
+
+function Bar({ goal }: { goal: Goal }) {
+  const pct = Math.round(goalProgress(goal) * 100)
+  return (
+    <div role="progressbar" aria-label={`${goal.name} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+      className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
+      <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+function Current({ goal }: { goal: Goal }) {
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState('')
+  const finish = (save: boolean) => {
+    setEditing(false)
+    const n = Number(text)
+    if (save && text.trim() !== '' && Number.isFinite(n) && n !== goal.current) updateGoal(ctx(), goal.id, { current: n })
+  }
+  if (editing) {
+    return (
+      <input autoFocus aria-label="Progress" type="number" value={text} className={`${input} w-24`}
+        onChange={(e) => setText(e.target.value)} onBlur={() => finish(true)}
+        onKeyDown={(e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false) }} />
+    )
+  }
+  return (
+    <span className="tabular-nums">
+      <button type="button" aria-label="Edit progress" onClick={() => { setText(String(goal.current)); setEditing(true) }} className="underline decoration-dotted">
+        {goal.current}
+      </button>
+      {` / ${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}
+    </span>
+  )
+}
+
+function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
+  const [amount, setAmount] = useState('')
+  const n = Number(amount)
+  const valid = amount.trim() !== '' && Number.isFinite(n) && n !== 0
+  return (
+    <li className="space-y-1 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate font-medium">{goal.name}</span>
+        {compact ? (
+          <span className="tabular-nums text-sm">{`${goal.current} / ${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}</span>
+        ) : (
+          <ConfirmDelete label={`Delete goal ${goal.name}`} onConfirm={() => trashGoal(ctx(), goal.id)} />
+        )}
+      </div>
+      <Bar goal={goal} />
+      {!compact && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Current goal={goal} />
+          <button type="button" className={small} onClick={() => addToGoal(ctx(), goal.id, -1)}>−1</button>
+          <button type="button" className={small} onClick={() => addToGoal(ctx(), goal.id, 1)}>+1</button>
+          <input type="number" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-20`} />
+          <button type="button" className={small} disabled={!valid}
+            onClick={() => { if (valid) { addToGoal(ctx(), goal.id, n); setAmount('') } }}>Add</button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** compact: names, bars and `current / target unit` only (Today page). */
+export function GoalList({ compact = false }: { compact?: boolean }) {
+  const all = useMotivationStore((s) => s.goals)
+  const goals = useMemo(() => all.filter((g) => g.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [all])
+  if (goals.length === 0) return <p className="text-sm text-neutral-500">No goals yet.</p>
+  return (
+    <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      {goals.map((g) => <GoalRow key={g.id} goal={g} compact={compact} />)}
+    </ul>
+  )
+}

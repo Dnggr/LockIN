@@ -78,10 +78,10 @@ describe('AppShell home', () => {
 })
 
 describe('AppShell navigation', () => {
-  it('the sidebar has Tasks, Calendar, Focus and Health above Trash and Settings', () => {
+  it('the sidebar has Tasks, Calendar, Focus, Health and Motivation above Trash and Settings', () => {
     show()
     const links = within(screen.getByRole('complementary', { name: 'Sidebar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links.slice(-6)).toEqual(['Tasks', 'Calendar', 'Focus', 'Health', 'Trash', 'Settings'])
+    expect(links.slice(-7)).toEqual(['Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Trash', 'Settings'])
   })
 
   it('the phone More screen links to Focus, and /focus offers a Pomodoro', () => {

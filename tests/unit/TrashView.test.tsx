@@ -1,0 +1,64 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+vi.mock('../../src/firebase/app', () => ({ db: {} }))
+vi.mock('../../src/sync/index', () => ({
+  syncTracker: { run: vi.fn(), notifyPending: vi.fn() },
+  isOnline: () => true,
+}))
+vi.mock('../../src/motivation/habitsRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/motivation/habitsRepo')>()),
+  restoreHabit: vi.fn(),
+}))
+vi.mock('../../src/motivation/goalsRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/motivation/goalsRepo')>()),
+  restoreGoal: vi.fn(),
+}))
+vi.mock('../../src/motivation/quotesRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/motivation/quotesRepo')>()),
+  restoreQuote: vi.fn(),
+}))
+
+import { TrashView } from '../../src/notes/TrashView'
+import { useMotivationStore } from '../../src/motivation/motivationStore'
+import { restoreGoal } from '../../src/motivation/goalsRepo'
+import { restoreHabit } from '../../src/motivation/habitsRepo'
+import { restoreQuote } from '../../src/motivation/quotesRepo'
+
+const d = new Date(2026, 11, 3, 10).getTime()
+beforeEach(() => {
+  vi.clearAllMocks()
+  useMotivationStore.setState({
+    uid: 'u1', loaded: true,
+    habits: [
+      { id: 'h1', name: 'Gone habit', days: [1], checkins: {}, createdAt: 0, deletedAt: d },
+      { id: 'h2', name: 'Live habit', days: [1], checkins: {}, createdAt: 0, deletedAt: null },
+    ],
+    goals: [{ id: 'g1', name: 'Gone goal', target: 5, current: 0, unit: '', createdAt: 0, deletedAt: d }],
+    quotes: [{ id: 'q1', text: 'Gone quote', author: 'A', createdAt: 0, deletedAt: d }],
+  })
+})
+afterEach(cleanup)
+
+describe('TrashView habits, goals and quotes', () => {
+  it('lists trashed items only and restores each kind', async () => {
+    render(<TrashView />)
+    const sec = screen.getByRole('region', { name: 'Habits, goals and quotes' })
+    expect(within(sec).queryByText('Live habit')).toBeNull()
+    expect(sec).toHaveTextContent(`deleted ${new Date(d).toLocaleDateString()}`)
+    const row = (t: string) => within(sec).getByText(t).closest('li')!
+    await userEvent.click(within(row('Gone habit')).getByRole('button', { name: 'Restore' }))
+    expect(restoreHabit).toHaveBeenCalledWith(expect.anything(), 'h1')
+    await userEvent.click(within(row('Gone goal')).getByRole('button', { name: 'Restore' }))
+    expect(restoreGoal).toHaveBeenCalledWith(expect.anything(), 'g1')
+    await userEvent.click(within(row('Gone quote')).getByRole('button', { name: 'Restore' }))
+    expect(restoreQuote).toHaveBeenCalledWith(expect.anything(), 'q1')
+  })
+
+  it('is empty when nothing is trashed', () => {
+    useMotivationStore.setState({ habits: [], goals: [], quotes: [] })
+    render(<TrashView />)
+    expect(screen.getByText('Trash is empty.')).toBeTruthy()
+  })
+})

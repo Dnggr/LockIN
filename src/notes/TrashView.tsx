@@ -1,5 +1,9 @@
 import { useMemo } from 'react'
 import { restoreTask } from '../tasks/tasksRepo'
+import { restoreGoal } from '../motivation/goalsRepo'
+import { restoreHabit } from '../motivation/habitsRepo'
+import { useMotivationStore } from '../motivation/motivationStore'
+import { restoreQuote } from '../motivation/quotesRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { trashRoots } from './pageModel'
 import { restorePage } from './pagesRepo'
@@ -18,6 +22,19 @@ export function TrashView() {
     [tasks],
   )
 
+  const habits = useMotivationStore((s) => s.habits)
+  const goals = useMotivationStore((s) => s.goals)
+  const quotes = useMotivationStore((s) => s.quotes)
+  const trashedMotivation = useMemo(() => {
+    const m = useMotivationStore.getState
+    const out = [
+      ...habits.map((h) => ({ key: `h${h.id}`, label: h.name, kind: 'Habit', deletedAt: h.deletedAt, restore: () => restoreHabit(m().ctx(), h.id) })),
+      ...goals.map((g) => ({ key: `g${g.id}`, label: g.name, kind: 'Goal', deletedAt: g.deletedAt, restore: () => restoreGoal(m().ctx(), g.id) })),
+      ...quotes.map((q) => ({ key: `q${q.id}`, label: q.text, kind: 'Quote', deletedAt: q.deletedAt ?? null, restore: () => restoreQuote(m().ctx(), q.id!) })),
+    ]
+    return out.filter((x) => x.deletedAt !== null).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
+  }, [habits, goals, quotes])
+
   const restore = (id: string) => {
     const { pages: all, ctx } = usePagesStore.getState()
     restorePage(ctx(), all, id)
@@ -25,7 +42,7 @@ export function TrashView() {
 
   const restoreT = (id: string) => restoreTask(useTasksStore.getState().ctx(), id)
 
-  const empty = roots.length === 0 && trashedTasks.length === 0
+  const empty = roots.length === 0 && trashedTasks.length === 0 && trashedMotivation.length === 0
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
@@ -59,6 +76,22 @@ export function TrashView() {
                       <span className="ml-2 text-xs text-neutral-500">Deleted {new Date(t.deletedAt!).toLocaleDateString()}</span>
                     </span>
                     <button type="button" onClick={() => restoreT(t.id)} className={restoreButton}>Restore</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {trashedMotivation.length > 0 && (
+            <section aria-labelledby="trash-motivation">
+              <h2 id="trash-motivation" className="mb-2 text-sm font-semibold text-neutral-500">Habits, goals and quotes</h2>
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {trashedMotivation.map((x) => (
+                  <li key={x.key} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate">
+                      <span>{x.label}</span>
+                      <span className="ml-2 text-xs text-neutral-500">{x.kind}, deleted {new Date(x.deletedAt!).toLocaleDateString()}</span>
+                    </span>
+                    <button type="button" onClick={x.restore} className={restoreButton}>Restore</button>
                   </li>
                 ))}
               </ul>
