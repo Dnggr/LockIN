@@ -36,6 +36,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     },
   },
   goTo('go-today', 'Go to Today', '/today'),
+  goTo('open-journal', "Open today's journal", '/journal'),
   goTo('go-tasks', 'Go to Tasks', '/tasks'),
   goTo('go-calendar', 'Go to Calendar', '/calendar'),
   goTo('go-focus', 'Go to Focus', '/focus'),

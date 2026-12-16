@@ -162,7 +162,7 @@ describe('SearchDialog', () => {
   it('water: confirms with a status toast using the count after the increment, and focus goes back', async () => {
     seed()
     useHealthStore.setState({ uid: 'u1', byDate: { [todayStr()]: { date: todayStr(), water: 2 } as never } })
-    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
     const user = userEvent.setup()
     render(<MemoryRouter><Host startOpen={false} /><Toaster /></MemoryRouter>)
     await user.click(screen.getByRole('button', { name: 'opener' }))

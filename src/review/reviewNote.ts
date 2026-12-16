@@ -1,5 +1,6 @@
 import { bullets, docString, heading, paragraph, type Node } from '../notes/docBuilder'
-import { buildTree, orderBetween, type Page, type TreeNode } from '../notes/pageModel'
+import { buildTree, orderBetween, type Page } from '../notes/pageModel'
+import { namedRoots, noteUnder } from '../notes/rootNotes'
 import { createPage, savePage, type RepoCtx } from '../notes/pagesRepo'
 import { MOOD_LABELS, type Mood } from '../health/healthModel'
 import type { DateStr } from '../tasks/dates'
@@ -110,18 +111,9 @@ export function parseAnswers(content: string, titleOf: TitleOf = noTitle): Revie
   return found ? out : null
 }
 
-/** Live roots titled `Weekly reviews`, oldest first. Page has no createdAt, so the oldest is the smallest order, ties by id. */
-function reviewRoots(roots: TreeNode[]): TreeNode[] {
-  return roots
-    .filter((n) => n.page.title === REVIEWS_ROOT_TITLE)
-    .sort((a, b) => a.page.order - b.page.order || (a.page.id < b.page.id ? -1 : a.page.id > b.page.id ? 1 : 0))
-}
-const weekNote = (rootNodes: TreeNode[], title: string): Page | null =>
-  rootNodes.flatMap((r) => r.children).find((n) => n.page.title === title)?.page ?? null
-
 /** The week's saved note: exact title under any live root `Weekly reviews`, or null. */
 export function findReviewNote(pages: Page[], stats: WeekStats): Page | null {
-  return weekNote(reviewRoots(buildTree(pages)), reviewTitle(stats.start, stats.end))
+  return noteUnder(namedRoots(buildTree(pages), REVIEWS_ROOT_TITLE), reviewTitle(stats.start, stats.end))
 }
 
 /** R7: one note per week, found by exact title under the live root `Weekly reviews`; overwritten, else created. Returns the page id. */
@@ -129,9 +121,9 @@ export function saveReview(ctx: RepoCtx, pages: Page[], stats: WeekStats, answer
   const title = reviewTitle(stats.start, stats.end)
   const content = reviewContent(stats, answers)
   const roots = buildTree(pages)
-  const reviewRootNodes = reviewRoots(roots)
+  const reviewRootNodes = namedRoots(roots, REVIEWS_ROOT_TITLE)
   const root = reviewRootNodes[0]
-  const existing = weekNote(reviewRootNodes, title)
+  const existing = noteUnder(reviewRootNodes, title)
   if (existing) {
     savePage(ctx, existing.id, { content })
     return existing.id

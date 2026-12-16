@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0))
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: false })
   useTasksStore.setState({ uid: 'u1', loaded: true, tasks: [], serverSynced: true })
-  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
 })
 afterEach(() => {
   cleanup()
@@ -103,13 +103,13 @@ describe('AppShell navigation', () => {
     usePagesStore.setState({ pages: [page('Work')] })
     show()
     const links = within(screen.getByRole('complementary', { name: 'Sidebar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Today', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
+    expect(links).toEqual(['Today', 'Journal', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
   })
 
   it('the phone More screen lists Focus, Health, Motivation, Weekly review, Stats, Templates, Trash and Settings', () => {
     show('/more')
     const links = within(screen.getByRole('main')).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
+    expect(links).toEqual(['Journal', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
   })
 
   it('the phone More screen links to Focus, and /focus offers a Pomodoro', () => {

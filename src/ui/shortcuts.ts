@@ -13,6 +13,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['n'], label: 'New note', group: 'General' },
   { keys: ['Esc'], label: 'Close a dialog', group: 'General' },
   { keys: ['g', 't'], label: 'Go to Today', group: 'Go to', go: '/today' },
+  { keys: ['g', 'j'], label: "Open today's journal", group: 'Go to', go: '/journal' },
   { keys: ['g', 'n'], label: 'Go to Notes', group: 'Go to', go: '/notes' },
   { keys: ['g', 'k'], label: 'Go to Tasks', group: 'Go to', go: '/tasks' },
   { keys: ['g', 'c'], label: 'Go to Calendar', group: 'Go to', go: '/calendar' },

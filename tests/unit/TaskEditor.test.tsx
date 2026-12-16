@@ -66,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: [] })
   usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages: [] })
-  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
 })
 afterEach(() => {
   cleanup()
@@ -107,7 +107,7 @@ describe('TaskEditor', () => {
   })
 
   it('the limit follows the estimate with the current pct until the user edits it', async () => {
-    usePrefsStore.setState({ prefs: { parkinsonPct: 50, weekStart: 1, waterGoal: 8 } })
+    usePrefsStore.setState({ prefs: { parkinsonPct: 50, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
     open()
     await userEvent.click(chip('60 min'))
     expect(screen.getByLabelText('Time limit (min)')).toHaveValue('30')

@@ -72,7 +72,7 @@ beforeEach(() => {
     uid: 'u1', loaded: true, serverSynced: true, quotes: [], goals: [goal],
     habits: [habit('h1', 'Read', [0, 1, 2, 3, 4, 5, 6]), habit('h2', 'Swim', [1, 5])],
   })
-  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
   useTimerStore.setState({ timer: null })
   useHoursStore.setState({ uid: 'u1', logs: [], entries: [], loaded: true, serverSynced: true })
 })

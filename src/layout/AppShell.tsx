@@ -4,6 +4,7 @@ import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
 import { HealthView } from '../health/HealthView'
+import { useOpenJournal } from '../journal/useOpenJournal'
 import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
@@ -80,6 +81,13 @@ function NotesHome({ onSearch }: { onSearch(): void }) {
   )
 }
 
+/** `/journal` finds or makes today's note and replaces itself with it. */
+function JournalRoute() {
+  const open = useOpenJournal()
+  useEffect(() => { open() }, [open])
+  return null
+}
+
 function PageRoute() {
   const { id } = useParams()
   return id ? <NoteView pageId={id} /> : null
@@ -94,6 +102,7 @@ function More() {
     <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
+        <NavLink to="/journal" className={navItem}>Journal</NavLink>
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
@@ -174,6 +183,7 @@ export function AppShell() {
             <kbd className="text-xs text-neutral-400">Ctrl+K</kbd>
           </button>
           <NavLink to="/today" className={navItem}>Today</NavLink>
+          <NavLink to="/journal" className={navItem}>Journal</NavLink>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           <PageTree />
@@ -202,6 +212,7 @@ export function AppShell() {
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />
+            <Route path="/journal" element={<JournalRoute />} />
             <Route path="/notes" element={<NotesHome onSearch={() => setSearchOpen(true)} />} />
             <Route path="/page/:id" element={<PageRoute />} />
             <Route path="/page/:id/history" element={<VersionHistoryView />} />

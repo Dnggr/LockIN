@@ -8,6 +8,9 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { syncTracker } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
 import { estimateRatio, learningMessage } from '../tasks/taskModel'
+import { templateExists } from '../journal/journal'
+import { BUILTIN_NOTE_TEMPLATES } from '../templates/noteTemplates'
+import { useTemplatesStore } from '../templates/templatesStore'
 import { DesktopSettings } from './DesktopSettings'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
 import { applyTheme, getTheme, type Theme } from './theme'
@@ -22,6 +25,11 @@ export function SettingsView() {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const prefs = usePrefsStore((s) => s.prefs)
   const setPrefs = usePrefsStore((s) => s.setPrefs)
+  const templates = useTemplatesStore((s) => s.templates)
+  const templatesLoaded = useTemplatesStore((s) => s.loaded)
+  const ownTemplates = templates.filter((t) => !t.deletedAt)
+  // A deleted template falls back to blank. Until templates load, show the stored value as is.
+  const journalValue = !templatesLoaded || templateExists(prefs.journalTemplate, templates) ? prefs.journalTemplate : 'blank'
   const learning = learningMessage(useTasksStore((s) => estimateRatio(s.tasks)))
 
   const onTheme = (t: Theme) => {
@@ -86,6 +94,14 @@ export function SettingsView() {
         >
           <option value={1}>Monday</option>
           <option value={0}>Sunday</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Journal template
+        <select className={field} value={journalValue} onChange={(e) => setPrefs({ journalTemplate: e.target.value })}>
+          <option value="blank">Blank</option>
+          {BUILTIN_NOTE_TEMPLATES.map((t) => <option key={`builtin:${t.name}`} value={`builtin:${t.name}`}>{t.name}</option>)}
+          {ownTemplates.map((t) => <option key={t.id} value={t.id!}>{t.name}</option>)}
         </select>
       </label>
       <label className="block text-sm">

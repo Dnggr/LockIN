@@ -15,7 +15,7 @@ afterEach(cleanup)
 
 describe('HealthCharts', () => {
   it('draws one water bar per day with data, and a goal line', () => {
-    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
     load([day('2026-12-14', { water: 5 }), day('2026-12-15', { water: 8 }), day('2026-12-16', { water: 3 })])
     render(<HealthCharts endDate="2026-12-16" />)
     expect(marks('Water, last 7 days', 'rect.mark')).toHaveLength(3)
