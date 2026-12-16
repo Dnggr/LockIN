@@ -1,0 +1,145 @@
+import { create } from 'zustand'
+import type { Task } from '../tasks/taskModel'
+import { setTaskDone } from '../tasks/tasksRepo'
+import { useTasksStore } from '../tasks/tasksStore'
+import { recordSession } from './focusRepo'
+import {
+  endsAt,
+  extendTimer,
+  isUp,
+  pauseTimer,
+  POMODORO_BREAK_MIN,
+  POMODORO_WORK_MIN,
+  recordedMinutes,
+  resumeTimer,
+  startTimer,
+  timerLimitMin,
+  type TimerState,
+} from './timerModel'
+
+export const TIMER_KEY = 'lockin.timer'
+
+export interface TimerStore {
+  timer: TimerState | null
+  /** Refreshed every 1 s while a timer exists (for rendering). */
+  now: number
+  startTask(task: Task): void
+  startPomodoro(): void
+  pause(): void
+  resume(): void
+  extend(): void
+  finish(action: 'done' | 'stop' | 'split'): { splitFrom: Task } | null
+  tick(now: number): void
+}
+
+function load(storage: Storage): TimerState | null {
+  try {
+    const raw = storage.getItem(TIMER_KEY)
+    if (!raw) return null
+    const t = JSON.parse(raw) as TimerState
+    const ok = (t.kind === 'task' || t.kind === 'work' || t.kind === 'break') &&
+      [t.startedAt, t.limitMs, t.elapsedMs].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+      (t.runningSince === null || typeof t.runningSince === 'number')
+    return ok ? t : null
+  } catch {
+    return null
+  }
+}
+
+export function createTimerStore(storage: Storage) {
+  const store = create<TimerStore>()((set, get) => {
+    const put = (timer: TimerState | null) => {
+      try {
+        if (timer) storage.setItem(TIMER_KEY, JSON.stringify(timer))
+        else storage.removeItem(TIMER_KEY)
+      } catch (err) {
+        console.error('Saving the timer failed', err)
+      }
+      set({ timer })
+    }
+    const record = (t: TimerState, endedAt: number, minutes: number) => {
+      recordSession(useTasksStore.getState().ctx(), { taskId: t.taskId, startedAt: t.startedAt, endedAt, minutes })
+    }
+
+    return {
+      timer: load(storage),
+      now: Date.now(),
+
+      startTask(task) {
+        if (get().timer) return
+        const now = Date.now()
+        put(startTimer('task', task.id, task.title, timerLimitMin(task), now))
+        set({ now })
+      },
+
+      startPomodoro() {
+        if (get().timer) return
+        const now = Date.now()
+        put(startTimer('work', null, 'Focus', POMODORO_WORK_MIN, now))
+        set({ now })
+      },
+
+      pause() {
+        const t = get().timer
+        if (t) put(pauseTimer(t, Date.now()))
+      },
+      resume() {
+        const t = get().timer
+        if (t) put(resumeTimer(t, Date.now()))
+      },
+      extend() {
+        const t = get().timer
+        if (t) put(extendTimer(t))
+      },
+
+      finish(action) {
+        const t = get().timer
+        if (!t) return null
+        const now = Date.now()
+        put(null)
+        if (t.kind === 'break') return null
+        record(t, now, recordedMinutes(t, now))
+        if (t.kind === 'work' || action === 'stop') return null
+        const state = useTasksStore.getState()
+        const task = state.tasks.find((x) => x.id === t.taskId)
+        if (!task) return null
+        setTaskDone(state.ctx(), task, true, new Set(state.tasks.map((x) => x.id)))
+        return action === 'split' ? { splitFrom: task } : null
+      },
+
+      tick(now) {
+        set({ now })
+        let t = get().timer
+        if (!t || t.kind === 'task') return
+        let changed = false
+        // A long gap (sleep) may cover the work block and the break: walk both in one tick.
+        if (t.kind === 'work' && isUp(t, now)) {
+          const end = endsAt(t) ?? now
+          record(t, end, recordedMinutes(t, end))
+          t = startTimer('break', null, 'Break', POMODORO_BREAK_MIN, end)
+          changed = true
+        }
+        if (t.kind === 'break' && isUp(t, now)) {
+          t = null
+          changed = true
+        }
+        if (changed) put(t)
+      },
+    }
+  })
+
+  let interval: ReturnType<typeof setInterval> | null = null
+  const sync = () => {
+    const has = store.getState().timer !== null
+    if (has && interval === null) interval = setInterval(() => store.getState().tick(Date.now()), 1000)
+    else if (!has && interval !== null) {
+      clearInterval(interval)
+      interval = null
+    }
+  }
+  store.subscribe(sync)
+  sync()
+  return store
+}
+
+export const useTimerStore = createTimerStore(localStorage)

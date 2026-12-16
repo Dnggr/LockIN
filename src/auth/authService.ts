@@ -52,6 +52,7 @@ export async function signOutAndClear(
   for (const key of Object.keys(localStorage)) {
     if (key.startsWith('lockin.cursor.')) localStorage.removeItem(key)
   }
+  localStorage.removeItem('lockin.timer')
   try {
     await signOut(auth)
   } catch (err) {

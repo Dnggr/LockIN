@@ -35,7 +35,9 @@ describe('signOutAndClear', () => {
   it('runs in order and clears cursors only', async () => {
     localStorage.setItem('lockin.cursor.u1.pages', '5')
     localStorage.setItem('lockin.theme', 'dark')
+    localStorage.setItem('lockin.timer', '{}')
     await signOutAndClear({ reload: () => { log.push('reload') } })
+    expect(localStorage.getItem('lockin.timer')).toBeNull()
     expect(log).toEqual(['flushAll', 'localCommit', 'terminate', 'clearIndexedDbPersistence', 'signOut', 'reload'])
     expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
     expect(localStorage.getItem('lockin.theme')).toBe('dark')
