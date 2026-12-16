@@ -46,7 +46,7 @@ const goal = (patch: Partial<Goal> = {}): Goal => ({
 })
 const quote = (patch: Partial<Quote> = {}): Quote => ({ id: 'q1', text: 'Mine', author: 'Me', createdAt: 5, deletedAt: null, ...patch })
 const load = (s: { habits?: Habit[]; goals?: Goal[]; quotes?: Quote[] }) =>
-  useMotivationStore.setState({ uid: 'u1', habits: [], goals: [], quotes: [], loaded: true, ...s })
+  useMotivationStore.setState({ uid: 'u1', habits: [], goals: [], quotes: [], loaded: true, serverSynced: true, ...s })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -177,5 +177,19 @@ describe('MotivationView', () => {
   it('built-in quotes have no delete control', () => {
     render(<MotivationView />)
     expect(screen.queryByRole('button', { name: /Delete quote/ })).toBeNull()
+  })
+})
+
+describe('empty states wait for the server', () => {
+  it('shows no empty copy until serverSynced (or offline)', () => {
+    load({ serverSynced: false } as never)
+    render(<MotivationView />)
+    expect(screen.queryByText('No goals yet.')).toBeNull()
+    expect(screen.queryByText('No habits yet.')).toBeNull()
+    cleanup()
+    load({})
+    render(<MotivationView />)
+    expect(screen.getByText('No goals yet.')).toBeTruthy()
+    expect(screen.getByText('No habits yet.')).toBeTruthy()
   })
 })

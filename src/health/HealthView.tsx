@@ -70,7 +70,7 @@ function Exercise({ date }: { date: DateStr }) {
       >
         <label className="text-sm">
           Type
-          <input list="exercise-types" value={type} onChange={(e) => setType(e.target.value)}
+          <input list="exercise-types" maxLength={50} value={type} onChange={(e) => setType(e.target.value)}
             className={`${input} mt-1 block w-32`} />
         </label>
         <datalist id="exercise-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
@@ -87,13 +87,33 @@ function Exercise({ date }: { date: DateStr }) {
   )
 }
 
+/** Keeps a draft string so backspacing to empty does not snap back; commits integers 1–30 on blur or Enter. */
+function WaterGoal() {
+  const goal = usePrefsStore((s) => s.prefs.waterGoal)
+  const setPrefs = usePrefsStore((s) => s.setPrefs)
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const n = Number(draft)
+    if (draft.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 30 && n !== goal) setPrefs({ waterGoal: n })
+    setDraft(null)
+  }
+  return (
+    <label className="block text-sm">
+      Goal
+      <input type="number" min={1} max={30} value={draft ?? String(goal)} className={`${input} ml-2 w-20`}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }} />
+    </label>
+  )
+}
+
 export function HealthView() {
   const today = useToday()
   const [picked, setPicked] = useState<DateStr | null>(null)
   // null follows today, so the page rolls over at midnight.
   const date = picked ?? today
-  const goal = usePrefsStore((s) => s.prefs.waterGoal)
-  const setPrefs = usePrefsStore((s) => s.setPrefs)
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 px-6 py-8">
@@ -114,14 +134,7 @@ export function HealthView() {
       <section aria-label="Water" className={section}>
         <h2 className="font-semibold">Water</h2>
         <WaterControl date={date} />
-        <label className="block text-sm">
-          Goal
-          <input type="number" min={1} max={30} value={goal} className={`${input} ml-2 w-20`}
-            onChange={(e) => {
-              const n = Number(e.target.value)
-              if (Number.isInteger(n) && n >= 1 && n <= 30) setPrefs({ waterGoal: n })
-            }} />
-        </label>
+        <WaterGoal />
       </section>
       <section aria-label="Sleep" className={section}>
         <h2 className="font-semibold">Sleep</h2>

@@ -10,6 +10,8 @@ interface HealthState {
   days: HealthDay[]
   byDate: Record<DateStr, HealthDay>
   loaded: boolean
+  /** The delta listener has had a server answer this session. Until then an empty day may only mean "not downloaded yet". */
+  serverSynced: boolean
   uid: string | null
   start(uid: string): () => void
   /** Repo context for writes. Throws if the store has not been started. */
@@ -22,11 +24,12 @@ export const useHealthStore = create<HealthState>()((set, get) => ({
   days: [],
   byDate: {},
   loaded: false,
+  serverSynced: false,
   uid: null,
 
   start(uid) {
     stopCurrent?.()
-    set({ uid, days: [], byDate: {}, loaded: false })
+    set({ uid, days: [], byDate: {}, loaded: false, serverSynced: false })
     const ctx = get().ctx()
     let active = true
 
@@ -36,7 +39,7 @@ export const useHealthStore = create<HealthState>()((set, get) => ({
       collection: 'health',
       toModel: toHealthDay,
       onItems: (days) => set({ days, byDate: Object.fromEntries(days.map((d) => [d.date, d])), loaded: true }),
-      onServerSynced: () => {},
+      onServerSynced: () => { if (!get().serverSynced) set({ serverSynced: true }) },
       isOnline,
       notifyPending: () => syncTracker.notifyPending(),
     })
@@ -47,7 +50,7 @@ export const useHealthStore = create<HealthState>()((set, get) => ({
       stopSync()
       if (stopCurrent === stop) {
         stopCurrent = null
-        set({ uid: null, days: [], byDate: {}, loaded: false })
+        set({ uid: null, days: [], byDate: {}, loaded: false, serverSynced: false })
       }
     }
     stopCurrent = stop

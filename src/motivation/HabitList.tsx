@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { DateStr } from '../tasks/dates'
 import { setCheckin, trashHabit, updateHabit } from './habitsRepo'
 import { isScheduled, streak, type Habit } from './motivationModel'
-import { useMotivationStore } from './motivationStore'
+import { useMotivationReady, useMotivationStore } from './motivationStore'
 import { ConfirmDelete } from './ConfirmDelete'
 import { DayToggles } from './DayToggles'
 
@@ -62,7 +62,8 @@ export function HabitList({ date, onlyScheduled = false }: { date: DateStr; only
     () => all.filter((h) => h.deletedAt === null && (!onlyScheduled || isScheduled(h, date))).sort((a, b) => a.createdAt - b.createdAt),
     [all, onlyScheduled, date],
   )
-  if (habits.length === 0) return <p className="text-sm text-neutral-500">{onlyScheduled ? 'No habits today.' : 'No habits yet.'}</p>
+  const ready = useMotivationReady()
+  if (habits.length === 0) return ready ? <p className="text-sm text-neutral-500">{onlyScheduled ? 'No habits today.' : 'No habits yet.'}</p> : null
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {habits.map((h) => <HabitRow key={h.id} habit={h} date={date} manage={!onlyScheduled} />)}

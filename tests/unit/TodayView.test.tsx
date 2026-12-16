@@ -67,7 +67,7 @@ beforeEach(() => {
   })
   useHealthStore.setState({ uid: 'u1', days: [], byDate: {}, loaded: true })
   useMotivationStore.setState({
-    uid: 'u1', loaded: true, quotes: [], goals: [goal],
+    uid: 'u1', loaded: true, serverSynced: true, quotes: [], goals: [goal],
     habits: [habit('h1', 'Read', [0, 1, 2, 3, 4, 5, 6]), habit('h2', 'Swim', [1, 5])],
   })
   usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
@@ -115,7 +115,7 @@ describe('TodayView', () => {
     expect(within(health).getByText('3 / 8')).toBeTruthy()
     expect(within(health).getByText('7.5 h')).toBeTruthy()
     expect(within(health).getByRole('button', { name: 'Good' })).toBeTruthy()
-    await userEvent.click(within(health).getByRole('button', { name: '+' }))
+    await userEvent.click(within(health).getByRole('button', { name: 'Add a glass' }))
     expect(addWater).toHaveBeenCalledWith(expect.anything(), '2026-12-16', 1)
   })
 
@@ -125,7 +125,7 @@ describe('TodayView', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Wednesday, Dec 16' })).toBeTruthy()
     await act(async () => { vi.setSystemTime(new Date(2026, 11, 17, 0, 0, 10)); vi.advanceTimersByTime(60_000) })
     expect(screen.getByRole('heading', { level: 1, name: 'Thursday, Dec 17' })).toBeTruthy()
-    await userEvent.click(within(screen.getByRole('region', { name: 'Health' })).getByRole('button', { name: '+' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'Health' })).getByRole('button', { name: 'Add a glass' }))
     expect(addWater).toHaveBeenLastCalledWith(expect.anything(), '2026-12-17', 1)
   })
 })
@@ -174,5 +174,21 @@ describe('QuickNote', () => {
     })
     await userEvent.type(input, '{Enter}')
     expect(vi.mocked(createPage).mock.calls[0][1].title).toHaveLength(1000)
+  })
+})
+
+describe('TodayView empty states', () => {
+  it('hides "No habits today." and "No goals yet." before the server answers', () => {
+    show()
+    cleanup()
+    useMotivationStore.setState({ goals: [], habits: [], serverSynced: false })
+    show()
+    expect(screen.queryByText('No habits today.')).toBeNull()
+    expect(screen.queryByText('No goals yet.')).toBeNull()
+    cleanup()
+    useMotivationStore.setState({ serverSynced: true })
+    show()
+    expect(screen.getByText('No habits today.')).toBeTruthy()
+    expect(screen.getByText('No goals yet.')).toBeTruthy()
   })
 })

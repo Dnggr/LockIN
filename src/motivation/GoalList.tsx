@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import { addToGoal, updateGoal } from './goalsRepo'
-import { trashGoal } from './goalsRepo'
+import { addToGoal, trashGoal, updateGoal } from './goalsRepo'
 import { goalProgress, type Goal } from './motivationModel'
-import { useMotivationStore } from './motivationStore'
+import { useMotivationReady, useMotivationStore } from './motivationStore'
 import { ConfirmDelete } from './ConfirmDelete'
 
 const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
@@ -77,7 +76,8 @@ function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
 export function GoalList({ compact = false }: { compact?: boolean }) {
   const all = useMotivationStore((s) => s.goals)
   const goals = useMemo(() => all.filter((g) => g.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [all])
-  if (goals.length === 0) return <p className="text-sm text-neutral-500">No goals yet.</p>
+  const ready = useMotivationReady()
+  if (goals.length === 0) return ready ? <p className="text-sm text-neutral-500">No goals yet.</p> : null
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {goals.map((g) => <GoalRow key={g.id} goal={g} compact={compact} />)}

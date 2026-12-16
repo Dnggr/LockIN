@@ -30,7 +30,7 @@ import { setPrefsDoc } from '../../src/settings/prefsRepo'
 const day = (date: string, patch: Partial<HealthDay> = {}): HealthDay => ({ ...emptyDay(date), ...patch })
 const load = (days: HealthDay[]) =>
   useHealthStore.setState({ uid: 'u1', days, byDate: Object.fromEntries(days.map((d) => [d.date, d])), loaded: true })
-const plus = () => screen.getByRole('button', { name: '+' })
+const plus = () => screen.getByRole('button', { name: 'Add a glass' })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -53,7 +53,7 @@ describe('HealthView', () => {
 
   it('adds water to today, and hides minus at zero', async () => {
     render(<HealthView />)
-    expect(screen.queryByRole('button', { name: '−' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove a glass' })).toBeNull()
     await userEvent.click(plus())
     await userEvent.click(plus())
     expect(addWater).toHaveBeenCalledTimes(2)
@@ -64,16 +64,40 @@ describe('HealthView', () => {
     load([day('2026-12-16', { water: 3 })])
     render(<HealthView />)
     expect(screen.getByText('3 / 8')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: '−' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove a glass' }))
     expect(addWater).toHaveBeenCalledWith(expect.anything(), '2026-12-16', -1)
   })
 
-  it('edits the water goal', () => {
+  it('edits the water goal on blur and snaps back when invalid', async () => {
     render(<HealthView />)
-    fireEvent.change(screen.getByLabelText('Goal'), { target: { value: '10' } })
-    expect(setPrefsDoc).toHaveBeenCalledWith(expect.anything(), { waterGoal: 10 })
-    fireEvent.change(screen.getByLabelText('Goal'), { target: { value: '31' } })
+    const input = screen.getByLabelText('Goal') as HTMLInputElement
+    // Backspacing to empty must not snap back while typing.
+    await userEvent.clear(input)
+    expect(input.value).toBe('')
+    expect(setPrefsDoc).not.toHaveBeenCalled()
+    await userEvent.type(input, '10')
+    expect(setPrefsDoc).not.toHaveBeenCalled()
+    fireEvent.blur(input)
     expect(setPrefsDoc).toHaveBeenCalledTimes(1)
+    expect(setPrefsDoc).toHaveBeenCalledWith(expect.anything(), { waterGoal: 10 })
+    await userEvent.clear(input)
+    await userEvent.type(input, '31')
+    fireEvent.blur(input)
+    expect(setPrefsDoc).toHaveBeenCalledTimes(1)
+    expect(input.value).toBe('8')
+  })
+
+  it('commits the water goal on Enter', async () => {
+    render(<HealthView />)
+    const input = screen.getByLabelText('Goal') as HTMLInputElement
+    await userEvent.clear(input)
+    await userEvent.type(input, '12{Enter}')
+    expect(setPrefsDoc).toHaveBeenCalledWith(expect.anything(), { waterGoal: 12 })
+  })
+
+  it('limits the exercise type to 50 characters', () => {
+    render(<HealthView />)
+    expect((screen.getByLabelText('Type') as HTMLInputElement).maxLength).toBe(50)
   })
 
   it('logs yesterday when yesterday is picked and leaves today alone', async () => {

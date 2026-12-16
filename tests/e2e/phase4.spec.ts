@@ -21,7 +21,7 @@ test('phase 4 check: a full day logged offline survives a reload, then syncs', a
 
   await sidebar.getByRole('link', { name: 'Today' }).click()
   const health = page.getByRole('region', { name: 'Health' })
-  const plus = health.getByRole('button', { name: '+', exact: true })
+  const plus = health.getByRole('button', { name: 'Add a glass', exact: true })
   for (let i = 0; i < 3; i++) await plus.click()
   await expect(health).toContainText('3 / 8')
   await health.getByRole('button', { name: 'Good' }).click()

@@ -14,10 +14,10 @@ export function WaterControl({ date }: { date: DateStr }) {
   return (
     <div className="flex items-center gap-3">
       {water > 0 && (
-        <button type="button" className={btn} onClick={() => change(-1)}>−</button>
+        <button type="button" className={btn} aria-label="Remove a glass" onClick={() => change(-1)}>−</button>
       )}
       <span className="min-w-12 text-center text-lg tabular-nums">{water} / {goal}</span>
-      <button type="button" className={btn} onClick={() => change(1)}>+</button>
+      <button type="button" className={btn} aria-label="Add a glass" onClick={() => change(1)}>+</button>
     </div>
   )
 }

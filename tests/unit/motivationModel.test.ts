@@ -11,12 +11,6 @@ import {
   type Quote,
 } from '../../src/motivation/motivationModel'
 
-function refHash(s: string): number {
-  let h = 5381
-  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0
-  return h
-}
-
 // 2026-12-14 is a Monday.
 const MON = '2026-12-14'
 const habit = (checked: string[], over: Partial<Habit> = {}): Habit => ({
@@ -40,8 +34,10 @@ describe('builtin quotes', () => {
 })
 
 describe('djb2 and quoteOfDay', () => {
-  it('matches the reference algorithm', () => {
-    expect(djb2('2026-12-16')).toBe(refHash('2026-12-16'))
+  it('matches independently computed values (python3)', () => {
+    expect(djb2('2026-12-16')).toBe(1388724551)
+    expect(djb2('2027-01-01')).toBe(2678974978)
+    expect(djb2('a')).toBe(177604)
     expect(djb2('')).toBe(5381)
     expect(djb2('2026-12-16')).toBeGreaterThanOrEqual(0)
   })
