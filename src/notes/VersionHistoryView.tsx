@@ -1,0 +1,120 @@
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { TaskList } from '@tiptap/extension-task-list'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { getDeviceName } from '../platform'
+import { autosaver } from './autosaverInstance'
+import { LinkedTask } from './linkedTask'
+import { parseContent } from './NoteEditor'
+import { savePage } from './pagesRepo'
+import { usePagesStore } from './pagesStore'
+import { listVersions, saveVersion, type Version } from './versionsRepo'
+
+const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** `Mon D, h:mm AM/PM`, built by hand so ICU spacing differences cannot change the copy. */
+export function formatSavedAt(ms: number): string {
+  const d = new Date(ms)
+  const h = d.getHours()
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+const label = (v: Version) => `${v.deviceName || 'Unknown device'} · ${formatSavedAt(v.savedAt)}`
+
+function Preview({ content }: { content: string }) {
+  const editor = useEditor({
+    editable: false,
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false } }),
+      TaskList,
+      LinkedTask.configure({ nested: true, createTask: () => null }),
+    ],
+    content: parseContent(content),
+    editorProps: { attributes: { class: 'prose-lockin outline-none' } },
+  })
+  useEffect(() => {
+    editor?.commands.setContent(parseContent(content), { emitUpdate: false })
+  }, [editor, content])
+  return <EditorContent editor={editor} />
+}
+
+export function VersionHistoryView() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const title = usePagesStore((s) => s.pages.find((p) => p.id === id)?.title ?? '')
+  const [versions, setVersions] = useState<Version[] | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    listVersions(usePagesStore.getState().ctx(), id).then(
+      (v) => { if (live) { setVersions(v); setSelected(v[0]?.id ?? null) } },
+      () => { if (live) setVersions([]) }, // offline with nothing cached
+    )
+    return () => { live = false }
+  }, [id])
+
+  const current = versions?.find((v) => v.id === selected) ?? null
+
+  const restore = () => {
+    if (!current) return
+    const { ctx, pages } = usePagesStore.getState()
+    // Typing not yet saved is the text being replaced: keep it as the copy.
+    const before = autosaver.pendingContent(id) ?? pages.find((p) => p.id === id)?.content ?? ''
+    autosaver.flush()
+    saveVersion(ctx(), id, before, getDeviceName())
+    savePage(ctx(), id, { content: current.content })
+    navigate(`/page/${id}`)
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Version history</h1>
+        <Link to={`/page/${id}`} className={btn}>Back to note</Link>
+      </div>
+      {title && <p className="mb-4 truncate text-sm text-neutral-500">{title}</p>}
+      {versions === null ? (
+        <p className="text-neutral-500">Loading…</p>
+      ) : versions.length === 0 ? (
+        <p className="text-neutral-500">No saved versions yet. A copy is saved each time you close the note after editing.</p>
+      ) : (
+        <div className="flex flex-col gap-4 md:flex-row">
+          <ul aria-label="Saved versions" className="flex shrink-0 flex-col gap-1 md:w-56">
+            {versions.map((v) => (
+              <li key={v.id}>
+                <button
+                  type="button"
+                  aria-current={v.id === selected}
+                  onClick={() => { setSelected(v.id); setAsking(false) }}
+                  className={`w-full rounded px-2 py-1.5 text-left text-sm ${v.id === selected ? 'bg-neutral-200 font-medium dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/60'}`}
+                >
+                  {label(v)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="min-w-0 flex-1">
+            <div className="mb-3 flex items-center gap-2 text-sm">
+              {asking ? (
+                <>
+                  <span>Replace the current text with this version?</span>
+                  <button type="button" onClick={restore} className={`${btn} text-red-600`}>Replace</button>
+                  <button type="button" onClick={() => setAsking(false)} className={btn}>Cancel</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setAsking(true)} className={btn}>Restore this version</button>
+              )}
+            </div>
+            <div className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
+              {current && <Preview content={current.content} />}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

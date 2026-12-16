@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
@@ -53,18 +54,18 @@ afterEach(() => {
 
 describe('NoteView', () => {
   it('renders nothing when the page is missing', () => {
-    const { container } = render(<NoteView pageId="nope" />)
+    const { container } = render(<MemoryRouter><NoteView pageId="nope" /></MemoryRouter>)
     expect(container.innerHTML).toBe('')
   })
 
   it('shows the stored title and content', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByDisplayValue('Hello')).toBeTruthy()
     expect(editorText()).toBe('first')
   })
 
   it('saves the title once 2000 ms after typing stops', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'New title' } })
     vi.advanceTimersByTime(1999)
     expect(savePage).not.toHaveBeenCalled()
@@ -76,13 +77,13 @@ describe('NoteView', () => {
   })
 
   it('mounting alone never saves', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     vi.advanceTimersByTime(5000)
     expect(savePage).not.toHaveBeenCalled()
   })
 
   it('a store update while not dirty updates the editor and title', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     setPage(page({ title: 'Remote title', content: doc('remote text') }))
     expect(editorText()).toBe('remote text')
     expect(screen.getByDisplayValue('Remote title')).toBeTruthy()
@@ -91,7 +92,7 @@ describe('NoteView', () => {
   })
 
   it('a store update while dirty keeps the local text', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     // isDirty is per page: a title edit makes the page dirty.
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Local title' } })
     setPage(page({ title: 'Remote title', content: doc('remote text') }))
@@ -100,7 +101,7 @@ describe('NoteView', () => {
   })
 
   it('empty content renders an empty editor', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     setPage(page({ content: '' }))
     expect(editorText()).toBe('')
   })
@@ -108,14 +109,14 @@ describe('NoteView', () => {
   it('shows the full banner at 500_000 bytes', () => {
     const big = doc('a'.repeat(500_000))
     usePagesStore.setState({ pages: [page({ content: big })] })
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
   })
 
   it('while full, typing is rejected but deleting works and nothing is dropped', () => {
     const big = doc('a'.repeat(500_000))
     usePagesStore.setState({ pages: [page({ content: big })] })
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     const before = editor().getText().length
     act(() => { editor().commands.insertContentAt(1, 'more') })
     expect(editor().getText().length).toBe(before)
@@ -124,7 +125,7 @@ describe('NoteView', () => {
   })
 
   it('typing in the editor marks the page dirty and saves the content', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().commands.insertContentAt(1, 'typed ') })
     setPage(page({ content: doc('remote text') }))
     expect(editorText()).toBe('typed first')
@@ -134,7 +135,7 @@ describe('NoteView', () => {
   })
 
   it('a remote update back to the content first handed to the editor is shown (probe)', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().commands.insertContentAt(1, 'typed ') })
     vi.advanceTimersByTime(2000) // saved, no longer dirty
     const saved = vi.mocked(savePage).mock.calls[0][2].content as string
@@ -145,7 +146,7 @@ describe('NoteView', () => {
   })
 
   it('a paste that would exceed 500_000 bytes from an ok state is rejected and shows the full banner', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.queryByText('Note is full (500 KB). New text will not be added.')).toBeNull()
     act(() => {
       editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'x'.repeat(510_000)).run()
@@ -157,14 +158,14 @@ describe('NoteView', () => {
   })
 
   it('a large non-paste insert over the limit is rejected too', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().commands.insertContentAt(1, 'x'.repeat(510_000)) })
     expect(editorText()).toBe('first')
     expect(screen.getByText('Note is full (500 KB). New text will not be added.')).toBeTruthy()
   })
 
   it('a small paste well under the limit goes through and clears the rejected banner', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'x'.repeat(510_000)).run() })
     act(() => { editor().chain().setMeta('uiEvent', 'paste').insertContentAt(1, 'pasted ').run() })
     expect(editorText()).toBe('pasted first')
@@ -173,12 +174,12 @@ describe('NoteView', () => {
 
   it('shows the near banner from 450_000 bytes', () => {
     usePagesStore.setState({ pages: [page({ content: doc('a'.repeat(460_000)) })] })
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByText('This note is close to the 500 KB limit.')).toBeTruthy()
   })
 
   it('closes the page on unmount, flushing pending edits', () => {
-    const { unmount } = render(<NoteView pageId="p1" />)
+    const { unmount } = render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Bye' } })
     unmount()
     expect(savePage).toHaveBeenCalledTimes(1)
@@ -187,16 +188,16 @@ describe('NoteView', () => {
 
   it('switching pageId saves the pending edit to the old page', () => {
     usePagesStore.setState({ pages: [page(), page({ id: 'p2', title: 'Second' })] })
-    const { rerender } = render(<NoteView pageId="p1" />)
+    const { rerender } = render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'A edit' } })
-    rerender(<NoteView pageId="p2" />)
+    rerender(<MemoryRouter><NoteView pageId="p2" /></MemoryRouter>)
     expect(savePage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(savePage).mock.calls[0][1]).toBe('p1')
     expect(screen.getByDisplayValue('Second')).toBeTruthy()
   })
 
   it("another device's text replacing saved local edits first puts the local text in history", () => {
-    const { unmount } = render(<NoteView pageId="p1" />)
+    const { unmount } = render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().commands.insertContentAt(1, 'offline ') })
     vi.advanceTimersByTime(2000) // autosaved, no longer dirty
     const mine = vi.mocked(savePage).mock.calls[0][2].content as string
@@ -210,7 +211,7 @@ describe('NoteView', () => {
   })
 
   it('own echo or a title-only change writes no history copy', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     act(() => { editor().commands.insertContentAt(1, 'typed ') })
     vi.advanceTimersByTime(2000)
     const saved = vi.mocked(savePage).mock.calls[0][2].content as string
@@ -223,7 +224,7 @@ describe('NoteView', () => {
   it('a trashed page shows a banner with Restore and stays editable', () => {
     const trashed = page({ deletedAt: 7 })
     usePagesStore.setState({ pages: [trashed] })
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByText('This page is in Trash.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     expect(restorePage).toHaveBeenCalledTimes(1)
@@ -233,12 +234,19 @@ describe('NoteView', () => {
   })
 
   it('a live page shows no trash banner', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.queryByText('This page is in Trash.')).toBeNull()
   })
 
   it('the title input is capped at 1000 characters', () => {
-    render(<NoteView pageId="p1" />)
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByDisplayValue('Hello').getAttribute('maxlength')).toBe('1000')
+  })
+})
+
+describe('NoteView history link', () => {
+  it('links to the version history screen', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'History' }).getAttribute('href')).toBe('/page/p1/history')
   })
 })

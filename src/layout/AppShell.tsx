@@ -8,6 +8,7 @@ import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { usePagesStore } from '../notes/pagesStore'
+import { VersionHistoryView } from '../notes/VersionHistoryView'
 import { TrashView } from '../notes/TrashView'
 import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
@@ -133,6 +134,7 @@ export function AppShell() {
             <Route path="/today" element={<TodayView />} />
             <Route path="/notes" element={<NotesHome />} />
             <Route path="/page/:id" element={<PageRoute />} />
+            <Route path="/page/:id/history" element={<VersionHistoryView />} />
             <Route path="/tasks/:id?" element={<TasksView />} />
             <Route path="/calendar" element={<CalendarView />} />
             <Route path="/focus" element={<FocusView />} />

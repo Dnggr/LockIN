@@ -172,6 +172,7 @@ export function PageTree() {
             onCloseMenu={() => setMenu(null)}
             onTrash={() => moveToTrash(node.page.id)}
             onSaveTemplate={() => saveAsTemplate(node.page.id)}
+            onHistory={() => { setMenu(null); navigate(`/page/${node.page.id}/history`) }}
           >
             {node.children.length > 0 && !collapsed.has(node.page.id) && renderList(node.children, depth + 1)}
           </Row>
@@ -215,6 +216,7 @@ interface RowProps {
   onCloseMenu(): void
   onTrash(): void
   onSaveTemplate(): void
+  onHistory(): void
   children?: ReactNode
 }
 
@@ -223,7 +225,7 @@ const HOVER_ONLY = 'md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 
-function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, children }: RowProps) {
+function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, onHistory, children }: RowProps) {
   const { page } = node
   const label = pageLabel(page)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -306,6 +308,14 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
                 className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >
                 Save as template
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={onHistory}
+                className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Version history
               </button>
               <button
                 type="button"

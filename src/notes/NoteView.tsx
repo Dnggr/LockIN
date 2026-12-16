@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { autosaver } from './autosaverInstance'
 import { NoteEditor } from './NoteEditor'
 import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
@@ -70,14 +71,22 @@ function OpenNote({ pageId }: { pageId: string }) {
           </button>
         </div>
       )}
-      <input
-        aria-label="Title"
-        className="mb-4 w-full bg-transparent text-3xl font-bold outline-none"
-        placeholder="Untitled"
-        maxLength={MAX_TITLE_LENGTH}
-        value={title}
-        onChange={(e) => onTitle(e.target.value)}
-      />
+      <div className="mb-4 flex items-start gap-3">
+        <input
+          aria-label="Title"
+          className="min-w-0 flex-1 bg-transparent text-3xl font-bold outline-none"
+          placeholder="Untitled"
+          maxLength={MAX_TITLE_LENGTH}
+          value={title}
+          onChange={(e) => onTitle(e.target.value)}
+        />
+        <Link
+          to={`/page/${pageId}/history`}
+          className="mt-2 shrink-0 rounded px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          History
+        </Link>
+      </div>
       <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} />
     </div>
   )

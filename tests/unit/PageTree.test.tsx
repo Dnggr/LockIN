@@ -106,6 +106,13 @@ describe('PageTree', () => {
     expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('a1')
   })
 
+  it('More actions > Version history opens the history screen', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha child' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Version history' }))
+    expect(screen.getByTestId('where').textContent).toBe('/page/a1/history')
+  })
+
   it('Save as template stores the page title and content', async () => {
     usePagesStore.setState({ pages: [page('a', { title: 'Alpha', content: '{"type":"doc"}' })] })
     renderTree()
