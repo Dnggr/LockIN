@@ -2,7 +2,8 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -66,8 +67,10 @@ export function PageTree() {
   const newRootPage = useNewRootPage()
 
   const sensors = useSensors(
-    // A small distance keeps clicks on links and buttons working.
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // A small distance keeps clicks on links and buttons working. MouseSensor, not PointerSensor:
+    // PointerSensor also claims touch pointerdowns and would shadow TouchSensor (long-press to drag).
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
