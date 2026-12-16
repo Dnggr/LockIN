@@ -1,3 +1,4 @@
+import { beginDeliberateSignOut, cancelDeliberateSignOut } from '../auth/authHealth'
 import { deleteUser, getIdTokenResult } from 'firebase/auth'
 import { waitForPendingWrites } from 'firebase/firestore'
 import { useState } from 'react'
@@ -72,7 +73,16 @@ export function YourData() {
           const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('pending writes timed out')), 20_000) })
           await Promise.race([waitForPendingWrites(db), limit]).finally(() => clearTimeout(timer))
         },
-        deleteUser: () => deleteUser(user),
+        deleteUser: async () => {
+          // deleteUser signs out inside the SDK: the auth watcher must already know it is deliberate.
+          beginDeliberateSignOut()
+          try {
+            await deleteUser(user)
+          } catch (err) {
+            cancelDeliberateSignOut()
+            throw err
+          }
+        },
         signOut: () => signOutAndClear(),
       })
       if (result === 'failed') setError('failed')

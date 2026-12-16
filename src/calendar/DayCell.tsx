@@ -74,7 +74,7 @@ export function DayCell({
         <Link
           to={`/tasks/new?deadline=${day}`}
           aria-label={`Add task on ${day}`}
-          className="rounded px-1.5 text-neutral-500 hover:bg-neutral-100 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+          className="rounded px-1.5 text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
         >
           +
         </Link>

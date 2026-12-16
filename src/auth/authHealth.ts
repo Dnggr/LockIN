@@ -1,8 +1,14 @@
 import { onIdTokenChanged } from 'firebase/auth'
 import { auth } from '../firebase/app'
-import { signOutAndClear } from './authService'
+import { setAuthErrorHandler } from '../sync/authErrorHook'
+import { syncTracker } from '../sync/index'
+import { signOutAndClear, signOutKeepingData } from './authService'
 
 export const NOTICE_KEY = 'lockin.signedOutNotice'
+/** localStorage, so every window of the app learns that a sign out was deliberate. */
+export const MARKER_KEY = 'lockin.signingOut'
+const MARKER_TTL_MS = 30_000
+const MIN_CHECK_GAP_MS = 60_000
 
 /** Token errors that will never fix themselves: the server no longer accepts this login. */
 const PERMANENT = new Set([
@@ -11,6 +17,7 @@ const PERMANENT = new Set([
   'auth/invalid-refresh-token',
   'auth/user-not-found',
 ])
+const AUTH_LISTEN_ERRORS = new Set(['permission-denied', 'unauthenticated'])
 
 let failing = false
 let signingOut = false
@@ -23,63 +30,104 @@ export const authHealth = {
     subs.add(cb)
     return () => { subs.delete(cb) }
   },
-  /** Called by signOutAndClear, so the null it causes is not mistaken for a revoked login. */
-  markSigningOut() { signingOut = true },
   reset() { failing = false; signingOut = false; emit() },
 }
 
-/** True once after a forced sign-out, so the login screen can explain it. */
-export function takeSignedOutNotice(): boolean {
-  const had = sessionStorage.getItem(NOTICE_KEY) === '1'
-  sessionStorage.removeItem(NOTICE_KEY)
-  return had
+/**
+ * Call before anything that signs the user out on purpose (log out, delete account), so the auth
+ * watch does not mistake the resulting null for a revoked login. Other windows see the marker too.
+ */
+export function beginDeliberateSignOut(): void {
+  signingOut = true
+  localStorage.setItem(MARKER_KEY, String(Date.now()))
 }
+
+export function cancelDeliberateSignOut(): void {
+  signingOut = false
+  localStorage.removeItem(MARKER_KEY)
+}
+
+function markerFresh(): boolean {
+  const at = Number(localStorage.getItem(MARKER_KEY))
+  return at > 0 && Date.now() - at < MARKER_TTL_MS
+}
+
+/** Reading does not clear it: the login screen mounts before the page reloads, then must show it again. */
+export function peekSignedOutNotice(): boolean {
+  return sessionStorage.getItem(NOTICE_KEY) === '1'
+}
+
+export interface AuthWatchOptions { intervalMs?: number; reload?: () => void }
 
 /**
  * Firebase never signs a user out by itself when the refresh token is rejected: it keeps the
  * stale user and Firestore just logs "Fetching auth token failed". So the app checks for itself:
- * on every token-listener null for a known user, and by forcing a token refresh on a timer and
- * whenever the window regains focus or the network returns. Only permanent errors count;
- * network errors keep the session (the user may just be offline).
+ * a null from `onIdTokenChanged` for a known user, and a forced token refresh once at sign-in,
+ * on a timer, when the window regains focus or the network returns (at most once a minute), and
+ * when a Firestore listener fails with permission-denied or unauthenticated. Only permanent
+ * errors count; network errors keep the session (the user may just be offline).
+ * The listener never starts a check on later token changes: a forced refresh itself changes the token.
  */
-export function startAuthWatch(intervalMs = 5 * 60_000): () => void {
+export function startAuthWatch(opts: AuthWatchOptions = {}): () => void {
+  const intervalMs = opts.intervalMs ?? 5 * 60_000
+  const reload = opts.reload ?? (() => location.reload())
   let hadUser = false
+  let inFlight = false
+  let last = 0
 
   function revoke() {
     if (signingOut || failing) return
     failing = true
     sessionStorage.setItem(NOTICE_KEY, '1')
     emit()
-    void signOutAndClear()
+    // Unsynced edits stay on the device for this account; otherwise leave nothing behind.
+    void (syncTracker.hasUnsynced() ? signOutKeepingData() : signOutAndClear())
   }
 
   async function check() {
     const user = auth.currentUser
-    if (!user || signingOut || failing) return
+    if (!user || signingOut || failing || inFlight) return
+    inFlight = true
+    last = Date.now()
     try {
       await user.getIdToken(true)
     } catch (err) {
       if (PERMANENT.has((err as { code?: string })?.code ?? '')) revoke()
+    } finally {
+      inFlight = false
     }
+  }
+
+  const checkThrottled = () => {
+    if (Date.now() - last >= MIN_CHECK_GAP_MS) void check()
   }
 
   const unsub = onIdTokenChanged(auth, (user) => {
     if (user) {
-      hadUser = true
-      void check()
+      localStorage.removeItem(MARKER_KEY)
+      sessionStorage.removeItem(NOTICE_KEY)
+      if (!hadUser) {
+        hadUser = true
+        void check()
+      }
     } else if (hadUser) {
       hadUser = false
-      revoke()
+      if (signingOut) return
+      if (markerFresh()) reload() // another window signed out on purpose
+      else revoke()
     }
   })
   const timer = setInterval(() => void check(), intervalMs)
-  const onWake = () => void check()
-  window.addEventListener('focus', onWake)
-  window.addEventListener('online', onWake)
+  window.addEventListener('focus', checkThrottled)
+  window.addEventListener('online', checkThrottled)
+  setAuthErrorHandler((err) => {
+    if (AUTH_LISTEN_ERRORS.has((err as { code?: string })?.code ?? '')) checkThrottled()
+  })
   return () => {
     unsub()
     clearInterval(timer)
-    window.removeEventListener('focus', onWake)
-    window.removeEventListener('online', onWake)
+    window.removeEventListener('focus', checkThrottled)
+    window.removeEventListener('online', checkThrottled)
+    setAuthErrorHandler(null)
   }
 }

@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const log: string[] = []
-const fail = vi.hoisted(() => ({ clear: false, signOut: false }))
+const fail = vi.hoisted(() => ({ clear: false, signOut: false, hang: '' }))
 vi.mock('../../src/firebase/app', () => ({ auth: { name: 'auth' }, db: { name: 'db' } }))
 vi.mock('../../src/sync/index', () => ({
   flushAll: () => log.push('flushAll'),
-  waitForLocalCommit: async () => { log.push('localCommit') },
+  waitForLocalCommit: async () => {
+    log.push('localCommit')
+    if (fail.hang === 'commit') await new Promise(() => {})
+  },
 }))
 vi.mock('firebase/firestore', () => ({
-  terminate: async () => { log.push('terminate') },
+  terminate: async () => {
+    log.push('terminate')
+    if (fail.hang === 'terminate') await new Promise(() => {})
+  },
   clearIndexedDbPersistence: async () => {
     log.push('clearIndexedDbPersistence')
     if (fail.clear) throw new Error('clear boom')
@@ -17,6 +23,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('firebase/auth', () => ({
   signOut: async () => {
     log.push('signOut')
+    if (fail.hang === 'signOut') await new Promise(() => {})
     if (fail.signOut) throw new Error('signOut boom')
   },
   onAuthStateChanged: vi.fn(),
@@ -27,7 +34,7 @@ vi.mock('firebase/auth', () => ({
   GoogleAuthProvider: { credential: vi.fn() },
 }))
 
-import { friendlyAuthError, signOutAndClear } from '../../src/auth/authService'
+import { friendlyAuthError, signOutAndClear, signOutKeepingData } from '../../src/auth/authService'
 
 describe('signOutAndClear', () => {
   beforeEach(() => { log.length = 0; localStorage.clear() })
@@ -53,6 +60,7 @@ describe('signOutAndClear', () => {
     beforeEach(() => {
       fail.clear = false
       fail.signOut = false
+      fail.hang = ''
       vi.spyOn(console, 'error').mockImplementation(() => {})
       localStorage.setItem('lockin.cursor.u1.pages', '5')
     })
@@ -63,6 +71,26 @@ describe('signOutAndClear', () => {
       await signOutAndClear({ reload: () => { log.push('reload') } })
       expect(log.slice(-2)).toEqual(['signOut', 'reload'])
       expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
+    })
+
+    it.each(['commit', 'terminate', 'signOut'])('a hanging %s step never blocks logout', async (step) => {
+      vi.useFakeTimers()
+      fail.hang = step
+      const p = signOutAndClear({ reload: () => { log.push('reload') } })
+      await vi.advanceTimersByTimeAsync(30_000)
+      await p
+      vi.useRealTimers()
+      fail.hang = ''
+      expect(log.at(-2)).toBe('signOut')
+      expect(log.at(-1)).toBe('reload')
+      expect(console.error).toHaveBeenCalled()
+      expect(localStorage.getItem('lockin.cursor.u1.pages')).toBeNull()
+    })
+
+    it('signOutKeepingData flushes, signs out and reloads, without terminate or clear', async () => {
+      await signOutKeepingData({ reload: () => { log.push('reload') } })
+      expect(log).toEqual(['flushAll', 'localCommit', 'signOut', 'reload'])
+      expect(localStorage.getItem('lockin.cursor.u1.pages')).toBe('5')
     })
 
     it('signOut rejects: reload still runs, cursors removed', async () => {

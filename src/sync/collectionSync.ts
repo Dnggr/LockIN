@@ -8,6 +8,7 @@ import {
   type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { reportListenError } from './authErrorHook'
 import { createSyncCursor, type SyncCursor } from './syncCursor'
 
 export interface RepoCtx { db: Firestore; uid: string; run: (op: () => Promise<unknown>) => void }
@@ -116,6 +117,7 @@ export function startCollectionSync<T>(opts: CollectionSyncOptions<T>): () => vo
       cursor,
       (err) => {
         console.error(`listenRemoteChanges ${opts.collection} failed`, err)
+        reportListenError(err)
         if (!active || retry !== null) return
         retry = setTimeout(() => {
           retry = null

@@ -14,7 +14,7 @@ import { auth, db } from '../firebase/app'
 import { getPlatform } from '../platform'
 import { AUTO_OPEN_KEY } from '../review/autoOpenKey'
 import { flushAll, waitForLocalCommit } from '../sync/index'
-import { authHealth } from './authHealth'
+import { beginDeliberateSignOut } from './authHealth'
 
 export async function signUpEmail(email: string, password: string): Promise<void> {
   await createUserWithEmailAndPassword(auth, email, password)
@@ -39,16 +39,44 @@ export async function signInGoogle(): Promise<void> {
   throw new Error('Google sign-in is only in the desktop and Android apps.')
 }
 
+const STEP_TIMEOUT_MS = 5000
+
+/** Rejects if a cleanup step hangs (for example on a dead session), so logout can never get stuck. */
+function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const limit = new Promise<never>((_, rej) => {
+    timer = setTimeout(() => rej(new Error(`${label} timed out`)), STEP_TIMEOUT_MS)
+  })
+  return Promise.race([p, limit]).finally(() => clearTimeout(timer))
+}
+
+async function commitLocalEdits(): Promise<void> {
+  try {
+    flushAll()
+    await withTimeout(waitForLocalCommit(db), 'waitForLocalCommit')
+  } catch (err) {
+    console.error('Logout cleanup failed', err)
+  }
+}
+
+async function finishSignOut(reload: () => void): Promise<void> {
+  try {
+    await withTimeout(signOut(auth), 'signOut')
+  } catch (err) {
+    console.error('Sign out failed', err)
+  }
+  reload()
+}
+
 export async function signOutAndClear(
   deps: { reload?: () => void } = {},
 ): Promise<void> {
   const reload = deps.reload ?? (() => location.reload())
-  authHealth.markSigningOut()
+  beginDeliberateSignOut()
+  await commitLocalEdits()
   try {
-    flushAll()
-    await waitForLocalCommit(db)
-    await terminate(db)
-    await clearIndexedDbPersistence(db)
+    await withTimeout(terminate(db), 'terminate')
+    await withTimeout(clearIndexedDbPersistence(db), 'clearIndexedDbPersistence')
   } catch (err) {
     console.error('Logout cleanup failed', err)
   }
@@ -57,12 +85,18 @@ export async function signOutAndClear(
   }
   localStorage.removeItem('lockin.timer')
   localStorage.removeItem(AUTO_OPEN_KEY)
-  try {
-    await signOut(auth)
-  } catch (err) {
-    console.error('Sign out failed', err)
-  }
-  reload()
+  await finishSignOut(reload)
+}
+
+/**
+ * Sign out but leave the device cache alone: Firestore keeps the account's queued writes, and they
+ * sync if the same account logs in again. Used when the login was revoked while edits were unsynced.
+ */
+export async function signOutKeepingData(deps: { reload?: () => void } = {}): Promise<void> {
+  const reload = deps.reload ?? (() => location.reload())
+  beginDeliberateSignOut()
+  await commitLocalEdits()
+  await finishSignOut(reload)
 }
 
 const NO_NET = 'No internet. The first login on this device needs internet.'

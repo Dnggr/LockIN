@@ -15,11 +15,7 @@ vi.mock('../../src/auth/authService', async () => ({
 }))
 vi.mock('../../src/platform', () => plat)
 vi.mock('../../src/auth/authHealth', async () => ({
-  takeSignedOutNotice: () => {
-    const had = sessionStorage.getItem('lockin.signedOutNotice') === '1'
-    sessionStorage.removeItem('lockin.signedOutNotice')
-    return had
-  },
+  peekSignedOutNotice: () => sessionStorage.getItem('lockin.signedOutNotice') === '1',
 }))
 
 import { LoginScreen } from '../../src/auth/LoginScreen'
@@ -74,11 +70,10 @@ describe('LoginScreen', () => {
 })
 
 describe('LoginScreen signed-out notice', () => {
-  it('shows the notice once after a revoked login', () => {
+  it('shows the notice after a revoked login', () => {
     cleanup()
     sessionStorage.setItem('lockin.signedOutNotice', '1')
     render(<LoginScreen />)
     expect(screen.getByRole('status')).toHaveTextContent('You were signed out. Log in again to keep syncing.')
-    expect(sessionStorage.getItem('lockin.signedOutNotice')).toBeNull()
   })
 })

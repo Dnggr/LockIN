@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { getPlatform } from '../platform'
-import { takeSignedOutNotice } from './authHealth'
+import { peekSignedOutNotice } from './authHealth'
 import { friendlyAuthError, resetPassword, signInEmail, signInGoogle, signUpEmail } from './authService'
 
 const NO_NET = 'No internet. The first login on this device needs internet.'
@@ -16,7 +16,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
-  const [notice] = useState(takeSignedOutNotice)
+  const [notice] = useState(peekSignedOutNotice)
   const [busy, setBusy] = useState(false)
   const offline = !navigator.onLine
 

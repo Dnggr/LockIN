@@ -148,7 +148,7 @@ describe('CalendarView', () => {
     vi.useRealTimers()
     renderCal('/calendar', [task('Report', { deadline: '2026-12-17' })])
     const plus = within(cell('2026-12-18')).getByRole('link', { name: 'Add task on 2026-12-18' })
-    expect(plus).toHaveClass('dark:text-neutral-500', 'dark:hover:text-neutral-200')
+    expect(plus).toHaveClass('dark:text-neutral-400', 'dark:hover:text-neutral-200')
     await userEvent.click(plus)
     expect(screen.getByTestId('where')).toHaveTextContent('/tasks/new?deadline=2026-12-18')
     cleanup()
