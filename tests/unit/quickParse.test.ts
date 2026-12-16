@@ -12,7 +12,13 @@ describe('quickParse', () => {
     ['Call mom at 9', 'Call mom', '2026-12-17', '09:00'],
     ['Submit DTR dec 20', 'Submit DTR', '2026-12-20', null],
     ['Meeting next monday 14:30', 'Meeting', '2026-12-21', '14:30'],
-    ['Call at 5', 'Call', '2026-12-17', '05:00'],
+    ['Call at 5', 'Call', '2026-12-16', '17:00'],
+    ['Task 2 at 3', 'Task 2', '2026-12-16', '15:00'],
+    ['Call at 8', 'Call', '2026-12-17', '08:00'],
+    ['Call at 12', 'Call', '2026-12-16', '12:00'],
+    ['Call at 5:30', 'Call', '2026-12-17', '05:30'],
+    ['Call tomorrow at 5pm', 'Call', '2026-12-17', '17:00'],
+    ['Call fri 3pm', 'Call', '2026-12-18', '15:00'],
     ['Pay friday rent', 'Pay rent', '2026-12-18', null],
   ])('%s', (input, title, date, time) => {
     const r = p(input)
@@ -27,11 +33,22 @@ describe('quickParse', () => {
     'Room 101',
     'Ask may about march budget',
     'May',
+    'Sun screen',
+    'Call Sat',
+    'Wed standup',
+    'Go last friday',
+    'Reviewed past week',
+    'Met two days ago',
     'tomorrow',
     'friday',
     '',
   ])('leaves %j unchanged', (input) => {
     expect(p(input)).toEqual({ title: input, date: null, time: null, matched: null })
+  })
+
+  it('a bare PM hour already passed today rolls to tomorrow', () => {
+    const r = quickParse('Call at 5', new Date(2026, 11, 16, 18, 0))
+    expect([r.date, r.time]).toEqual(['2026-12-17', '17:00'])
   })
 
   it('takes the last mention only', () => {

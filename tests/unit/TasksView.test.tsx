@@ -389,6 +389,42 @@ describe('TasksView smart quick add', () => {
     expect(screen.getByLabelText('Detected date')).toBeInTheDocument()
   })
 
+  it('shows the year for a far date in another year', () => {
+    show()
+    type('Review oct 20 2027')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Wed, Oct 20, 2027 · 30 min')
+    type('Review jan 5 2027')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Tue, Jan 5 · 30 min')
+  })
+
+  it('drops a time that has passed today from the chip', () => {
+    show()
+    type('Stretch today 9am')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent(/^Wed, Dec 16 · 30 min/)
+  })
+
+  it('a bare 3 means 3 PM in the chip', () => {
+    show()
+    type('Task at 3')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Wed, Dec 16 · 3:00 PM · 30 min')
+  })
+
+  it('clearing the input resets a dismissed date', () => {
+    show()
+    type('Submit DTR dec 20')
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore date' }))
+    type('')
+    type('Submit DTR dec 20')
+    expect(screen.getByLabelText('Detected date')).toBeInTheDocument()
+  })
+
+  it('the chip sits in a polite live region and the x button is 24px', () => {
+    show()
+    type('Pay rent friday')
+    expect(screen.getByLabelText('Detected date').parentElement).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByRole('button', { name: 'Ignore date' }).className).toMatch(/\bh-6\b.*\bw-6\b/)
+  })
+
   it('the chip resets after adding', () => {
     show()
     type('Submit DTR dec 20')

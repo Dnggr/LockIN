@@ -1,5 +1,5 @@
 import * as chrono from 'chrono-node'
-import { todayStr, type DateStr } from './dates'
+import { daysBetween, todayStr, type DateStr } from './dates'
 
 export interface QuickParse {
   title: string
@@ -11,6 +11,10 @@ export interface QuickParse {
 }
 
 const MONTHS = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i
+
+const WEEKDAY_ABBR = /^(sun|mon|tue|wed|thu|fri|sat)\.?$/i
+// P7-10: past dates are not task dates. P7-11 (above): a lone 3-letter weekday is a word.
+const PAST = /^(last|past)\b|\bago$/i
 
 const none = (text: string): QuickParse => ({ title: text, date: null, time: null, matched: null })
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -27,7 +31,8 @@ export function quickParse(text: string, now: Date): QuickParse {
   const hit = hits[hits.length - 1]
   if (!hit) return none(text)
   const matched = hit.text
-  if (MONTHS.test(matched.trim())) return none(text)
+  const word = matched.trim()
+  if (MONTHS.test(word) || WEEKDAY_ABBR.test(word) || PAST.test(word)) return none(text)
   const s = hit.start
   const hasTime = s.isCertain('hour')
   if (!hasTime && !s.isCertain('day') && !s.isCertain('weekday') && !s.isCertain('month')) return none(text)
@@ -35,7 +40,16 @@ export function quickParse(text: string, now: Date): QuickParse {
   const after = text.slice(hit.index + matched.length)
   const title = `${before} ${after}`.replace(/\s+/g, ' ').trim().replace(/\s+(at|on|by)$/i, '').trim()
   if (title === '') return none(text)
-  const d = s.date()
+  let d = s.date()
+  // P7-9: a bare hour 1-7 (no am/pm, no colon) means PM; 8-12 stay as written.
+  const hour = s.get('hour')
+  if (hasTime && !s.isCertain('meridiem') && !matched.includes(':') && hour !== null && hour >= 1 && hour <= 7) {
+    const dayNamed = s.isCertain('day') || s.isCertain('weekday') || s.isCertain('month')
+    const base = dayNamed ? d : now
+    d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hour + 12, s.get('minute') ?? 0)
+    // No day named: pick today if that PM time is still ahead, else tomorrow (same forward rule as chrono).
+    if (!dayNamed && d.getTime() <= now.getTime()) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, d.getHours(), d.getMinutes())
+  }
   return {
     title,
     date: todayStr(d),
@@ -48,9 +62,11 @@ export function quickParse(text: string, now: Date): QuickParse {
 export const QUICK_ESTIMATE_MIN = 30
 
 /** 'Fri, Dec 18 · 3:00 PM · 30 min' */
-export function quickLabel(r: Pick<QuickParse, 'date' | 'time'>): string {
+export function quickLabel(r: Pick<QuickParse, 'date' | 'time'>, today: DateStr): string {
   const [y, m, d] = (r.date as string).split('-').map(Number)
-  const day = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  // The year shows only when it differs from this year and the date is over 6 months away.
+  const far = y !== Number(today.slice(0, 4)) && daysBetween(today, r.date as string) > 183
+  const day = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(far ? { year: 'numeric' as const } : {}) })
   let out = day
   if (r.time) {
     const [h, min] = r.time.split(':').map(Number)

@@ -39,6 +39,9 @@ export function TasksView() {
   const parsed = useMemo(() => quickParse(draft, new Date()), [draft])
   const parsedKey = parsed.date === null ? null : `${parsed.matched}|${parsed.date}|${parsed.time}`
   const detected = parsedKey !== null && parsedKey !== ignored ? parsed : null
+  // A time already past today gets no reminder, so the chip does not promise one.
+  const reminderAt = detected?.date && detected.time ? futureReminder(detected.date, detected.time, Date.now()) : null
+  const shown = detected && reminderAt === null && detected.time ? { ...detected, time: null } : detected
 
   useEffect(() => {
     if (added === null) return
@@ -77,7 +80,6 @@ export function TasksView() {
     let landed: TabId = 'nodate'
     if (detected?.date) {
       // Dated tasks need an estimate (P7-1). A time sets a reminder only if that moment is still ahead.
-      const reminderAt = detected.time ? futureReminder(detected.date, detected.time, Date.now()) : null
       createTask(ctx, {
         title: detected.title,
         targetDate: detected.date,
@@ -102,7 +104,7 @@ export function TasksView() {
             aria-label="Add a task"
             placeholder="Add a task"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => { setDraft(e.target.value); if (e.target.value === '') setIgnored(null) }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault()
@@ -111,23 +113,25 @@ export function TasksView() {
             }}
             className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
           />
-          {detected?.date && (
-            <span
-              aria-label="Detected date"
-              role="group"
-              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 py-0.5 pl-2.5 pr-1 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
-            >
-              {quickLabel(detected)}
-              <button
-                type="button"
-                aria-label="Ignore date"
-                onClick={() => setIgnored(parsedKey)}
-                className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-blue-200 dark:hover:bg-blue-900"
+          <div aria-live="polite">
+            {shown?.date && (
+              <span
+                aria-label="Detected date"
+                role="group"
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 py-0 pl-2.5 pr-0.5 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
               >
-                ×
-              </button>
-            </span>
-          )}
+                {quickLabel(shown, today)}
+                <button
+                  type="button"
+                  aria-label="Ignore date"
+                  onClick={() => setIgnored(parsedKey)}
+                  className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-blue-200 dark:hover:bg-blue-900"
+                >
+                  ×
+                </button>
+              </span>
+            )}
+          </div>
           <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
             {added !== null && added.tab !== tab ? <span className="fx-toast">Added to {TABS.find((t) => t.id === added.tab)!.label}</span> : ''}
           </p>
