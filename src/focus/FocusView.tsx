@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { todayStr } from '../tasks/dates'
+import { isOnline } from '../sync/index'
 import { useToday } from '../tasks/useToday'
 import { useFocusStore } from './focusStore'
 import { formatClock, useTimer } from './FocusBar'
@@ -18,12 +19,13 @@ export function FocusView() {
   const { timer, now } = useTimer()
   const today = useToday()
   const sessions = useFocusStore((s) => s.sessions)
+  const ready = useFocusStore((s) => s.loaded && (s.serverSynced || !isOnline()))
   const summary = useMemo(() => focusSummary(sessions, today), [sessions, today])
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <div>
         <h1 className="text-2xl font-bold">Focus</h1>
-        <p className="mt-1 text-sm text-neutral-500">{summary}</p>
+        <p className="mt-1 h-5 text-sm text-neutral-500">{ready ? summary : ""}</p>
       </div>
       <button
         type="button"

@@ -182,22 +182,29 @@ describe('StartButton', () => {
 
 describe('FocusView summary', () => {
   const session = (id: string, startedAt: number, minutes: number) => ({ id, taskId: null, startedAt, endedAt: startedAt + minutes * MIN, minutes })
+  it('shows no summary text until the sessions have loaded', () => {
+    useFocusStore.setState({ loaded: false, serverSynced: false, sessions: [] })
+    render(<FocusView />)
+    expect(screen.queryByText('No focus sessions today.')).toBeNull()
+    act(() => useFocusStore.setState({ loaded: true, serverSynced: true }))
+    expect(screen.getByText('No focus sessions today.')).toBeInTheDocument()
+  })
   it('says there are no sessions today', () => {
-    useFocusStore.setState({ sessions: [] })
+    useFocusStore.setState({ loaded: true, serverSynced: true, sessions: [] })
     render(<FocusView />)
     expect(screen.getByText('No focus sessions today.')).toBeInTheDocument()
   })
   it("counts only today's sessions and sums their minutes", () => {
     const noon = new Date(2026, 11, 16, 12, 0, 0).getTime()
     vi.setSystemTime(noon)
-    useFocusStore.setState({ sessions: [session('a', noon - 3_600_000, 25), session('b', noon - 7_200_000, 25), session('old', noon - 86_400_000 * 2, 60)] })
+    useFocusStore.setState({ loaded: true, serverSynced: true, sessions: [session('a', noon - 3_600_000, 25), session('b', noon - 7_200_000, 25), session('old', noon - 86_400_000 * 2, 60)] })
     render(<FocusView />)
     expect(screen.getByText('Today: 2 sessions · 0 h 50 min focused')).toBeInTheDocument()
   })
   it('uses the singular for one session', () => {
     const noon = new Date(2026, 11, 16, 12, 0, 0).getTime()
     vi.setSystemTime(noon)
-    useFocusStore.setState({ sessions: [session('a', noon - 3_600_000, 95)] })
+    useFocusStore.setState({ loaded: true, serverSynced: true, sessions: [session('a', noon - 3_600_000, 95)] })
     render(<FocusView />)
     expect(screen.getByText('Today: 1 session · 1 h 35 min focused')).toBeInTheDocument()
   })

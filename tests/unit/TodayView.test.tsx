@@ -105,6 +105,7 @@ describe('TodayView', () => {
     show()
     const sleep = within(screen.getByRole('region', { name: 'Health' }))
     expect(sleep.getByText(/^Not logged/).textContent).toBe('Not logged · Log sleep')
+    expect(sleep.getByText(/^Not logged/)).toHaveClass('text-neutral-500')
     expect(sleep.getByRole('link', { name: 'Log sleep' })).toHaveAttribute('href', '/health')
     const habits = within(screen.getByRole('region', { name: 'Habits' }))
     expect(habits.getByText(/^No habits today\./).textContent).toBe('No habits today. Add one')

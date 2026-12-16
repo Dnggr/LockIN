@@ -227,7 +227,7 @@ interface RowProps {
 // On devices that can hover, the row's buttons float over the right end of the row (no width while
 // hidden) and appear on hover or keyboard focus. Touch screens have no hover: they stay inline.
 const ACTIONS =
-  'flex shrink-0 items-center hoverable:absolute hoverable:inset-y-0 hoverable:right-1 hoverable:rounded hoverable:bg-neutral-200 hoverable:opacity-0 hoverable:group-hover:opacity-100 hoverable:focus-within:opacity-100 dark:hoverable:bg-neutral-800'
+  'flex shrink-0 items-center hoverable:absolute hoverable:inset-y-0 hoverable:right-1 hoverable:rounded hoverable:bg-neutral-200 hoverable:opacity-0 hoverable:group-hover:opacity-100 hoverable:focus-within:opacity-100 dark:hoverable:bg-neutral-800/70'
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 

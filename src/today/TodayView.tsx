@@ -59,7 +59,7 @@ function TodayTasks({ today }: { today: DateStr }) {
 function LastNight({ date }: { date: DateStr }) {
   // R3: sleep belongs to the day you woke up, so last night is today's doc.
   const hours = useHealthStore((s) => sleepHours(s.byDate[date]?.sleepStart ?? null, s.byDate[date]?.sleepEnd ?? null))
-  if (hours === null) return <span>Not logged · <Link to="/health" className="underline">Log sleep</Link></span>
+  if (hours === null) return <span className="text-neutral-500">Not logged · <Link to="/health" className="underline">Log sleep</Link></span>
   return <span className="tabular-nums">{`${hours.toFixed(1)} h`}</span>
 }
 
