@@ -98,7 +98,12 @@ html.dark { background: #0a0a0a; }
 [data-motion="on"] .fx-bump { animation: fx-bump 160ms ease-out; }
 [data-motion="on"] .fx-bar { transition: width 300ms ease-out; }
 
-[data-motion="reduced"] :is(.fx-route, .fx-panel, .fx-dialog, .fx-backdrop, .fx-menu, .fx-toast) {
+/* Stats marks: bars grow from their baseline, lines and dots fade in. Reduced keeps only the fade. */
+@keyframes fx-grow { from { transform: scaleY(0); } }
+[data-motion="on"] .fx-grow { animation: fx-grow 180ms ease-out; transform-box: fill-box; transform-origin: bottom; }
+[data-motion="on"] .fx-fade-in { animation: fx-fade 180ms ease-out; }
+
+[data-motion="reduced"] :is(.fx-route, .fx-panel, .fx-dialog, .fx-backdrop, .fx-menu, .fx-toast, .fx-grow, .fx-fade-in) {
   animation: fx-fade 120ms ease-out;
 }
 
@@ -107,3 +112,8 @@ html.dark { background: #0a0a0a; }
   [data-motion="on"] button:not([aria-roledescription]) { transition: transform 120ms ease-out; }
   [data-motion="on"] button:not(:disabled, [aria-roledescription]):active { transform: scale(0.97); }
 }
+
+/* Stats chart colors. Series: blue 450 (light) / 400 (dark), validated against white and #0a0a0a.
+   Low: the lightest sequential step (light) or the darkest (dark), so "scheduled, not done" recedes. */
+.stats-viz { --viz-series: #257de0; --viz-low: #cce3fd; }
+.dark .stats-viz { --viz-series: #338ced; --viz-low: #0e3d7e; }

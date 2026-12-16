@@ -104,12 +104,22 @@ describe('createShortcutHandler', () => {
   })
 })
 
+describe('g a', () => {
+  it('goes to Stats, and the palette action shows the same keys', async () => {
+    const a = acts(); const h = createShortcutHandler(a)
+    h.handle(ev('g')); h.handle(ev('a'))
+    expect(a.go).toHaveBeenCalledWith('/stats')
+    const { shortcutFor } = await import('../../src/ui/shortcuts')
+    expect(shortcutFor('Go to Stats')).toEqual(['g', 'a'])
+  })
+})
+
 describe('SHORTCUTS', () => {
   it('lists every key the handler uses', () => {
     const labels = SHORTCUTS.map((s) => s.keys.join(' '))
     expect(labels).toContain('Ctrl K')
     expect(labels).toContain('?')
     expect(labels).toContain('n')
-    for (const k of ['t', 'n', 'k', 'c', 'f', 'h', 's']) expect(labels).toContain(`g ${k}`)
+    for (const k of ['t', 'n', 'k', 'c', 'f', 'h', 'a', 's']) expect(labels).toContain(`g ${k}`)
   })
 })

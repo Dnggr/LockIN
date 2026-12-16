@@ -17,6 +17,7 @@ import { TasksView } from '../tasks/TasksView'
 import { TodayView } from '../today/TodayView'
 import { ReviewView } from '../review/ReviewView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
+import { StatsView } from '../stats/StatsView'
 import { TemplatesView } from '../templates/TemplatesView'
 import { SettingsView } from './SettingsView'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
@@ -97,6 +98,7 @@ function More() {
         <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
         <NavLink to="/review" className={navItem}>Weekly review</NavLink>
+        <NavLink to="/stats" className={navItem}>Stats</NavLink>
         <NavLink to="/templates" className={navItem}>Templates</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
@@ -183,6 +185,7 @@ export function AppShell() {
           <NavLink to="/health" className={navItem}>Health</NavLink>
           <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
           <NavLink to="/review" className={navItem}>Weekly review</NavLink>
+          <NavLink to="/stats" className={navItem}>Stats</NavLink>
           <NavLink to="/templates" className={navItem}>Templates</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
@@ -208,6 +211,7 @@ export function AppShell() {
             <Route path="/health" element={<HealthView />} />
             <Route path="/motivation" element={<MotivationView />} />
             <Route path="/review/:date?" element={<ReviewView />} />
+            <Route path="/stats" element={<StatsView />} />
             <Route path="/templates" element={<TemplatesView />} />
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />

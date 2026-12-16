@@ -18,6 +18,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['g', 'c'], label: 'Go to Calendar', group: 'Go to', go: '/calendar' },
   { keys: ['g', 'f'], label: 'Go to Focus', group: 'Go to', go: '/focus' },
   { keys: ['g', 'h'], label: 'Go to Health', group: 'Go to', go: '/health' },
+  { keys: ['g', 'a'], label: 'Go to Stats', group: 'Go to', go: '/stats' },
   { keys: ['g', 's'], label: 'Go to Settings', group: 'Go to', go: '/settings' },
 ]
 
