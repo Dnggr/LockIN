@@ -319,6 +319,16 @@ describe('TaskEditor', () => {
     expect(input).toHaveValue('')
   })
 
+  it('clicking Clear while a time is being typed writes only null', async () => {
+    open(task({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() }))
+    const input = screen.getByLabelText('Remind me')
+    input.focus()
+    fireEvent.change(input, { target: { value: '2026-12-17T01:00' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ reminderAt: null })
+  })
+
   it('Clear without a reminder writes nothing', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))

@@ -500,7 +500,8 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
               onBlur={commitReminder}
               onKeyDown={(e) => { if (e.key === 'Enter') commitReminder() }}
             />
-            <button type="button" onClick={clearReminder} className={button}>Clear</button>
+            {/* No blur first: a half-typed time must not be saved just before the clear. */}
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={clearReminder} className={button}>Clear</button>
           </div>
         </Field>
 
