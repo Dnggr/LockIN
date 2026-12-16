@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router'
 import { useTasksStore } from '../tasks/tasksStore'
 import { isUp, remainingMs } from './timerModel'
 import { useTimerStore } from './timerStore'
+import { MuteButton, ResumeSoundButton } from './SoundControls'
+import { unlockSound } from './sounds'
 
 /** `mm:ss`, or `h:mm:ss` from one hour. Never below 0:00. */
 export function formatClock(ms: number): string {
@@ -49,7 +51,9 @@ export function FocusBar() {
       aria-label="Focus timer"
       className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
     >
-      <span className="min-w-0 flex-1 truncate font-medium">{timer.title}</span>
+      <span className="min-w-0 flex-1 basis-full truncate font-medium sm:basis-0">{timer.title}</span>
+      <ResumeSoundButton />
+      <MuteButton />
       {up ? (
         <>
           <span role="status" className="font-semibold text-red-600 dark:text-red-400">Time's up.</span>
@@ -61,7 +65,7 @@ export function FocusBar() {
         <>
           <span className="font-mono tabular-nums">{formatClock(remainingMs(timer, now))}</span>
           {paused ? (
-            <button type="button" className={button} onClick={store.resume}>Resume</button>
+            <button type="button" className={button} onClick={() => { unlockSound(); store.resume() }}>Resume</button>
           ) : (
             <button type="button" className={button} onClick={store.pause}>Pause</button>
           )}

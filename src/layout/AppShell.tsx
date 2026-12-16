@@ -3,6 +3,8 @@ import { Link, NavLink, Navigate, useMatch, Route, Routes, useLocation, useNavig
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
+import { startFocusSound, useSoundStore } from '../focus/sounds'
+import { useTimerStore } from '../focus/timerStore'
 import { HealthView } from '../health/HealthView'
 import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
@@ -148,6 +150,8 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
+  // Focus noise and the end chime follow the timer; everything is freed on unmount (logout).
+  useEffect(() => startFocusSound(useTimerStore, useSoundStore), [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [helpReturn, setHelpReturn] = useState<Element | null>(null)

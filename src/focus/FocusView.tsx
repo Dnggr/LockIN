@@ -6,6 +6,8 @@ import { useFocusStore } from './focusStore'
 import { formatClock, useTimer } from './FocusBar'
 import { remainingMs } from './timerModel'
 import { useTimerStore } from './timerStore'
+import { SoundControls } from './SoundControls'
+import { unlockSound } from './sounds'
 
 /** /focus: a free 25/5 Pomodoro, and the state of whatever timer is running. */
 export function focusSummary(sessions: { startedAt: number; minutes: number }[], today: string): string {
@@ -34,7 +36,7 @@ export function FocusView() {
       {timer === null && (
         <button
           type="button"
-          onClick={() => useTimerStore.getState().startPomodoro()}
+          onClick={() => { unlockSound(); useTimerStore.getState().startPomodoro() }}
           className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500"
         >
           Start Pomodoro
@@ -46,7 +48,7 @@ export function FocusView() {
           <p className="font-mono text-5xl tabular-nums">{formatClock(remainingMs(timer, now))}</p>
           <div className="flex flex-wrap gap-2 pt-2">
             {timer.runningSince === null ? (
-              <button type="button" className={control} onClick={timerActions.resume}>Resume</button>
+              <button type="button" className={control} onClick={() => { unlockSound(); timerActions.resume() }}>Resume</button>
             ) : (
               <button type="button" className={control} onClick={timerActions.pause}>Pause</button>
             )}
@@ -55,6 +57,7 @@ export function FocusView() {
           </div>
         </div>
       )}
+      <SoundControls />
     </div>
   )
 }

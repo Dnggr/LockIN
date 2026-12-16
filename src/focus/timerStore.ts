@@ -23,6 +23,8 @@ export interface TimerStore {
   timer: TimerState | null
   /** Refreshed every 1 s while a timer exists (for rendering). */
   now: number
+  /** Bumped once each time a period ends by the clock (not by Stop or Finish); the end chime listens. */
+  endSeq: number
   startTask(task: Task): void
   startPomodoro(): void
   pause(): void
@@ -47,6 +49,7 @@ function load(storage: Storage): TimerState | null {
 }
 
 export function createTimerStore(storage: Storage) {
+  let chimedTask: string | null = null
   const store = create<TimerStore>()((set, get) => {
     const put = (timer: TimerState | null) => {
       try {
@@ -64,6 +67,7 @@ export function createTimerStore(storage: Storage) {
     return {
       timer: load(storage),
       now: Date.now(),
+      endSeq: 0,
 
       startTask(task) {
         if (get().timer) return
@@ -114,6 +118,17 @@ export function createTimerStore(storage: Storage) {
       tick(now) {
         set({ now })
         let t = get().timer
+        // A period that ends fresh (not found already over after a reload or a long sleep) is announced once.
+        const ended = (m: TimerState) => {
+          if (now - (endsAt(m) ?? now) < 5000) set({ endSeq: get().endSeq + 1 })
+        }
+        if (t && t.kind === 'task' && t.runningSince !== null && isUp(t, now)) {
+          const key = `${t.startedAt}:${t.limitMs}`
+          if (key !== chimedTask) {
+            chimedTask = key
+            ended(t)
+          }
+        }
         if (!t || t.kind === 'task') return
         // Signed out (login screen): a session cannot be written yet, so wait.
         if (useTasksStore.getState().uid === null) return
@@ -121,11 +136,13 @@ export function createTimerStore(storage: Storage) {
         // A long gap (sleep) may cover the work block and the break: walk both in one tick.
         if (t.kind === 'work' && isUp(t, now)) {
           const end = endsAt(t) ?? now
+          ended(t)
           record(t, end, recordedMinutes(t, end))
           t = startTimer('break', null, 'Break', POMODORO_BREAK_MIN, end)
           changed = true
         }
         if (t.kind === 'break' && isUp(t, now)) {
+          ended(t)
           t = null
           changed = true
         }

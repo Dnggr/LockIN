@@ -1,4 +1,5 @@
 import type { Task } from '../tasks/taskModel'
+import { unlockSound } from './sounds'
 import { useTimerStore } from './timerStore'
 
 export const startButton =
@@ -9,7 +10,7 @@ export function StartButton({ task }: { task: Task }) {
   const running = useTimerStore((s) => s.timer !== null)
   if (task.status === 'done') return null
   return (
-    <button type="button" disabled={running} onClick={() => useTimerStore.getState().startTask(task)} className={startButton}>
+    <button type="button" disabled={running} onClick={() => { unlockSound(); useTimerStore.getState().startTask(task) }} className={startButton}>
       {running ? 'Timer running' : 'Start'}
     </button>
   )
