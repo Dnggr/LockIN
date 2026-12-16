@@ -12,6 +12,7 @@ import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
 import { TasksView } from '../tasks/TasksView'
 import { TodayView } from '../today/TodayView'
+import { TemplatesView } from '../templates/TemplatesView'
 import { SettingsView } from './SettingsView'
 
 function Badge() {
@@ -76,6 +77,7 @@ function More() {
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
+        <NavLink to="/templates" className={navItem}>Templates</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
       </nav>
@@ -105,6 +107,7 @@ export function AppShell() {
           <NavLink to="/focus" className={navItem}>Focus</NavLink>
           <NavLink to="/health" className={navItem}>Health</NavLink>
           <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
+          <NavLink to="/templates" className={navItem}>Templates</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
         </nav>
@@ -126,6 +129,7 @@ export function AppShell() {
             <Route path="/focus" element={<FocusView />} />
             <Route path="/health" element={<HealthView />} />
             <Route path="/motivation" element={<MotivationView />} />
+            <Route path="/templates" element={<TemplatesView />} />
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/more" element={<More />} />
