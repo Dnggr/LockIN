@@ -8,7 +8,11 @@ import { addQuickNote, QUICK_NOTES_TITLE } from '../today/QuickNote'
 /** Main gives up after 4 s, so stay inside that. */
 const LOADED_BUDGET_MS = 3500
 
-const LANDED_LABEL = { today: 'Today', upcoming: 'Upcoming', nodate: 'No date' } as const
+/** 'Thu, Dec 17' */
+function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+}
 
 /** Resolves true once the store has its first snapshot, false after the budget. */
 function whenLoaded(store: { getState(): { loaded: boolean }; subscribe(l: () => void): () => void }): Promise<boolean> {
@@ -36,16 +40,16 @@ export async function handleCapture(text: string): Promise<CaptureResult> {
   if (usePagesStore.getState().uid === null || useTasksStore.getState().uid === null) {
     return { ok: false, message: 'Log in to LockIN first.' }
   }
-  const task = /^t[ \t]+([\s\S]*)$/i.exec(text.trim())
+  const task = /^t[ \t]+([\s\S]*)$/.exec(text.trim())
   const rest = task?.[1].trim() ?? ''
   if (rest !== '') {
     if (!(await whenLoaded(useTasksStore))) return notReady
-    const { title, landed } = addTaskFromText(rest)
-    return { ok: true, where: 'task', label: `${title} · ${LANDED_LABEL[landed]}` }
+    const { date } = addTaskFromText(rest)
+    return { ok: true, where: 'task', label: date ? `Added to Tasks \u00b7 ${dayLabel(date)}` : 'Added to Tasks' }
   }
   if (!(await whenLoaded(usePagesStore))) return notReady
   addQuickNote(text.trim())
-  return { ok: true, where: 'note', label: QUICK_NOTES_TITLE }
+  return { ok: true, where: 'note', label: `Added to ${QUICK_NOTES_TITLE}` }
 }
 
 /** Electron only: answers capture requests while signed in (AppShell is only mounted then). */

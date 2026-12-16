@@ -11,7 +11,7 @@ export type Landed = 'today' | 'upcoming' | 'nodate'
  * `parse: false` keeps the text exactly as typed (the user dismissed the detected date).
  * Not awaited: the write is local-first.
  */
-export function addTaskFromText(text: string, opts: { parse?: boolean; now?: Date } = {}): { title: string; landed: Landed } {
+export function addTaskFromText(text: string, opts: { parse?: boolean; now?: Date } = {}): { title: string; landed: Landed; date: DateStr | null } {
   const typed = text.trim()
   const now = opts.now ?? new Date()
   const ctx = useTasksStore.getState().ctx()
@@ -25,8 +25,8 @@ export function addTaskFromText(text: string, opts: { parse?: boolean; now?: Dat
       ...(reminderAt !== null ? { reminderAt } : {}),
     })
     const today: DateStr = todayStr(now)
-    return { title: found.title, landed: found.date <= today ? 'today' : 'upcoming' }
+    return { title: found.title, landed: found.date <= today ? 'today' : 'upcoming', date: found.date }
   }
   createTask(ctx, { title: typed })
-  return { title: typed, landed: 'nodate' }
+  return { title: typed, landed: 'nodate', date: null }
 }

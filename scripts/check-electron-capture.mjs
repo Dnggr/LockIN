@@ -66,8 +66,8 @@ try {
   await win.getByRole('link', { name: 'Tasks' }).first().waitFor()
   cap = await open()
   await submit(cap, 't Buy milk tomorrow')
-  await cap.getByText('Saved').waitFor()
-  for (let i = 0; i < 20 && (await isCaptureVisible()); i++) await sleep(100)
+  await cap.getByText(/^Added to Tasks · \w{3}, \w{3} \d+$/).waitFor()
+  for (let i = 0; i < 30 && (await isCaptureVisible()); i++) await sleep(100)
   if (await isCaptureVisible()) fail('window did not hide after Saved')
   await win.evaluate(() => { location.hash = '#/tasks?tab=upcoming' })
   await win.getByText('Buy milk', { exact: true }).waitFor({ timeout: 10_000 })
@@ -76,8 +76,8 @@ try {
   for (const text of ['Remember the thing', 'Second thought']) {
     cap = await open()
     await submit(cap, text)
-    await cap.getByText('Saved').waitFor()
-    for (let i = 0; i < 20 && (await isCaptureVisible()); i++) await sleep(100)
+    await cap.getByText('Added to Quick notes').waitFor()
+    for (let i = 0; i < 30 && (await isCaptureVisible()); i++) await sleep(100)
   }
   await win.evaluate(() => { location.hash = '#/today' })
   const roots = win.getByRole('link', { name: 'Quick notes', exact: true })

@@ -24,6 +24,11 @@ export function applyTheme(t: Theme): void {
   paint(t)
 }
 
+/** Re-reads the stored theme and paints it (another window may have changed it). */
+export function repaintTheme(): void {
+  paint(getTheme())
+}
+
 /** Applies the stored theme (dark by default) and follows the OS while it is `system`. */
 export function initTheme(): () => void {
   paint(getTheme())

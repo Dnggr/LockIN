@@ -5,7 +5,7 @@ import { CaptureView } from '../../src/capture/CaptureView'
 import type { CaptureBridge, CaptureResult } from '../../src/platform'
 
 let shown: () => void
-const setup = (result: CaptureResult | Error = { ok: true, where: 'note', label: 'Quick notes' }) => {
+const setup = (result: CaptureResult | Error = { ok: true, where: 'note', label: 'Added to Quick notes' }) => {
   const submit = vi.fn(async () => { if (result instanceof Error) throw result; return result })
   const hide = vi.fn()
   window.capture = { submit, hide, onShow: (cb: () => void) => { shown = cb } } as CaptureBridge
@@ -27,12 +27,13 @@ it('shows the placeholder verbatim and focuses the input', () => {
   expect(box).toHaveFocus()
 })
 
-it('submits on Enter, shows Saved, then hides after 600 ms', async () => {
+it('submits on Enter, says where it went, then hides after about 900 ms', async () => {
   const { submit, hide } = setup()
   render(<CaptureView />)
   await userEvent.type(screen.getByLabelText('Capture'), 'Call the dentist{Enter}')
   expect(submit).toHaveBeenCalledWith('Call the dentist')
-  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(await screen.findByText('Added to Quick notes')).toBeInTheDocument()
+  await new Promise((r) => setTimeout(r, 600))
   expect(hide).not.toHaveBeenCalled()
   await waitFor(() => expect(hide).toHaveBeenCalledTimes(1), { timeout: 1500 })
   expect(screen.getByLabelText('Capture')).toHaveValue('')
@@ -85,4 +86,30 @@ it('clears the text and error each time it is shown', async () => {
   expect(screen.getByLabelText('Capture')).toHaveValue('')
   expect(screen.queryByText('nope')).toBeNull()
   expect(screen.getByLabelText('Capture')).toHaveFocus()
+})
+
+it('ignores a result that arrives after the window was shown again', async () => {
+  let release: (r: CaptureResult) => void = () => {}
+  const submit = vi.fn(() => new Promise<CaptureResult>((r) => { release = r }))
+  const hide = vi.fn()
+  window.capture = { submit, hide, onShow: (cb: () => void) => { shown = cb } } as CaptureBridge
+  render(<CaptureView />)
+  await userEvent.type(screen.getByLabelText('Capture'), 'old{Enter}')
+  act(() => shown())
+  await act(async () => { release({ ok: true, where: 'note', label: 'Added to Quick notes' }) })
+  expect(screen.queryByText('Added to Quick notes')).toBeNull()
+  await new Promise((r) => setTimeout(r, 1100))
+  expect(hide).not.toHaveBeenCalled()
+})
+
+it('repaints the stored theme each time it is shown', () => {
+  setup()
+  render(<CaptureView />)
+  localStorage.setItem('lockin.theme', 'light')
+  act(() => shown())
+  expect(document.documentElement.classList.contains('dark')).toBe(false)
+  localStorage.setItem('lockin.theme', 'dark')
+  act(() => shown())
+  expect(document.documentElement.classList.contains('dark')).toBe(true)
+  localStorage.removeItem('lockin.theme')
 })

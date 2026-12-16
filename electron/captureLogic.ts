@@ -79,3 +79,22 @@ export class PendingReplies {
     done(isCaptureResult(result) ? result : { ok: false, message: NOT_READY })
   }
 }
+
+/** Blurs within this long of showing are the window manager settling focus. */
+export const BLUR_GRACE_MS = 250
+
+export function shouldHideOnBlur(now: number, lastPresentAt: number): boolean {
+  return now - lastPresentAt >= BLUR_GRACE_MS
+}
+
+/** The shortcut hides only a window that is visible and focused; otherwise it (re)presents it. */
+export function toggleAction(visible: boolean, focused: boolean): 'hide' | 'present' {
+  return visible && focused ? 'hide' : 'present'
+}
+
+/** Adds a feature to a comma-separated enable-features value without dropping or duplicating. */
+export function mergeFeatures(existing: string, feature: string): string {
+  const list = existing.split(',').map((f) => f.trim()).filter(Boolean)
+  if (!list.includes(feature)) list.push(feature)
+  return list.join(',')
+}

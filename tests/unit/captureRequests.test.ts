@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() }, isOnline: () => true }))
 vi.mock('../../src/today/QuickNote', () => ({ addQuickNote: vi.fn(), QUICK_NOTES_TITLE: 'Quick notes' }))
-vi.mock('../../src/tasks/addTaskFromText', () => ({ addTaskFromText: vi.fn(() => ({ title: 'Buy milk', landed: 'upcoming' })) }))
+vi.mock('../../src/tasks/addTaskFromText', () => ({ addTaskFromText: vi.fn(() => ({ title: 'Buy milk', landed: 'upcoming', date: '2026-12-17' })) }))
 
 import { handleCapture } from '../../src/layout/captureRequests'
 import { usePagesStore } from '../../src/notes/pagesStore'
@@ -26,17 +26,29 @@ afterEach(() => {
 describe('handleCapture', () => {
   it('adds a note under Quick notes', async () => {
     signedIn(true)
-    expect(await handleCapture('Call the dentist')).toEqual({ ok: true, where: 'note', label: 'Quick notes' })
+    expect(await handleCapture('Call the dentist')).toEqual({ ok: true, where: 'note', label: 'Added to Quick notes' })
     expect(addQuickNote).toHaveBeenCalledWith('Call the dentist')
     expect(addTaskFromText).not.toHaveBeenCalled()
   })
 
-  it('treats "t " (any case) as a task and strips the prefix', async () => {
+  it('treats lowercase "t " as a task, strips the prefix and names the day', async () => {
     signedIn(true)
-    const r = await handleCapture('T Buy milk tomorrow')
+    const r = await handleCapture('t Buy milk tomorrow')
     expect(addTaskFromText).toHaveBeenCalledWith('Buy milk tomorrow')
-    expect(r).toEqual({ ok: true, where: 'task', label: 'Buy milk · Upcoming' })
+    expect(r).toEqual({ ok: true, where: 'task', label: 'Added to Tasks \u00b7 Thu, Dec 17' })
     expect(addQuickNote).not.toHaveBeenCalled()
+  })
+
+  it('labels an undated task plainly', async () => {
+    signedIn(true)
+    vi.mocked(addTaskFromText).mockReturnValueOnce({ title: 'Pay rent', landed: 'nodate', date: null })
+    expect(await handleCapture('t Pay rent')).toEqual({ ok: true, where: 'task', label: 'Added to Tasks' })
+  })
+
+  it('keeps an uppercase T as a note (P7-21)', async () => {
+    signedIn(true)
+    expect(await handleCapture('T shirts for the trip')).toEqual({ ok: true, where: 'note', label: 'Added to Quick notes' })
+    expect(addTaskFromText).not.toHaveBeenCalled()
   })
 
   it('keeps a word that only starts with t as a note', async () => {

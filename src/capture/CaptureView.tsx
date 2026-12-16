@@ -1,6 +1,7 @@
+import { repaintTheme } from '../layout/theme'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const SAVED_MS = 600
+const SAVED_MS = 900
 
 /** The global quick-capture box. Talks only to `window.capture` (submit, hide, onShow). */
 export function CaptureView() {
@@ -8,9 +9,14 @@ export function CaptureView() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [text, setText] = useState('')
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [done, setDone] = useState('')
+  // Bumped on every show: a reply to an older submit must not touch the new session.
+  const token = useRef(0)
   const [error, setError] = useState('')
 
   const reset = useCallback(() => {
+    token.current++
+    repaintTheme()
     clearTimeout(timer.current)
     setText('')
     setState('idle')
@@ -30,18 +36,21 @@ export function CaptureView() {
     if (!value || state !== 'idle') return
     setState('saving')
     setError('')
+    const mine = token.current
     let result: Awaited<ReturnType<NonNullable<typeof window.capture>['submit']>>
     try {
       result = await window.capture!.submit(value)
     } catch {
       result = { ok: false, message: 'Could not save. Try again.' }
     }
+    if (mine !== token.current) return
     if (!result.ok) {
       setState('idle')
       setError(result.message)
       return
     }
     setState('saved')
+    setDone(result.label)
     timer.current = setTimeout(() => {
       window.capture?.hide()
       reset()
@@ -54,7 +63,9 @@ export function CaptureView() {
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
+          token.current++
           clearTimeout(timer.current)
+          setState('idle')
           window.capture?.hide()
         }
       }}
@@ -80,7 +91,7 @@ export function CaptureView() {
         className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-base outline-none focus:border-blue-500 dark:border-neutral-700 dark:bg-neutral-900"
       />
       <p aria-live="polite" className={`h-5 text-sm ${error ? 'text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>
-        {error || (state === 'saved' ? 'Saved' : '')}
+        {error || (state === 'saved' ? done : '')}
       </p>
     </div>
   )

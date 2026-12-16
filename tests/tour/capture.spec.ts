@@ -7,13 +7,13 @@ for (const theme of ['dark', 'light'] as const) {
     const page = await ctx.newPage()
     await page.addInitScript((t) => {
       localStorage.setItem('lockin.theme', t)
-      ;(window as unknown as { capture: object }).capture = { submit: async () => ({ ok: true, where: 'task', label: 'x' }), hide() {}, onShow() {} }
+      ;(window as unknown as { capture: object }).capture = { submit: async () => ({ ok: true, where: 'task', label: 'Added to Tasks \u00b7 Thu, Dec 17' }), hide() {}, onShow() {} }
     }, theme)
     await page.goto('/capture.html')
     await page.getByLabel('Capture').fill('t Buy milk tomorrow')
     await page.screenshot({ path: `tour-shots/ux/90-${theme}-capture.png` })
     await page.getByLabel('Capture').press('Enter')
-    await page.getByText('Saved').waitFor()
+    await page.getByText('Added to Tasks · Thu, Dec 17').waitFor()
     await page.screenshot({ path: `tour-shots/ux/91-${theme}-capture-saved.png` })
     await ctx.close()
   })

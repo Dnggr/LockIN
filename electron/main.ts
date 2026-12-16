@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { isAppUrl, resolveAppFile } from './appUrls'
-import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
+import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, mergeFeatures, shouldHideOnBlur, toggleAction, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
 import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings, type StoredSettings } from './desktopSettings'
 import { googleSignIn } from './googleAuth'
 import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
@@ -16,9 +16,9 @@ const CAPTURE_SHORTCUT = 'Control+Alt+Space'
 // Packaged builds never load a dev server, whatever the environment says.
 const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL
 
-// Lets the global shortcut work under GNOME Wayland (the desktop portal). No other enable-features
-// switch is set anywhere, so this cannot clobber one. Must run before `ready`.
-app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
+// Lets the global shortcut work under GNOME Wayland (the desktop portal), merged with any value
+// already given on the command line. Must run before `ready`.
+app.commandLine.appendSwitch('enable-features', mergeFeatures(app.commandLine.getSwitchValue('enable-features'), 'GlobalShortcutsPortal'))
 
 // A stable, secure, standard origin, so IndexedDB (Firestore's cache) and fetch work and the
 // storage location never changes between versions. Must run before `ready`.
@@ -38,6 +38,8 @@ let quickCapture = true
 let shortcutRegistered = false
 let captureWin: BrowserWindow | null = null
 const captureReplies = new PendingReplies()
+let lastPresentAt = 0
+let presentPending = false
 // Kept referenced, or the tray icon is garbage collected.
 let tray: Tray | null = null
 
@@ -64,7 +66,7 @@ if (!app.requestSingleInstanceLock()) {
     startReminders()
     applyShortcut()
     // Smoke test only (npm run check:capture): real global key events cannot be sent.
-    if (process.env.LOCKIN_E2E_CAPTURE === '1') app.on('lockin:toggle-capture' as never, toggleCapture)
+    if (!app.isPackaged && process.env.LOCKIN_E2E_CAPTURE === '1') app.on('lockin:toggle-capture' as never, toggleCapture)
   })
   app.on('before-quit', () => {
     quitting = true
@@ -405,11 +407,13 @@ function createCapture(): BrowserWindow {
     },
   })
   captureWin = win
+  presentPending = false
   win.removeMenu()
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.on('blur', () => {
-    if (!win.isDestroyed()) win.hide()
+    // A blur just after showing is the window manager settling focus, not the user leaving.
+    if (!win.isDestroyed() && shouldHideOnBlur(Date.now(), lastPresentAt)) win.hide()
   })
   win.on('closed', () => {
     if (captureWin === win) captureWin = null
@@ -421,12 +425,15 @@ function createCapture(): BrowserWindow {
 function toggleCapture(): void {
   if (quitting) return
   const win = captureWin && !captureWin.isDestroyed() ? captureWin : createCapture()
-  if (win.isVisible()) {
+  // Visible but not focused (Wayland refused focus, or another window took it): focus, do not hide.
+  if (toggleAction(win.isVisible(), win.isFocused()) === 'hide') {
     win.hide()
     return
   }
   const present = (): void => {
+    presentPending = false
     if (win.isDestroyed()) return
+    lastPresentAt = Date.now()
     // On the display the cursor is on, and re-centred each time (the cursor may have moved).
     const { x, y } = centerIn(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea)
     win.setBounds({ x, y, width: CAPTURE_WIDTH, height: CAPTURE_HEIGHT })
@@ -434,8 +441,11 @@ function toggleCapture(): void {
     win.focus()
     win.webContents.send('capture:shown')
   }
-  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', present)
-  else present()
+  if (win.webContents.isLoading()) {
+    if (presentPending) return
+    presentPending = true
+    win.webContents.once('did-finish-load', present)
+  } else present()
 }
 
 function hideCapture(): void {

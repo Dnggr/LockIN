@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { centerIn, isCaptureResult, isSender, PendingReplies, validateCaptureText } from '../../electron/captureLogic'
+import { centerIn, mergeFeatures, shouldHideOnBlur, toggleAction, isCaptureResult, isSender, PendingReplies, validateCaptureText } from '../../electron/captureLogic'
 
 describe('validateCaptureText', () => {
   it('trims and caps at 500', () => {
@@ -71,5 +71,22 @@ describe('PendingReplies', () => {
   it('answers not ready when sending throws', async () => {
     const p = new PendingReplies()
     expect(await p.request(() => { throw new Error('destroyed') })).toEqual({ ok: false, message: 'LockIN is not ready. Try again.' })
+  })
+})
+
+describe('focus helpers', () => {
+  it('ignores a blur right after presenting', () => {
+    expect(shouldHideOnBlur(1100, 1000)).toBe(false)
+    expect(shouldHideOnBlur(1250, 1000)).toBe(true)
+  })
+  it('hides only when visible and focused', () => {
+    expect(toggleAction(true, true)).toBe('hide')
+    expect(toggleAction(true, false)).toBe('present')
+    expect(toggleAction(false, false)).toBe('present')
+  })
+  it('merges enable-features', () => {
+    expect(mergeFeatures('', 'X')).toBe('X')
+    expect(mergeFeatures('A,B', 'X')).toBe('A,B,X')
+    expect(mergeFeatures('X,A', 'X')).toBe('X,A')
   })
 })
