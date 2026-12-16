@@ -42,7 +42,7 @@ const editor = () => (document.querySelector('.ProseMirror') as HTMLElement & { 
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page()] })
 })
 afterEach(() => {
@@ -248,5 +248,51 @@ describe('NoteView history link', () => {
   it('links to the version history screen', () => {
     render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'History' }).getAttribute('href')).toBe('/page/p1/history')
+  })
+
+  it('Enter in the title moves focus to the start of the body and leaves the title alone', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    const title = screen.getByDisplayValue('Hello')
+    title.focus()
+    fireEvent.keyDown(title, { key: 'Enter' })
+    act(() => { vi.advanceTimersByTime(50) }) // TipTap focuses on a timer
+    expect(editor().isFocused).toBe(true)
+    expect(editor().state.selection.from).toBe(1)
+    expect((title as HTMLInputElement).value).toBe('Hello')
+  })
+
+  it('Enter while composing is ignored; ArrowDown moves on only from the end of the title', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    const title = screen.getByDisplayValue('Hello') as HTMLInputElement
+    title.focus()
+    fireEvent.keyDown(title, { key: 'Enter', isComposing: true })
+    expect(document.activeElement).toBe(title)
+    title.setSelectionRange(1, 1)
+    fireEvent.keyDown(title, { key: 'ArrowDown' })
+    act(() => { vi.advanceTimersByTime(50) })
+    expect(document.activeElement).toBe(title)
+    title.setSelectionRange(5, 5)
+    fireEvent.keyDown(title, { key: 'ArrowDown' })
+    act(() => { vi.advanceTimersByTime(50) })
+    expect(document.activeElement).toBe(document.querySelector('.ProseMirror'))
+  })
+
+  it('shows the placeholder only while the note is empty', () => {
+    usePagesStore.setState({ pages: [page({ content: '' })] })
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    expect(document.querySelector('p.is-editor-empty')?.getAttribute('data-placeholder')).toBe('Start writing…')
+  })
+
+  it('the Bold button bolds the selection without stealing focus, and aria-pressed follows', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    const ed = editor()
+    act(() => { ed.chain().focus().selectAll().run() })
+    const bold = screen.getByRole('button', { name: 'Bold' })
+    expect(bold.getAttribute('aria-pressed')).toBe('false')
+    expect(fireEvent.mouseDown(bold)).toBe(false) // default prevented: focus stays in the editor
+    fireEvent.click(bold)
+    expect(ed.isActive('bold')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('true')
+    expect(editorText()).toBe('first')
   })
 })

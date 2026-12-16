@@ -1,8 +1,9 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { EditorContent, Extension, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
+import { EditorContent, Extension, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react'
+import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
 import { TaskList } from '@tiptap/extension-task-list'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { LinkedTask, MAKE_TASK } from './linkedTask'
@@ -58,6 +59,17 @@ function sizeGuard({ isFull, onRejected }: GuardDeps) {
   })
 }
 
+type ChainT = ReturnType<Editor['chain']>
+const FORMATS: { label: string; glyph: string; key: 'heading' | 'bold' | 'italic' | 'bullet' | 'ordered' | 'check' | 'quote'; cls?: string; run: (c: ChainT) => void }[] = [
+  { label: 'Heading', glyph: 'H', key: 'heading', cls: 'font-bold', run: (c) => c.toggleHeading({ level: 2 }).run() },
+  { label: 'Bold', glyph: 'B', key: 'bold', cls: 'font-bold', run: (c) => c.toggleBold().run() },
+  { label: 'Italic', glyph: 'I', key: 'italic', cls: 'italic', run: (c) => c.toggleItalic().run() },
+  { label: 'Bulleted list', glyph: '•', key: 'bullet', run: (c) => c.toggleBulletList().run() },
+  { label: 'Numbered list', glyph: '1.', key: 'ordered', run: (c) => c.toggleOrderedList().run() },
+  { label: 'Checklist', glyph: '☐', key: 'check', run: (c) => c.toggleTaskList().run() },
+  { label: 'Quote', glyph: '❝', key: 'quote', run: (c) => c.toggleBlockquote().run() },
+]
+
 interface Props {
   /** The page this note is. Tasks made from its lines link back to it. */
   pageId: string
@@ -67,9 +79,11 @@ interface Props {
   revision?: number
   onChange: (json: string) => void
   sizeState: SizeState
+  /** Filled with the editor, so the title can hand focus to the body. */
+  editorRef?: RefObject<Editor | null>
 }
 
-export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState }: Props) {
+export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState, editorRef }: Props) {
   // A change was refused for size: show the full banner until the next accepted change.
   const [rejected, setRejected] = useState(false)
   const fullRef = useRef(sizeState === 'full')
@@ -81,6 +95,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState 
     extensions: [
       StarterKit.configure({ link: { openOnClick: false } }),
       TaskList,
+      Placeholder.configure({ placeholder: 'Start writing…' }),
       LinkedTask.configure({
         nested: true,
         // Not awaited: the id is known at once and the write is queued. No user (store stopped): no task.
@@ -95,6 +110,27 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState 
       setRejected(false)
       onChangeRef.current(JSON.stringify(e.getJSON()))
     },
+  })
+
+  useEffect(() => {
+    if (!editorRef) return
+    editorRef.current = editor
+    return () => {
+      editorRef.current = null
+    }
+  }, [editor, editorRef])
+
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      heading: e?.isActive('heading', { level: 2 }) ?? false,
+      bold: e?.isActive('bold') ?? false,
+      italic: e?.isActive('italic') ?? false,
+      bullet: e?.isActive('bulletList') ?? false,
+      ordered: e?.isActive('orderedList') ?? false,
+      check: e?.isActive('taskList') ?? false,
+      quote: e?.isActive('blockquote') ?? false,
+    }),
   })
 
   const canMakeTask = useEditorState({
@@ -119,7 +155,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState 
           This note is close to the 500 KB limit.
         </p>
       )}
-      <div className="mb-2 flex gap-1 border-b border-neutral-200 pb-1 dark:border-neutral-800">
+      <div className="toolbar-scroll mb-2 flex gap-1 overflow-x-auto border-b border-neutral-200 pb-1 dark:border-neutral-800">
         <button
           type="button"
           title="Make task (Ctrl+Shift+T)"
@@ -127,10 +163,27 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState 
           // Keep the editor focused, or the button would disable itself before the click lands.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor?.commands.makeTask()}
-          className="rounded px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
+          className="shrink-0 whitespace-nowrap rounded px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
         >
           Make task
         </button>
+        {FORMATS.map((f) => (
+          <button
+            key={f.label}
+            type="button"
+            aria-label={f.label}
+            title={f.label}
+            aria-pressed={active[f.key]}
+            // Keep the selection in the editor.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => f.run(editor!.chain().focus())}
+            className={`shrink-0 rounded px-2 py-1 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 ${f.cls ?? ''} ${
+              active[f.key] ? 'bg-neutral-200 dark:bg-neutral-700' : ''
+            }`}
+          >
+            {f.glyph}
+          </button>
+        ))}
       </div>
       <EditorContent editor={editor} />
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Editor } from '@tiptap/react'
 import { Link } from 'react-router'
 import { autosaver } from './autosaverInstance'
 import { NoteEditor } from './NoteEditor'
@@ -25,6 +26,7 @@ function OpenNote({ pageId }: { pageId: string }) {
   const [editorContent, setEditorContent] = useState({ value: storedContent, rev: 0 })
   const [size, setSize] = useState(() => sizeState(contentBytes(storedContent)))
   // Latest of both fields: savePage writes both, so neither may be stale.
+  const editorRef = useRef<Editor | null>(null)
   const latest = useRef({ title: storedTitle, content: storedContent })
 
   useEffect(() => {
@@ -79,6 +81,15 @@ function OpenNote({ pageId }: { pageId: string }) {
           maxLength={MAX_TITLE_LENGTH}
           value={title}
           onChange={(e) => onTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+            const t = e.currentTarget
+            const atEnd = t.selectionStart === t.value.length && t.selectionEnd === t.value.length
+            if (e.key === 'Enter' || (e.key === 'ArrowDown' && atEnd)) {
+              e.preventDefault()
+              editorRef.current?.chain().focus('start').run()
+            }
+          }}
         />
         <Link
           to={`/page/${pageId}/history`}
@@ -87,7 +98,7 @@ function OpenNote({ pageId }: { pageId: string }) {
           History
         </Link>
       </div>
-      <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} />
+      <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} editorRef={editorRef} />
     </div>
   )
 }
