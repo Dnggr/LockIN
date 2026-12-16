@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
@@ -7,6 +7,7 @@ import { HealthView } from '../health/HealthView'
 import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
+import { SearchDialog } from '../notes/SearchDialog'
 import { usePagesStore } from '../notes/pagesStore'
 import { VersionHistoryView } from '../notes/VersionHistoryView'
 import { TrashView } from '../notes/TrashView'
@@ -36,7 +37,7 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
   }`
 
 /** Notes home: the phone's Notes tab (the tree itself), and the empty state. */
-function NotesHome() {
+function NotesHome({ onSearch }: { onSearch(): void }) {
   const hasPages = usePagesStore((s) => s.pages.some((p) => p.deletedAt === null))
   // An empty cache is not proof of no pages until the server has answered.
   const serverSynced = usePagesStore((s) => s.serverSynced)
@@ -45,6 +46,17 @@ function NotesHome() {
     <>
       {/* Phone: the Notes tab is the tree itself. */}
       <div className="p-2 md:hidden">
+        <button
+          type="button"
+          aria-label="Search"
+          onClick={onSearch}
+          className="mb-2 ml-auto flex h-9 w-9 items-center justify-center rounded text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="m13 13 4 4" />
+          </svg>
+        </button>
         <PageTree />
       </div>
       <div className="flex flex-col items-center justify-center px-6 py-16 md:h-full">
@@ -98,13 +110,34 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    // Capture phase on window, so it also fires while the editor has focus.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        e.stopPropagation()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
   return (
     <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <aside
         aria-label="Sidebar"
         className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:flex dark:border-neutral-800 dark:bg-neutral-900/60"
       >
-        <div className="p-2 pb-0">
+        <div className="space-y-0.5 p-2 pb-0">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex w-full items-center justify-between rounded px-3 py-1.5 text-left text-sm text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800"
+          >
+            <span>Search</span>
+            <kbd className="text-xs text-neutral-400">Ctrl+K</kbd>
+          </button>
           <NavLink to="/today" className={navItem}>Today</NavLink>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -132,7 +165,7 @@ export function AppShell() {
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />
-            <Route path="/notes" element={<NotesHome />} />
+            <Route path="/notes" element={<NotesHome onSearch={() => setSearchOpen(true)} />} />
             <Route path="/page/:id" element={<PageRoute />} />
             <Route path="/page/:id/history" element={<VersionHistoryView />} />
             <Route path="/tasks/:id?" element={<TasksView />} />
@@ -160,6 +193,7 @@ export function AppShell() {
         <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
         <NavLink to="/more" className={barItem}>More</NavLink>
       </nav>
+      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   )
 }

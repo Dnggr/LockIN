@@ -179,3 +179,19 @@ describe('Settings prefs', () => {
     expect(vi.mocked(setPrefsDoc).mock.calls[1][1]).toEqual({ weekStart: 0 })
   })
 })
+
+describe('AppShell search', () => {
+  it('Ctrl+K opens the search dialog, and the sidebar has a Search button with its shortcut', async () => {
+    const user = userEvent.setup()
+    show('/today')
+    const sidebar = within(screen.getByLabelText('Sidebar'))
+    expect(sidebar.getByRole('button', { name: /^Search/ }).textContent).toContain('Ctrl+K')
+    expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
+    await user.click(sidebar.getByRole('button', { name: /^Search/ }))
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+  })
+})
