@@ -36,6 +36,8 @@ import { useMotivationStore } from '../../src/motivation/motivationStore'
 import type { Goal, Habit } from '../../src/motivation/motivationModel'
 import { usePrefsStore } from '../../src/settings/prefsStore'
 import { useTimerStore } from '../../src/focus/timerStore'
+import { useHoursStore } from '../../src/templates/hoursStore'
+import type { HoursEntry } from '../../src/templates/ojtModel'
 
 // 2026-12-16 is a Wednesday (day 3).
 const task = (id: string, patch: Partial<Task> = {}): Task => ({
@@ -72,6 +74,7 @@ beforeEach(() => {
   })
   usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
   useTimerStore.setState({ timer: null })
+  useHoursStore.setState({ uid: 'u1', logs: [], entries: [], loaded: true, serverSynced: true })
 })
 afterEach(() => {
   cleanup()
@@ -202,5 +205,40 @@ describe('TodayView empty states', () => {
     expect(screen.getByText('Nothing due today.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open Tasks' })).toHaveAttribute('href', '/tasks')
     expect(screen.queryByText('No tasks')).toBeNull()
+  })
+})
+
+describe('TodayView desktop layout (S6)', () => {
+  it('puts Tasks | Health and Habits | Goals in a two-column grid from md up', () => {
+    show()
+    const grid = screen.getByRole('region', { name: 'Tasks' }).parentElement!
+    expect(grid.className).toContain('md:grid-cols-2')
+    for (const name of ['Health', 'Habits', 'Goals']) {
+      expect(screen.getByRole('region', { name }).parentElement).toBe(grid)
+    }
+    expect(grid.contains(screen.getByLabelText('Quick note'))).toBe(false) // full width below the grid
+    expect(grid.className).toContain('grid')
+  })
+})
+
+describe('TodayView OJT row', () => {
+  const e = (id: string, h: number): HoursEntry => ({ id, logId: 'l1', date: '2026-12-14', timeIn: '08:00', timeOut: `${8 + Math.floor(h)}:${h % 1 ? '30' : '00'}`.padStart(5, '0'), breakMin: 0, work: '', createdAt: 1, deletedAt: null })
+  it('shows OJT progress in Goals only when a live log exists', () => {
+    show()
+    expect(within(screen.getByRole('region', { name: 'Goals' })).queryByText('OJT')).toBeNull()
+    cleanup()
+    useHoursStore.setState({
+      logs: [{ id: 'l1', name: 'OJT', targetHours: 486, createdAt: 1, deletedAt: null }],
+      entries: [e('a', 9), e('b', 8.5)],
+    })
+    show()
+    const goals = within(screen.getByRole('region', { name: 'Goals' }))
+    expect(goals.getByText('OJT')).toBeTruthy()
+    expect(goals.getByText('17.50 / 486 h')).toBeTruthy()
+    expect(goals.getByRole('progressbar', { name: 'OJT progress' })).toBeTruthy()
+    cleanup()
+    useHoursStore.setState({ logs: [{ id: 'l1', name: 'OJT', targetHours: 486, createdAt: 1, deletedAt: 5 }] })
+    show()
+    expect(within(screen.getByRole('region', { name: 'Goals' })).queryByText('OJT')).toBeNull()
   })
 })

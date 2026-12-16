@@ -8,10 +8,9 @@ const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:b
 const small = 'rounded border border-neutral-300 px-2 py-0.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 const ctx = () => useMotivationStore.getState().ctx()
 
-function Bar({ goal }: { goal: Goal }) {
-  const pct = Math.round(goalProgress(goal) * 100)
+export function ProgressBar({ name, pct }: { name: string; pct: number }) {
   return (
-    <div role="progressbar" aria-label={`${goal.name} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+    <div role="progressbar" aria-label={`${name} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
       className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
       <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
     </div>
@@ -57,7 +56,7 @@ function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
           <ConfirmDelete label={`Delete goal ${goal.name}`} onConfirm={() => trashGoal(ctx(), goal.id)} />
         )}
       </div>
-      <Bar goal={goal} />
+      <ProgressBar name={goal.name} pct={Math.round(goalProgress(goal) * 100)} />
       {!compact && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Current goal={goal} />
@@ -73,11 +72,11 @@ function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
 }
 
 /** compact: names, bars and `current / target unit` only (Today page). */
-export function GoalList({ compact = false }: { compact?: boolean }) {
+export function GoalList({ compact = false, hideEmpty = false }: { compact?: boolean; hideEmpty?: boolean }) {
   const all = useMotivationStore((s) => s.goals)
   const goals = useMemo(() => all.filter((g) => g.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [all])
   const ready = useMotivationReady()
-  if (goals.length === 0) return ready ? <p className="text-sm text-neutral-500">No goals yet.</p> : null
+  if (goals.length === 0) return ready && !hideEmpty ? <p className="text-sm text-neutral-500">No goals yet.</p> : null
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {goals.map((g) => <GoalRow key={g.id} goal={g} compact={compact} />)}

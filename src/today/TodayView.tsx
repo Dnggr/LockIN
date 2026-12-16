@@ -4,7 +4,7 @@ import { sleepHours } from '../health/healthModel'
 import { useHealthStore } from '../health/healthStore'
 import { MoodPicker } from '../health/MoodPicker'
 import { WaterControl } from '../health/WaterControl'
-import { GoalList } from '../motivation/GoalList'
+import { GoalList, ProgressBar } from '../motivation/GoalList'
 import { HabitList } from '../motivation/HabitList'
 import { QuoteCard } from '../motivation/QuoteCard'
 import { isOnline } from '../sync/index'
@@ -12,6 +12,8 @@ import type { DateStr } from '../tasks/dates'
 import { TaskRow } from '../tasks/TaskRow'
 import { bucket } from '../tasks/taskModel'
 import { useTasksStore } from '../tasks/tasksStore'
+import { useHoursStore } from '../templates/hoursStore'
+import { logSummary } from '../templates/ojtModel'
 import { useToday } from '../tasks/useToday'
 import { QuickNote } from './QuickNote'
 
@@ -60,36 +62,58 @@ function LastNight({ date }: { date: DateStr }) {
   return <span className="tabular-nums">{hours === null ? 'Not logged' : `${hours.toFixed(1)} h`}</span>
 }
 
+/** The first live OJT log as a goal-style row, progress only. Nothing when there is no live log. */
+function OjtRow({ today }: { today: DateStr }) {
+  const logs = useHoursStore((s) => s.logs)
+  const entries = useHoursStore((s) => s.entries)
+  const log = useMemo(() => logs.filter((l) => l.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt)[0], [logs])
+  if (!log) return null
+  const { total } = logSummary(log, entries, today)
+  return (
+    <div className="space-y-1 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate font-medium">{log.name}</span>
+        <span className="tabular-nums text-sm">{`${total.toFixed(2)} / ${log.targetHours} h`}</span>
+      </div>
+      <ProgressBar name={log.name} pct={Math.min(100, Math.floor((total / log.targetHours) * 100))} />
+    </div>
+  )
+}
+
 /** R6: the day at a glance. Every date follows useToday, so the page rolls over at midnight. */
 export function TodayView() {
   const today = useToday()
+  const hasOjt = useHoursStore((s) => s.logs.some((l) => l.deletedAt === null))
   return (
-    <div className="mx-auto max-w-3xl space-y-4 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-4 px-6 py-8 md:max-w-5xl">
       <h1 className="text-2xl font-bold">{todayHeading(today)}</h1>
       <QuoteCard date={today} />
 
-      <Section name="Tasks" to="/tasks">
-        <TodayTasks today={today} />
-      </Section>
+      <div className="grid gap-4 md:grid-cols-2 md:gap-x-8">
+        <Section name="Tasks" to="/tasks">
+          <TodayTasks today={today} />
+        </Section>
 
-      <Section name="Health" to="/health">
-        <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-          <span className="text-neutral-500">Water</span>
-          <WaterControl date={today} />
-          <span className="text-neutral-500">Sleep</span>
-          <LastNight date={today} />
-          <span className="text-neutral-500">Mood</span>
-          <MoodPicker date={today} />
-        </div>
-      </Section>
+        <Section name="Health" to="/health">
+          <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+            <span className="text-neutral-500">Water</span>
+            <WaterControl date={today} />
+            <span className="text-neutral-500">Sleep</span>
+            <LastNight date={today} />
+            <span className="text-neutral-500">Mood</span>
+            <MoodPicker date={today} />
+          </div>
+        </Section>
 
-      <Section name="Habits" to="/motivation">
-        <HabitList date={today} onlyScheduled />
-      </Section>
+        <Section name="Habits" to="/motivation">
+          <HabitList date={today} onlyScheduled />
+        </Section>
 
-      <Section name="Goals" to="/motivation">
-        <GoalList compact />
-      </Section>
+        <Section name="Goals" to="/motivation">
+          <GoalList compact hideEmpty={hasOjt} />
+          <OjtRow today={today} />
+        </Section>
+      </div>
 
       <div className={sectionCls}>
         <QuickNote />

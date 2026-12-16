@@ -70,20 +70,32 @@ projects**.
 | `npm run dist:linux` | Linux installers (AppImage and .deb) into `release/` |
 | `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
 | `npm run dist:desktop` | Both of the above |
+| `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
 
 Bump `version` in `package.json` before each build you install, so the new package
 replaces the old one cleanly (`apt` skips a package with the same version).
 
-## Install on Linux
+## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-<version>-amd64.deb
+sudo apt install ./release/LockIN-1.0.0-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
+
+To update, install the newer `.deb` the same way; `apt` upgrades in place and your notes
+stay (they live in your account and the app's local cache). Alternatively, run
+`release/LockIN-<version>-x86_64.AppImage` (make it executable first) with no install.
 
 Prefer the `.deb`: it runs with Chromium's sandbox. The AppImage depends on
 electron-builder's launcher adding `--no-sandbox` on Ubuntu releases whose AppArmor
 restricts user namespaces.
+
+## Your data
+
+Settings → Your data → **Export my data** saves one zip with everything as JSON plus
+your notes as Markdown files; it works offline. **Delete account** removes all your
+data from the cloud and this device. It needs a login within the last 5 minutes (log
+out and in again if asked) and an internet connection.
 
 ## Install on Windows
 

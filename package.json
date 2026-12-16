@@ -2,7 +2,7 @@
   "name": "lockin",
   "productName": "LockIN",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Offline-first notes",
   "author": {
     "name": "LockIN",
@@ -24,6 +24,7 @@
     "dist:linux": "npm run build:electron && electron-builder --linux AppImage deb",
     "dist:win": "npm run build:electron && node scripts/dist-win.mjs",
     "dist:desktop": "npm run build:electron && electron-builder --linux AppImage deb && node scripts/dist-win.mjs",
+    "check:linux": "bash scripts/check-linux-install.sh",
     "tour": "vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth \"playwright test -c playwright.tour.config.ts\""
   },
   "dependencies": {
