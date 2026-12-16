@@ -24,6 +24,11 @@ vi.mock('../../src/templates/templatesRepo', async (importOriginal) => ({
   restoreTemplate: vi.fn(),
 }))
 
+vi.mock('../../src/trash/purgeRepo', () => ({ deleteForever: vi.fn(() => Promise.resolve()) }))
+
+import { deleteForever } from '../../src/trash/purgeRepo'
+import { usePagesStore } from '../../src/notes/pagesStore'
+import { useTasksStore } from '../../src/tasks/tasksStore'
 import { TrashView } from '../../src/notes/TrashView'
 import { useMotivationStore } from '../../src/motivation/motivationStore'
 import { restoreGoal } from '../../src/motivation/goalsRepo'
@@ -77,5 +82,38 @@ describe('TrashView habits, goals, quotes and templates', () => {
     useTemplatesStore.setState({ templates: [] })
     render(<TrashView />)
     expect(screen.getByText('Trash is empty.')).toBeTruthy()
+  })
+})
+
+describe('TrashView Delete forever', () => {
+  it('shows the 30-day note', () => {
+    render(<TrashView />)
+    expect(screen.getByText('Items in Trash are deleted forever after 30 days.')).toBeTruthy()
+  })
+
+  it('asks first, cancel does nothing, confirm deletes that item only', async () => {
+    render(<TrashView />)
+    const sec = screen.getByRole('region', { name: 'Habits, goals, quotes and templates' })
+    const row = within(sec).getByText('Gone habit').closest('li')!
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete forever' }))
+    expect(within(row).getByText('Delete forever? This cannot be undone.')).toBeTruthy()
+    await userEvent.click(within(row).getByRole('button', { name: 'Cancel' }))
+    expect(deleteForever).not.toHaveBeenCalled()
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete forever' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete' }))
+    expect(deleteForever).toHaveBeenCalledTimes(1)
+    expect(deleteForever).toHaveBeenCalledWith(expect.anything(), 'habits', 'h1')
+  })
+
+  it('covers notes and tasks', async () => {
+    usePagesStore.setState({ uid: 'u1', loaded: true, pages: [{ id: 'p1', title: 'Old note', content: '', parentId: null, order: 1, deletedAt: d, updatedAt: d }] as never })
+    useTasksStore.setState({ uid: 'u1', loaded: true, tasks: [{ id: 'k1', title: 'Old task', deletedAt: d }] as never })
+    render(<TrashView />)
+    for (const [name, kind, id] of [['Old note', 'pages', 'p1'], ['Old task', 'tasks', 'k1']]) {
+      const row = screen.getByText(name).closest('li')!
+      await userEvent.click(within(row).getByRole('button', { name: 'Delete forever' }))
+      await userEvent.click(within(row).getByRole('button', { name: 'Delete' }))
+      expect(deleteForever).toHaveBeenCalledWith(expect.anything(), kind, id)
+    }
   })
 })

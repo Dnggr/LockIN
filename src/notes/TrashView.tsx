@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { restoreTask } from '../tasks/tasksRepo'
 import { restoreGoal } from '../motivation/goalsRepo'
 import { restoreHabit } from '../motivation/habitsRepo'
@@ -11,9 +11,23 @@ import { trashRoots } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { pageLabel } from './PageTree'
+import { deleteForever, type TrashKind } from '../trash/purgeRepo'
 
 const restoreButton =
   'shrink-0 rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+
+/** Inline confirm, then fire and forget: the store listeners remove the item once the delete lands. */
+function DeleteForever({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <button type="button" onClick={() => setAsking(true)} className={`${restoreButton} text-red-600`}>Delete forever</button>
+  return (
+    <span className="flex shrink-0 items-center gap-2 text-sm">
+      <span>Delete forever? This cannot be undone.</span>
+      <button type="button" onClick={() => { setAsking(false); onConfirm().catch((e) => console.error('delete forever failed', e)) }} className={`${restoreButton} text-red-600`}>Delete</button>
+      <button type="button" onClick={() => setAsking(false)} className={restoreButton}>Cancel</button>
+    </span>
+  )
+}
 
 export function TrashView() {
   const pages = usePagesStore((s) => s.pages)
@@ -31,11 +45,11 @@ export function TrashView() {
   const trashedMotivation = useMemo(() => {
     const m = useMotivationStore.getState
     const out = [
-      ...habits.map((h) => ({ key: `h${h.id}`, label: h.name, kind: 'Habit', deletedAt: h.deletedAt, restore: () => restoreHabit(m().ctx(), h.id) })),
-      ...goals.map((g) => ({ key: `g${g.id}`, label: g.name, kind: 'Goal', deletedAt: g.deletedAt, restore: () => restoreGoal(m().ctx(), g.id) })),
-      ...quotes.map((q) => ({ key: `q${q.id}`, label: q.text, kind: 'Quote', deletedAt: q.deletedAt ?? null, restore: () => restoreQuote(m().ctx(), q.id!) })),
+      ...habits.map((h) => ({ key: `h${h.id}`, label: h.name, kind: 'Habit', deletedAt: h.deletedAt, forever: () => deleteForever(m().ctx(), 'habits', h.id), restore: () => restoreHabit(m().ctx(), h.id) })),
+      ...goals.map((g) => ({ key: `g${g.id}`, label: g.name, kind: 'Goal', deletedAt: g.deletedAt, forever: () => deleteForever(m().ctx(), 'goals', g.id), restore: () => restoreGoal(m().ctx(), g.id) })),
+      ...quotes.map((q) => ({ key: `q${q.id}`, label: q.text, kind: 'Quote', deletedAt: q.deletedAt ?? null, forever: () => deleteForever(m().ctx(), 'quotes', q.id!), restore: () => restoreQuote(m().ctx(), q.id!) })),
     ]
-    out.push(...templates.map((t) => ({ key: `t${t.id}`, label: t.name, kind: 'Template', deletedAt: t.deletedAt ?? null, restore: () => restoreTemplate(useTemplatesStore.getState().ctx(), t.id!) })))
+    out.push(...templates.map((t) => ({ key: `t${t.id}`, label: t.name, kind: 'Template', deletedAt: t.deletedAt ?? null, forever: () => deleteForever(useTemplatesStore.getState().ctx(), 'templates', t.id!), restore: () => restoreTemplate(useTemplatesStore.getState().ctx(), t.id!) })))
     return out.filter((x) => x.deletedAt !== null).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
   }, [habits, goals, quotes, templates])
 
@@ -44,6 +58,8 @@ export function TrashView() {
     restorePage(ctx(), all, id)
   }
 
+  const forever = (kind: TrashKind, id: string) => deleteForever(usePagesStore.getState().ctx(), kind, id)
+
   const restoreT = (id: string) => restoreTask(useTasksStore.getState().ctx(), id)
 
   const empty = roots.length === 0 && trashedTasks.length === 0 && trashedMotivation.length === 0
@@ -51,7 +67,7 @@ export function TrashView() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <h1 className="mb-2 text-2xl font-bold">Trash</h1>
-      <p className="mb-6 text-sm text-neutral-500">Items stay in Trash until you restore them. Automatic clean-up after 30 days comes in a later update.</p>
+      <p className="mb-6 text-sm text-neutral-500">Items in Trash are deleted forever after 30 days.</p>
       {empty ? (
         <p className="text-neutral-500">Trash is empty.</p>
       ) : (
@@ -63,7 +79,10 @@ export function TrashView() {
                 {roots.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2">
                     <span className={`truncate ${p.title ? '' : 'italic text-neutral-500'}`}>{pageLabel(p)}</span>
-                    <button type="button" onClick={() => restore(p.id)} className={restoreButton}>Restore</button>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button type="button" onClick={() => restore(p.id)} className={restoreButton}>Restore</button>
+                      <DeleteForever onConfirm={() => forever('pages', p.id)} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -79,7 +98,10 @@ export function TrashView() {
                       <span className={t.title ? '' : 'italic text-neutral-500'}>{t.title || 'Untitled'}</span>
                       <span className="ml-2 text-xs text-neutral-500">Deleted {new Date(t.deletedAt!).toLocaleDateString()}</span>
                     </span>
-                    <button type="button" onClick={() => restoreT(t.id)} className={restoreButton}>Restore</button>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button type="button" onClick={() => restoreT(t.id)} className={restoreButton}>Restore</button>
+                      <DeleteForever onConfirm={() => deleteForever(useTasksStore.getState().ctx(), 'tasks', t.id)} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -95,7 +117,10 @@ export function TrashView() {
                       <span>{x.label}</span>
                       <span className="ml-2 text-xs text-neutral-500">{x.kind}, deleted {new Date(x.deletedAt!).toLocaleDateString()}</span>
                     </span>
-                    <button type="button" onClick={x.restore} className={restoreButton}>Restore</button>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button type="button" onClick={x.restore} className={restoreButton}>Restore</button>
+                      <DeleteForever onConfirm={x.forever} />
+                    </span>
                   </li>
                 ))}
               </ul>

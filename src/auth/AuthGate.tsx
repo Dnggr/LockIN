@@ -9,6 +9,7 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useHoursStore } from '../templates/hoursStore'
 import { useTemplatesStore } from '../templates/templatesStore'
+import { usePurgeOnStart } from '../trash/usePurgeOnStart'
 import { useAuthUser } from './authService'
 import { LoginScreen } from './LoginScreen'
 
@@ -31,6 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
  */
 function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
   const [started, setStarted] = useState(false)
+  usePurgeOnStart(uid)
   useLayoutEffect(() => {
     const stops = [
       usePagesStore.getState().start(uid),

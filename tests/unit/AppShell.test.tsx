@@ -148,7 +148,7 @@ describe('AppShell navigation', () => {
 describe('Trash', () => {
   it('says how long items are kept and that it is empty', () => {
     show('/trash')
-    expect(screen.getByText('Items stay in Trash until you restore them. Automatic clean-up after 30 days comes in a later update.')).toBeInTheDocument()
+    expect(screen.getByText('Items in Trash are deleted forever after 30 days.')).toBeInTheDocument()
     expect(screen.getByText('Trash is empty.')).toBeInTheDocument()
   })
 
