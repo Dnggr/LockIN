@@ -20,6 +20,7 @@ import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { TemplatesView } from '../templates/TemplatesView'
 import { SettingsView } from './SettingsView'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
+import { Toaster } from '../ui/Toaster'
 import { createShortcutHandler } from '../ui/shortcuts'
 
 function Badge() {
@@ -124,6 +125,7 @@ export function AppShell() {
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
   const [searchOpen, setSearchOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [helpReturn, setHelpReturn] = useState<Element | null>(null)
   const navigate = useNavigate()
   const newNote = useNewRootPage()
   // The shortcut listener is registered once; it reads the latest callbacks from here.
@@ -133,7 +135,7 @@ export function AppShell() {
     const h = createShortcutHandler({
       go: (path) => live.current.navigate(path),
       newNote: () => live.current.newNote(),
-      showHelp: () => setHelpOpen(true),
+      showHelp: () => { setHelpReturn(null); setHelpOpen(true) },
     })
     window.addEventListener('keydown', h.handle)
     return () => {
@@ -226,8 +228,9 @@ export function AppShell() {
         <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
         <NavLink to="/more" className={barItem}>More</NavLink>
       </nav>
-      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onShowShortcuts={() => setHelpOpen(true)} />
-      <ShortcutsSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onShowShortcuts={(from) => { setHelpReturn(from); setHelpOpen(true) }} />
+      <ShortcutsSheet open={helpOpen} returnTo={helpReturn} onClose={() => setHelpOpen(false)} />
+      <Toaster />
     </div>
   )
 }

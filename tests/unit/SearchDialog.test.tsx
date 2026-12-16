@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { useState } from 'react'
@@ -12,6 +12,8 @@ import { useHealthStore } from '../../src/health/healthStore'
 import { addWater } from '../../src/health/healthRepo'
 import { useTimerStore } from '../../src/focus/timerStore'
 import { todayStr } from '../../src/tasks/dates'
+import { usePrefsStore } from '../../src/settings/prefsStore'
+import { Toaster } from '../../src/ui/Toaster'
 import { PALETTE_ACTIONS } from '../../src/ui/paletteActions'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import type { Page } from '../../src/notes/pageModel'
@@ -24,18 +26,20 @@ const page = (id: string, patch: Partial<Page> = {}): Page => ({
 function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>
 }
-function Host({ startOpen = true }: { startOpen?: boolean }) {
+function Host({ startOpen = true, onShow }: { startOpen?: boolean; onShow?(el: Element | null): void }) {
   const [open, setOpen] = useState(startOpen)
   return (
     <>
       <button type="button">outside</button>
       <button type="button" onClick={() => setOpen(true)}>opener</button>
-      <SearchDialog open={open} onClose={() => setOpen(false)} />
+      <SearchDialog open={open} onClose={() => setOpen(false)} onShowShortcuts={onShow} />
       <Where />
     </>
   )
 }
 const show = () => render(<MemoryRouter><Host /></MemoryRouter>)
+
+const label = (o: Element) => o.firstElementChild?.textContent
 
 afterEach(cleanup)
 
@@ -61,7 +65,7 @@ describe('SearchDialog', () => {
   it('shows the actions only for an empty query', () => {
     seed()
     show()
-    const labels = screen.getAllByRole('option').map((o) => o.textContent)
+    const labels = screen.getAllByRole('option').map(label)
     expect(labels).toEqual(PALETTE_ACTIONS.map((a) => a.label))
     expect(labels).toContain('New note')
     expect(labels).toContain('Show keyboard shortcuts')
@@ -75,15 +79,15 @@ describe('SearchDialog', () => {
     const user = userEvent.setup()
     show()
     await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'GO')
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(
+    expect(screen.getAllByRole('option').map(label)).toEqual(
       PALETTE_ACTIONS.filter((a) => a.label.toLowerCase().includes('go')).map((a) => a.label),
     )
     await user.clear(screen.getByPlaceholderText('Search notes or type a command'))
     await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'theme')
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Toggle theme'])
+    expect(screen.getAllByRole('option').map(label)).toEqual(['Toggle theme'])
     await user.clear(screen.getByPlaceholderText('Search notes or type a command'))
     await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'zebra')
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Beta' + 'second zebra body'])
+    expect(screen.getAllByRole('option').map(label)).toEqual(['Beta' + 'second zebra body'])
     expect(screen.getByText('Notes')).toBeTruthy()
     expect(screen.queryByText('Actions')).toBeNull()
   })
@@ -94,7 +98,7 @@ describe('SearchDialog', () => {
     show()
     await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'o')
     const opts = screen.getAllByRole('option')
-    const firstNote = opts.findIndex((o) => /^(Alpha|Beta)/.test(o.textContent ?? ''))
+    const firstNote = opts.findIndex((o) => /^(Alpha|Beta)/.test(label(o) ?? ''))
     expect(firstNote).toBeGreaterThan(0)
     for (let i = 0; i < firstNote; i++) await user.keyboard('{ArrowDown}')
     expect(screen.getAllByRole('option')[firstNote].getAttribute('aria-selected')).toBe('true')
@@ -153,6 +157,43 @@ describe('SearchDialog', () => {
     show()
     await user.click(screen.getByRole('option', { name: 'Add a glass of water' }))
     expect(addWater).toHaveBeenCalledWith(expect.anything(), todayStr(), 1)
+  })
+
+  it('water: confirms with a status toast using the count after the increment, and focus goes back', async () => {
+    seed()
+    useHealthStore.setState({ uid: 'u1', byDate: { [todayStr()]: { date: todayStr(), water: 2 } as never } })
+    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
+    const user = userEvent.setup()
+    render(<MemoryRouter><Host startOpen={false} /><Toaster /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: 'opener' }))
+    await user.click(screen.getByRole('option', { name: 'Add a glass of water' }))
+    expect(screen.getByRole('status').textContent).toBe('Water: 3 / 8')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'opener' }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 2100)) })
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('Show keyboard shortcuts hands the original opener to the sheet', async () => {
+    seed()
+    const user = userEvent.setup()
+    const onShow = vi.fn()
+    render(<MemoryRouter><Host startOpen={false} onShow={onShow} /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: 'opener' }))
+    await user.click(screen.getByRole('option', { name: 'Show keyboard shortcuts' }))
+    expect(onShow).toHaveBeenCalledWith(screen.getByRole('button', { name: 'opener' }))
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'opener' }))
+  })
+
+  it('rows show their shortcut; groups are labelled inside the listbox', async () => {
+    seed()
+    show()
+    const row = screen.getByRole('option', { name: 'Go to Today' })
+    expect(Array.from(row.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['g', 't'])
+    expect(Array.from(screen.getByRole('option', { name: 'New note' }).querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['n'])
+    expect(screen.getByRole('option', { name: 'Toggle theme' }).querySelector('kbd')).toBeNull()
+    const group = screen.getByRole('group', { name: 'Actions' })
+    expect(screen.getByRole('listbox').contains(group)).toBe(true)
+    expect(group.contains(row)).toBe(true)
   })
 
   it('Toggle theme flips dark and light, including from system', async () => {

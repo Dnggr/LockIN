@@ -3,9 +3,12 @@ import { useHealthStore } from '../health/healthStore'
 import { useTimerStore } from '../focus/timerStore'
 import { todayStr } from '../tasks/dates'
 import { toggleTheme } from '../layout/theme'
+import { usePrefsStore } from '../settings/prefsStore'
+import { showToast } from './toast'
 
 /** What an action may do. The palette supplies these. */
 export interface PaletteContext {
+  /** Moves the user somewhere: focus belongs to the destination, not the old opener. */
   navigate(path: string, state?: unknown): void
   newNote(): void
   showShortcuts(): void
@@ -38,7 +41,15 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   goTo('go-focus', 'Go to Focus', '/focus'),
   goTo('go-health', 'Go to Health', '/health'),
   goTo('go-settings', 'Go to Settings', '/settings'),
-  { id: 'add-water', label: 'Add a glass of water', run: () => addWater(useHealthStore.getState().ctx(), todayStr(), 1) },
+  { id: 'add-water', label: 'Add a glass of water', run: () => {
+      const date = todayStr()
+      const health = useHealthStore.getState()
+      // The store catches up after the local write; the count shown is what it will be.
+      const count = Math.max(0, health.byDate[date]?.water ?? 0) + 1
+      addWater(health.ctx(), date, 1)
+      showToast(`Water: ${count} / ${usePrefsStore.getState().prefs.waterGoal}`)
+    },
+  },
   { id: 'toggle-theme', label: 'Toggle theme', run: () => toggleTheme() },
   { id: 'shortcuts', label: 'Show keyboard shortcuts', run: (c) => c.showShortcuts() },
 ]

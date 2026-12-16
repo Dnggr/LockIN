@@ -241,4 +241,24 @@ describe('AppShell shortcuts', () => {
     const box = await screen.findByLabelText('Add a task')
     expect(box).toHaveFocus()
   })
+
+  it('New task from /tasks/:id goes to the list and focuses the box', async () => {
+    useTasksStore.setState({ tasks: [task('t1')] })
+    show('/tasks/t1')
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'new task{Enter}')
+    expect(await screen.findByLabelText('Add a task')).toHaveFocus()
+    expect(screen.queryByLabelText('Title')).toBeNull()
+  })
+
+  it('closing the shortcuts sheet opened from the palette returns focus to the opener', async () => {
+    show('/today')
+    const opener = screen.getByLabelText('Quick note')
+    opener.focus()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'show keyboard{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(opener).toHaveFocus()
+  })
 })

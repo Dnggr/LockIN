@@ -1,15 +1,17 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { usePagesStore } from './pagesStore'
 import { searchPages, type SearchHit } from './searchModel'
 import { useNewRootPage } from './PageTree'
 import { filterActions, type PaletteAction } from '../ui/paletteActions'
+import { Keys } from '../ui/Keys'
+import { shortcutFor } from '../ui/shortcuts'
 
 type Item =
   | { kind: 'action'; id: string; action: PaletteAction }
   | { kind: 'note'; id: string; hit: SearchHit }
 
-export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean; onClose(): void; onShowShortcuts?(): void }) {
+export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean; onClose(): void; onShowShortcuts?(returnTo: Element | null): void }) {
   const pages = usePagesStore((s) => s.pages)
   const ready = usePagesStore((s) => s.loaded && s.serverSynced)
   const navigate = useNavigate()
@@ -41,6 +43,10 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
     [actions, noteHits],
   )
 
+  const groups = (['action', 'note'] as const)
+    .map((kind) => ({ kind, items: items.map((item, i) => ({ item, i })).filter((x) => x.item.kind === kind) }))
+    .filter((g) => g.items.length > 0)
+
   const active = Math.min(selected, Math.max(items.length - 1, 0))
   const activeId = items[active] ? `search-opt-${items[active].id}` : undefined
   useEffect(() => {
@@ -53,14 +59,24 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
 
   const choose = (item: Item | undefined) => {
     if (!item) return
-    // The destination takes focus (a note, the Add a task box); do not hand it back to the opener.
-    returnTo.current = null
+    // Moving somewhere (a note, a page, the Add a task box): the destination takes focus.
+    // Actions that stay put (water, theme) leave returnTo alone, so focus goes back to the opener.
+    const leave = () => { returnTo.current = null }
+    if (item.kind === 'note') {
+      leave()
+      onClose()
+      return void navigate(`/page/${item.hit.id}`)
+    }
     onClose()
-    if (item.kind === 'note') return void navigate(`/page/${item.hit.id}`)
     item.action.run({
-      navigate: (path, state) => navigate(path, state === undefined ? undefined : { state }),
-      newNote,
-      showShortcuts: () => onShowShortcuts?.(),
+      navigate: (path, state) => { leave(); navigate(path, state === undefined ? undefined : { state }) },
+      newNote: () => { leave(); newNote() },
+      showShortcuts: () => {
+        // The sheet gives focus back to the original opener when it closes.
+        const from = returnTo.current
+        leave()
+        onShowShortcuts?.(from)
+      },
     })
   }
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -107,34 +123,38 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
         {items.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-neutral-500">{ready ? 'No matching notes' : 'Loading notes…'}</p>
         ) : (
-          <ul id="search-results" role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto p-1">
-            {items.map((item, i) => (
-              <Fragment key={item.id}>
-                {(i === 0 || items[i - 1].kind !== item.kind) && (
-                  <li role="presentation" className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
-                    {item.kind === 'action' ? 'Actions' : 'Notes'}
-                  </li>
-                )}
-                <li
-                  id={`search-opt-${item.id}`}
-                  role="option"
-                  aria-selected={i === active}
-                  onMouseMove={() => setSelected(i)}
-                  onClick={() => choose(item)}
-                  className={`cursor-pointer rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
-                >
-                  {item.kind === 'action' ? (
-                    <div className="truncate text-sm">{item.action.label}</div>
-                  ) : (
-                    <>
-                      <div className="truncate text-sm font-medium">{item.hit.title || 'Untitled'}</div>
-                      {item.hit.snippet && <div className="truncate text-xs text-neutral-500">{item.hit.snippet}</div>}
-                    </>
-                  )}
-                </li>
-              </Fragment>
+          <div id="search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-1">
+            {groups.map((g) => (
+              <div key={g.kind} role="group" aria-labelledby={`search-group-${g.kind}`}>
+                <div id={`search-group-${g.kind}`} className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
+                  {g.kind === 'action' ? 'Actions' : 'Notes'}
+                </div>
+                {g.items.map(({ item, i }) => (
+                  <div
+                    key={item.id}
+                    id={`search-opt-${item.id}`}
+                    role="option"
+                    aria-selected={i === active}
+                    onMouseMove={() => setSelected(i)}
+                    onClick={() => choose(item)}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
+                  >
+                    {item.kind === 'action' ? (
+                      <>
+                        <span className="truncate text-sm">{item.action.label}</span>
+                        <Keys keys={shortcutFor(item.action.label)} />
+                      </>
+                    ) : (
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{item.hit.title || 'Untitled'}</div>
+                        {item.hit.snippet && <div className="truncate text-xs text-neutral-500">{item.hit.snippet}</div>}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
     </div>

@@ -21,6 +21,18 @@ describe('isTypingTarget', () => {
   })
 })
 
+describe('non-text controls', () => {
+  it('a focused checkbox, radio, button or range does not block shortcuts; text-like inputs do', () => {
+    document.body.innerHTML = ['checkbox', 'radio', 'button', 'range', 'submit'].map((t) => `<input type="${t}" id="${t}">`).join('') +
+      '<button id="b">b</button>' + ['text', 'search', 'date', 'time', 'number'].map((t) => `<input type="${t}" id="${t}">`).join('')
+    for (const id of ['checkbox', 'radio', 'button', 'range', 'submit', 'b']) expect(isTypingTarget(document.getElementById(id))).toBe(false)
+    for (const id of ['text', 'search', 'date', 'time', 'number']) expect(isTypingTarget(document.getElementById(id))).toBe(true)
+    const a = acts(); const h = createShortcutHandler(a)
+    h.handle(ev('n', {}, document.getElementById('checkbox')!))
+    expect(a.newNote).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('createShortcutHandler', () => {
   it('n makes a note and ? opens the sheet (Shift allowed for ?)', () => {
     const a = acts(); const h = createShortcutHandler(a)

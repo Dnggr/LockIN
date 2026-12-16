@@ -23,12 +23,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
 
 export const SEQUENCE_TIMEOUT_MS = 1000
 
-/** Inputs, textareas, selects and contenteditable (the notes editor), including anything inside them. */
+const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'range', 'color', 'file'])
+
+/** Text-entry targets only (a focused checkbox or button does not block shortcuts): text-like inputs, textareas, selects and contenteditable (the notes editor), including anything inside them. */
 export function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof Element)) return false
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return true
+  if (t.tagName === 'INPUT') return !NON_TEXT_INPUTS.has((t as HTMLInputElement).type)
+  if (/^(TEXTAREA|SELECT)$/.test(t.tagName)) return true
   return (t as HTMLElement).isContentEditable === true || t.closest('[contenteditable=""],[contenteditable="true"]') !== null
 }
+
+/** The shortcut shown for a palette action, found by label so the two lists cannot drift. */
+export const shortcutFor = (label: string): readonly string[] | undefined => SHORTCUTS.find((s) => s.label === label)?.keys
 
 const dialogOpen = (doc: Document) => doc.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]') !== null
 

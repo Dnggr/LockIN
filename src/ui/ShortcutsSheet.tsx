@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react'
+import { Keys } from './Keys'
 import { SHORTCUTS } from './shortcuts'
 
-export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose(): void }) {
+export function ShortcutsSheet({ open, onClose, returnTo }: { open: boolean; onClose(): void; returnTo?: Element | null }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const returnTo = document.activeElement
+    const back = returnTo ?? document.activeElement
     ref.current?.focus()
     return () => {
-      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
+      if (back instanceof HTMLElement && back.isConnected) back.focus()
     }
-  }, [open])
+  }, [open, returnTo])
   if (!open) return null
   const groups = [...new Set(SHORTCUTS.map((s) => s.group))]
   return (
@@ -39,9 +40,7 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose(): vo
                 <li key={s.keys.join('+')} className="flex items-center justify-between py-1 text-sm">
                   <span>{s.label}</span>
                   <span className="flex gap-1">
-                    {s.keys.map((k, i) => (
-                      <kbd key={i} className="min-w-6 rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-center text-xs dark:border-neutral-600 dark:bg-neutral-800">{k}</kbd>
-                    ))}
+                    <Keys keys={s.keys} />
                   </span>
                 </li>
               ))}
