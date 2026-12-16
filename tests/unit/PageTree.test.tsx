@@ -108,11 +108,11 @@ describe('PageTree', () => {
     expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('b')
   })
 
-  it('trashing the open page goes home', async () => {
+  it('trashing the open page goes to the notes home', async () => {
     renderTree('/page/a1x')
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
-    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/notes$/)
   })
 
   it('trashing another page keeps the open one', async () => {

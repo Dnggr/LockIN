@@ -109,7 +109,7 @@ export function PageTree() {
     if (!page || page.deletedAt !== null) return
     trashPage(ctx(), all, id)
     const open = matchPath('/page/:id', location.pathname)?.params.id
-    if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/')
+    if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/notes')
   }
 
   const siblingsOf = (parentId: string | null): Page[] | null => {

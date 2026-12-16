@@ -50,38 +50,56 @@ const show = (path = '/') => render(<MemoryRouter initialEntries={[path]}><AppSh
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0))
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: false })
   useTasksStore.setState({ uid: 'u1', loaded: true, tasks: [], serverSynced: true })
   usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
-describe('AppShell home', () => {
+describe('AppShell notes home', () => {
   it('shows no empty state before the first server snapshot', () => {
-    show()
+    show('/notes')
     expect(firstPage()).toBeNull()
     expect(screen.queryByText('Pick a page from the sidebar.')).toBeNull()
   })
 
   it('shows the empty state once the server confirmed there are no pages', () => {
     usePagesStore.setState({ serverSynced: true })
-    show()
+    show('/notes')
     expect(firstPage()).toBeInTheDocument()
   })
 
   it('cached pages are shown without waiting for the server', () => {
     usePagesStore.setState({ pages: [page('a')] })
-    show()
+    show('/notes')
     expect(firstPage()).toBeNull()
     expect(screen.getByText('Pick a page from the sidebar.')).toBeInTheDocument()
   })
 })
 
 describe('AppShell navigation', () => {
-  it('the sidebar has Tasks, Calendar, Focus, Health and Motivation above Trash and Settings', () => {
+  it('/ lands on Today', () => {
+    show('/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Wednesday, Dec 16' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Quick note')).toBeInTheDocument()
+  })
+
+  it('the sidebar reads Today, the notes tree, Tasks, Calendar, Focus, Health, Motivation, Trash, Settings', () => {
+    usePagesStore.setState({ pages: [page('Work')] })
     show()
     const links = within(screen.getByRole('complementary', { name: 'Sidebar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links.slice(-7)).toEqual(['Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Trash', 'Settings'])
+    expect(links).toEqual(['Today', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Trash', 'Settings'])
+  })
+
+  it('the phone More screen lists Focus, Health, Motivation, Trash and Settings', () => {
+    show('/more')
+    const links = within(screen.getByRole('main')).getAllByRole('link').map((a) => a.textContent)
+    expect(links).toEqual(['Focus', 'Health', 'Motivation', 'Trash', 'Settings'])
   })
 
   it('the phone More screen links to Focus, and /focus offers a Pomodoro', () => {
@@ -93,10 +111,12 @@ describe('AppShell navigation', () => {
     expect(screen.getByRole('button', { name: 'Start Pomodoro' })).toBeEnabled()
   })
 
-  it('the bottom bar is Notes, Tasks, Calendar, More', () => {
+  it('the bottom bar is Today, Notes, Tasks, Calendar, More', () => {
     show()
-    const links = within(screen.getByRole('navigation', { name: 'Bottom bar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Notes', 'Tasks', 'Calendar', 'More'])
+    const bar = within(screen.getByRole('navigation', { name: 'Bottom bar' }))
+    expect(bar.getAllByRole('link').map((a) => a.textContent)).toEqual(['Today', 'Notes', 'Tasks', 'Calendar', 'More'])
+    expect(bar.getByRole('link', { name: 'Today' })).toHaveAttribute('href', '/today')
+    expect(bar.getByRole('link', { name: 'Notes' })).toHaveAttribute('href', '/notes')
   })
 
   it('/tasks shows the Tasks screen and /calendar a placeholder', () => {

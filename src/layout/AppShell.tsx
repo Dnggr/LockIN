@@ -11,6 +11,7 @@ import { TrashView } from '../notes/TrashView'
 import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
 import { TasksView } from '../tasks/TasksView'
+import { TodayView } from '../today/TodayView'
 import { SettingsView } from './SettingsView'
 
 function Badge() {
@@ -29,7 +30,8 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
       : 'text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800'
   }`
 
-function Home() {
+/** Notes home: the phone's Notes tab (the tree itself), and the empty state. */
+function NotesHome() {
   const hasPages = usePagesStore((s) => s.pages.some((p) => p.deletedAt === null))
   // An empty cache is not proof of no pages until the server has answered.
   const serverSynced = usePagesStore((s) => s.serverSynced)
@@ -91,6 +93,9 @@ export function AppShell() {
         aria-label="Sidebar"
         className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:flex dark:border-neutral-800 dark:bg-neutral-900/60"
       >
+        <div className="p-2 pb-0">
+          <NavLink to="/today" className={navItem}>Today</NavLink>
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           <PageTree />
         </div>
@@ -112,7 +117,9 @@ export function AppShell() {
         <FocusBar />
         <main className="min-h-0 flex-1 overflow-y-auto pb-14 md:pb-0">
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Navigate to="/today" replace />} />
+            <Route path="/today" element={<TodayView />} />
+            <Route path="/notes" element={<NotesHome />} />
             <Route path="/page/:id" element={<PageRoute />} />
             <Route path="/tasks/:id?" element={<TasksView />} />
             <Route path="/calendar" element={<CalendarView />} />
@@ -122,7 +129,7 @@ export function AppShell() {
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/more" element={<More />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>
         </main>
       </div>
@@ -131,7 +138,8 @@ export function AppShell() {
         aria-label="Bottom bar"
         className="fixed inset-x-0 bottom-0 flex h-14 border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
       >
-        <NavLink to="/" end className={barItem}>Notes</NavLink>
+        <NavLink to="/today" className={barItem}>Today</NavLink>
+        <NavLink to="/notes" className={barItem}>Notes</NavLink>
         <NavLink to="/tasks" className={barItem}>Tasks</NavLink>
         <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
         <NavLink to="/more" className={barItem}>More</NavLink>
