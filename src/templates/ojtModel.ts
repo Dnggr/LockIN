@@ -13,6 +13,11 @@ export interface HoursEntry {
   deletedAt: number | null
 }
 
+/** The log the app shows (Today, OJT page, Stats): the oldest live one. */
+export function activeOjtLog(logs: HoursLog[]): HoursLog | undefined {
+  return logs.filter((l) => l.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt)[0]
+}
+
 const toMin = (t: string): number => {
   const [h, m] = t.split(':').map(Number)
   return h * 60 + m

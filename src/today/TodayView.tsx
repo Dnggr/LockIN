@@ -14,7 +14,7 @@ import { TaskRow } from '../tasks/TaskRow'
 import { bucket, type Task } from '../tasks/taskModel'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useHoursReady, useHoursStore } from '../templates/hoursStore'
-import { logSummary } from '../templates/ojtModel'
+import { activeOjtLog, logSummary } from '../templates/ojtModel'
 import { useToday } from '../tasks/useToday'
 import { QuickNote } from './QuickNote'
 
@@ -72,7 +72,7 @@ function LastNight({ date }: { date: DateStr }) {
 function OjtRow({ today }: { today: DateStr }) {
   const logs = useHoursStore((s) => s.logs)
   const entries = useHoursStore((s) => s.entries)
-  const log = useMemo(() => logs.filter((l) => l.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt)[0], [logs])
+  const log = useMemo(() => activeOjtLog(logs), [logs])
   if (!log) return null
   const { total } = logSummary(log, entries, today)
   return (

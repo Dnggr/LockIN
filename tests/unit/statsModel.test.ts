@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  averageOf, focusPerDay, habitGrid, localDay, niceScale, ojtCumulative, rangeDates, sum, tasksDonePerDay, OJT_DEFAULT_TARGET,
+  averageOf, focusPerDay, sleepSeries, habitGrid, localDay, niceScale, ojtCumulative, rangeDates, sum, tasksDonePerDay, OJT_DEFAULT_TARGET,
 } from '../../src/stats/statsModel'
+import { activeOjtLog } from '../../src/templates/ojtModel'
+import { emptyDay } from '../../src/health/healthModel'
 import type { FocusSession } from '../../src/focus/focusStore'
 import type { Task } from '../../src/tasks/taskModel'
 import type { Habit } from '../../src/motivation/motivationModel'
@@ -86,17 +88,19 @@ describe('ojtCumulative', () => {
       dates,
     )
     expect(r.values).toEqual([8, 12, 12, 12, 12, 12, 16])
-    expect(r.total).toBe(20) // the tile counts everything logged, even a later-dated entry
+    expect(r.total).toBe(16) // the 12-20 entry is dated after the range end (today), so the tile skips it
     expect(r.target).toBe(486)
     expect(r.hasData).toBe(true)
   })
-  it('uses live logs only and sums their targets', () => {
+  it('uses only the oldest live log, as Today and the OJT page do', () => {
+    const logs = [{ ...log('b', 50), createdAt: 20 }, { ...log('a', 100), createdAt: 10 }, { ...log('c', 999, 1), createdAt: 1 }]
     const r = ojtCumulative(
-      [log('a', 100), log('b', 50), log('c', 999, 1)],
-      [entry('a', '2026-12-16', '08:00', '12:00'), entry('c', '2026-12-16', '08:00', '12:00'), entry('b', '2026-12-16', '08:00', '12:00', { deletedAt: 3 })],
+      logs,
+      [entry('a', '2026-12-16', '08:00', '12:00'), entry('b', '2026-12-16', '08:00', '16:00'), entry('c', '2026-12-16', '08:00', '12:00'), entry('a', '2026-12-15', '08:00', '12:00', { deletedAt: 3 })],
       dates,
     )
-    expect(r.target).toBe(150)
+    expect(activeOjtLog(logs)?.id).toBe('a')
+    expect(r.target).toBe(100)
     expect(r.total).toBe(4)
   })
 })
@@ -140,5 +144,15 @@ describe('averageOf and niceScale', () => {
     expect(niceScale(130)).toEqual({ max: 150, ticks: [0, 50, 100, 150] })
     expect(niceScale(9)).toEqual({ max: 10, ticks: [0, 5, 10] })
     expect(niceScale(486).max).toBeGreaterThanOrEqual(486)
+  })
+})
+
+describe('sleepSeries', () => {
+  it('treats 0 h and over 16 h as no data, so they never reach the chart or the average', () => {
+    const day = (date: string, start: string, end: string) => ({ ...emptyDay(date), sleepStart: start, sleepEnd: end })
+    const dates = ['2026-12-14', '2026-12-15', '2026-12-16']
+    const v = sleepSeries([day('2026-12-14', '23:00', '07:00'), day('2026-12-15', '07:00', '07:00'), day('2026-12-16', '06:00', '23:30')], dates)
+    expect(v).toEqual([8, null, null])
+    expect(averageOf(v)).toBe(8)
   })
 })

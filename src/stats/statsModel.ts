@@ -5,7 +5,7 @@ import { dayRange, series, sleepHours, type HealthDay } from '../health/healthMo
 import { isScheduled, type Habit } from '../motivation/motivationModel'
 import { daysBetween, todayStr, type DateStr } from '../tasks/dates'
 import type { Task } from '../tasks/taskModel'
-import { entryHours, type HoursEntry, type HoursLog } from '../templates/ojtModel'
+import { activeOjtLog, entryHours, type HoursEntry, type HoursLog } from '../templates/ojtModel'
 
 export type StatsRange = 7 | 30 | 90
 export const RANGES: readonly StatsRange[] = [7, 30, 90]
@@ -62,27 +62,32 @@ export interface OjtSeries {
   hasData: boolean
 }
 
-/** Live logs only. The target is the sum of the live logs' targets (the default when there are none). */
+/** The app's active log (oldest live) and its entries up to the range end, so the total matches the chart's last point. */
 export function ojtCumulative(logs: HoursLog[], entries: HoursEntry[], dates: DateStr[]): OjtSeries {
-  const live = logs.filter((l) => l.deletedAt === null)
-  const ids = new Set(live.map((l) => l.id))
-  const target = live.length > 0 ? sum(live.map((l) => l.targetHours)) : OJT_DEFAULT_TARGET
-  const mine = entries.filter((e) => e.deletedAt === null && ids.has(e.logId))
-  const total = sum(mine.map(entryHours))
+  const log = activeOjtLog(logs)
+  const target = log ? log.targetHours : OJT_DEFAULT_TARGET
   const end = dates[dates.length - 1]
+  const mine = log ? entries.filter((e) => e.logId === log.id && e.deletedAt === null && e.date <= end) : []
+  const total = sum(mine.map(entryHours))
   const byDay = new Map<DateStr, number>()
   let before = 0
   for (const e of mine) {
     const h = entryHours(e)
     if (dates.length === 0 || e.date < dates[0]) before += h
-    else if (e.date <= end) byDay.set(e.date, (byDay.get(e.date) ?? 0) + h)
+    else byDay.set(e.date, (byDay.get(e.date) ?? 0) + h)
   }
   let run = before
   const values = dates.map((d) => (run += byDay.get(d) ?? 0))
   return { values, total, target, hasData: mine.length > 0 }
 }
 
-export const sleepSeries = (days: HealthDay[], dates: DateStr[]) => series(days, dates, (d) => sleepHours(d.sleepStart, d.sleepEnd))
+/** A night of 0 h (start equals end) or over 16 h is a slip of the clock, not sleep: no data. */
+export const SLEEP_MAX_HOURS = 16
+export const sleepSeries = (days: HealthDay[], dates: DateStr[]) =>
+  series(days, dates, (d) => {
+    const h = sleepHours(d.sleepStart, d.sleepEnd)
+    return h !== null && h > 0 && h <= SLEEP_MAX_HOURS ? h : null
+  })
 export const moodSeries = (days: HealthDay[], dates: DateStr[]) => series(days, dates, (d) => d.mood)
 
 /** done = checked in (even off-schedule); missed = scheduled and not done; off = not scheduled, before the habit existed, or after today. */

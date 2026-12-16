@@ -4,7 +4,7 @@ import { type DateStr } from '../tasks/dates'
 import { useToday } from '../tasks/useToday'
 import { addEntry, createLog, trashEntry, updateEntry, updateLog } from './hoursRepo'
 import { useHoursReady, useHoursStore } from './hoursStore'
-import { entryHours, logSummary, type HoursEntry } from './ojtModel'
+import { activeOjtLog, entryHours, logSummary, type HoursEntry } from './ojtModel'
 
 const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
 const primary = 'rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-50'
@@ -164,7 +164,7 @@ export function OjtLog() {
   const ready = useHoursReady()
   const logs = useHoursStore((s) => s.logs)
   const entries = useHoursStore((s) => s.entries)
-  const log = logs.filter((l) => l.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt)[0]
+  const log = activeOjtLog(logs)
 
   if (!log) return ready ? <CreateLog /> : <p className="text-sm text-neutral-500">Loading…</p>
 
