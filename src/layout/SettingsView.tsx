@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { YourData } from '../account/YourData'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
 import { getDeviceName, getPlatform, setDeviceName } from '../platform'
@@ -95,6 +96,7 @@ export function SettingsView() {
         Log out
       </button>
       {confirmLogout && <LogoutDialog onCancel={() => setConfirmLogout(false)} onDiscard={() => void signOutAndClear()} />}
+      <YourData />
     </div>
   )
 }

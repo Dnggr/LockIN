@@ -1,0 +1,67 @@
+import { act, cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const buildExport = vi.fn()
+const deleteAccount = vi.fn()
+vi.mock('../../src/account/exportData', () => ({ buildExport: (...a: unknown[]) => buildExport(...a) }))
+vi.mock('../../src/account/deleteAccount', () => ({ deleteAccount: (...a: unknown[]) => deleteAccount(...a) }))
+vi.mock('../../src/firebase/app', () => ({ auth: { currentUser: { uid: 'u1' } }, db: {} }))
+vi.mock('firebase/auth', () => ({ getIdTokenResult: vi.fn(), deleteUser: vi.fn() }))
+vi.mock('../../src/auth/authService', () => ({ signOutAndClear: vi.fn() }))
+vi.mock('../../src/sync/index', () => ({ isOnline: () => true, syncTracker: { run: (op: () => unknown) => op() } }))
+vi.mock('../../src/notes/pagesStore', () => ({
+  usePagesStore: { getState: () => ({ ctx: () => ({ db: {}, uid: 'u1', run: () => {} }) }) },
+}))
+
+import { YourData } from '../../src/account/YourData'
+
+afterEach(cleanup)
+beforeEach(() => {
+  buildExport.mockReset()
+  deleteAccount.mockReset()
+  URL.createObjectURL = vi.fn(() => 'blob:x')
+  URL.revokeObjectURL = vi.fn()
+})
+
+it('shows Preparing… while exporting, then downloads the zip', async () => {
+  let resolve!: (b: Uint8Array) => void
+  buildExport.mockReturnValue(new Promise<Uint8Array>((r) => (resolve = r)))
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(<YourData />)
+  expect(screen.getByRole('heading', { name: 'Your data' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Export my data' }))
+  expect(screen.getByRole('button', { name: 'Preparing…' })).toBeDisabled()
+  await act(async () => resolve(new Uint8Array([1])))
+  expect(screen.getByRole('button', { name: 'Export my data' })).toBeEnabled()
+  expect(click).toHaveBeenCalled()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x')
+  click.mockRestore()
+})
+
+it('delete button is enabled only when the field reads exactly DELETE', async () => {
+  render(<YourData />)
+  expect(screen.getByText('Delete account')).toBeInTheDocument()
+  expect(
+    screen.getByText('This deletes all your notes, tasks and logs from the cloud and this device. It cannot be undone.'),
+  ).toBeInTheDocument()
+  const btn = screen.getByRole('button', { name: 'Delete my account' })
+  const field = screen.getByLabelText('Type DELETE to confirm')
+  expect(btn).toBeDisabled()
+  await userEvent.type(field, 'delete')
+  expect(btn).toBeDisabled()
+  await userEvent.clear(field)
+  await userEvent.type(field, 'DELETE')
+  expect(btn).toBeEnabled()
+})
+
+it.each([
+  ['offline', 'You are offline. Connect to the internet to delete your account.'],
+  ['relogin', 'For your safety, log out and log in again, then delete your account.'],
+])('shows the %s error', async (result, copy) => {
+  deleteAccount.mockResolvedValue(result)
+  render(<YourData />)
+  await userEvent.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE')
+  await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy)
+})
