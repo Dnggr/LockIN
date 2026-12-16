@@ -5,6 +5,8 @@ import { getDeviceName, setDeviceName } from '../platform'
 import type { Prefs } from '../settings/prefsRepo'
 import { usePrefsStore } from '../settings/prefsStore'
 import { syncTracker } from '../sync/index'
+import { useTasksStore } from '../tasks/tasksStore'
+import { estimateRatio, learningMessage } from '../tasks/taskModel'
 import { applyTheme, getTheme, type Theme } from './theme'
 
 const field =
@@ -16,6 +18,7 @@ export function SettingsView() {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const prefs = usePrefsStore((s) => s.prefs)
   const setPrefs = usePrefsStore((s) => s.setPrefs)
+  const learning = learningMessage(useTasksStore((s) => estimateRatio(s.tasks)))
 
   const onTheme = (t: Theme) => {
     setTheme(t)
@@ -56,6 +59,7 @@ export function SettingsView() {
           <option value={100}>100% of estimate</option>
         </select>
       </label>
+      {learning && <p className="-mt-4 text-xs text-neutral-500">{learning}</p>}
       <label className="block text-sm">
         Week starts on
         <select

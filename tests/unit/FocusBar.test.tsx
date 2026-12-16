@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router'
+
+vi.mock('../../src/firebase/app', () => ({ db: {} }))
+vi.mock('../../src/sync/index', () => ({
+  syncTracker: { run: vi.fn(), notifyPending: vi.fn() },
+  isOnline: () => true,
+}))
+vi.mock('../../src/focus/focusRepo', () => ({ recordSession: vi.fn() }))
+vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/tasks/tasksRepo')>()),
+  setTaskDone: vi.fn(),
+}))
+
+import { FocusBar } from '../../src/focus/FocusBar'
+import { StartButton } from '../../src/focus/StartButton'
+import { TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
+import { useTasksStore } from '../../src/tasks/tasksStore'
+import type { Task } from '../../src/tasks/taskModel'
+import { recordSession } from '../../src/focus/focusRepo'
+import { setTaskDone } from '../../src/tasks/tasksRepo'
+
+const MIN = 60_000
+const T0 = 1_700_000_000_000
+const task = (patch: Partial<Task> = {}): Task => ({
+  id: 't1', title: 'Write report', notes: '', priority: 0, deadline: '2026-12-20', targetDate: null, estimateMin: 25,
+  limitMin: 25, actualMin: null, status: 'open', reminderAt: null, repeat: 'none', pageId: null, seriesId: null,
+  completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null, ...patch,
+})
+
+function Where() {
+  const l = useLocation()
+  return <div data-testid="where">{l.pathname + l.search}</div>
+}
+
+const show = () =>
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <FocusBar />
+      <Where />
+    </MemoryRouter>,
+  )
+const bar = () => screen.getByRole('region', { name: 'Focus timer' })
+const btn = (name: string) => screen.getByRole('button', { name })
+const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers()
+  vi.setSystemTime(T0)
+  useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: [task()] })
+  act(() => useTimerStore.getState().startTask(task()))
+})
+afterEach(() => {
+  cleanup()
+  act(() => useTimerStore.setState({ timer: null }))
+  localStorage.removeItem(TIMER_KEY)
+  vi.useRealTimers()
+})
+
+describe('FocusBar', () => {
+  it('is hidden without a timer', () => {
+    act(() => useTimerStore.setState({ timer: null }))
+    show()
+    expect(screen.queryByRole('region', { name: 'Focus timer' })).toBeNull()
+  })
+
+  it('counts down, holds while paused, and prompts when time is up', () => {
+    show()
+    expect(bar()).toHaveTextContent('Write report')
+    expect(bar()).toHaveTextContent('25:00')
+    advance(10 * MIN)
+    expect(bar()).toHaveTextContent('15:00')
+    fireEvent.click(btn('Pause'))
+    advance(5 * MIN)
+    expect(bar()).toHaveTextContent('15:00')
+    fireEvent.click(btn('Resume'))
+    expect(btn('Finish early')).toBeInTheDocument()
+    expect(btn('Stop')).toBeInTheDocument()
+    advance(15 * MIN)
+    expect(bar()).toHaveTextContent("Time's up.")
+    expect(btn('Done')).toBeInTheDocument()
+    expect(btn('+10 min')).toBeInTheDocument()
+    expect(btn('Split the task')).toBeInTheDocument()
+  })
+
+  it('+10 min is offered once', () => {
+    show()
+    advance(25 * MIN)
+    fireEvent.click(btn('+10 min'))
+    expect(bar()).toHaveTextContent('10:00')
+    expect(screen.queryByRole('button', { name: '+10 min' })).toBeNull()
+    advance(10 * MIN)
+    expect(bar()).toHaveTextContent("Time's up.")
+    expect(btn('Done')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+10 min' })).toBeNull()
+  })
+
+  it('Done records the time and marks the task done', () => {
+    show()
+    advance(25 * MIN)
+    fireEvent.click(btn('Done'))
+    expect(recordSession).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: 't1', minutes: 25 }))
+    expect(setTaskDone).toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Focus timer' })).toBeNull()
+  })
+
+  it('Split the task opens a part 2 draft with the same deadline', () => {
+    show()
+    advance(25 * MIN)
+    fireEvent.click(btn('Split the task'))
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      `/tasks/new?deadline=2026-12-20&title=${encodeURIComponent('Write report (part 2)')}`,
+    )
+  })
+
+  it('Split without a deadline leaves the param out', () => {
+    act(() => useTasksStore.setState({ tasks: [task({ deadline: null })] }))
+    show()
+    advance(25 * MIN)
+    fireEvent.click(btn('Split the task'))
+    expect(screen.getByTestId('where')).toHaveTextContent(`/tasks/new?title=${encodeURIComponent('Write report (part 2)')}`)
+  })
+
+  it('shows h:mm:ss from one hour', () => {
+    act(() => useTimerStore.setState({ timer: null }))
+    act(() => useTimerStore.getState().startTask(task({ limitMin: 90 })))
+    show()
+    expect(bar()).toHaveTextContent('1:30:00')
+  })
+})
+
+describe('StartButton', () => {
+  it('reads Timer running and is disabled while any timer exists (R5)', () => {
+    render(<StartButton task={task({ id: 't2' })} />)
+    expect(screen.getByRole('button', { name: 'Timer running' })).toBeDisabled()
+  })
+
+  it('starts the task, and is hidden for a done task', () => {
+    act(() => useTimerStore.setState({ timer: null }))
+    const { rerender } = render(<StartButton task={task({ id: 't2', title: 'Other' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(useTimerStore.getState().timer).toMatchObject({ taskId: 't2', title: 'Other' })
+    rerender(<StartButton task={task({ id: 't2', status: 'done' })} />)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})

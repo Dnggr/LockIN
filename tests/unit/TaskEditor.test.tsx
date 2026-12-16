@@ -437,6 +437,36 @@ describe('TaskEditor', () => {
     expect(ed.queryByRole('link', { name: 'Open note' })).toBeNull()
   })
 
+  describe('estimate learning', () => {
+    // 5 done tasks that took 1.4x their estimate.
+    const history = Array.from({ length: 5 }, (_, i) =>
+      task({ id: `d${i}`, title: `Done ${i}`, status: 'done', completedAt: 1000 + i, estimateMin: 10, actualMin: 14 }))
+
+    it('at ratio 1.4 the limit stops tightening and the editor says why', async () => {
+      act(() => useTasksStore.setState({ tasks: [task(), ...history] }))
+      render(
+        <MemoryRouter initialEntries={['/tasks/t1?tab=nodate']}>
+          <Routes><Route path="/tasks/:id?" element={<TasksView />} /></Routes>
+        </MemoryRouter>,
+      )
+      await userEvent.click(chip('60 min'))
+      expect(screen.getByLabelText('Time limit (min)')).toHaveValue('60')
+      expect(screen.getByText('Your tasks usually take 1.4x your estimate.')).toBeInTheDocument()
+    })
+
+    it('without enough history the pct applies and no message shows', async () => {
+      open()
+      await userEvent.click(chip('60 min'))
+      expect(screen.getByLabelText('Time limit (min)')).toHaveValue('45')
+      expect(screen.queryByText(/Your tasks usually take/)).toBeNull()
+    })
+  })
+
+  it('an open task has a Start button', () => {
+    const ed = open(task({ estimateMin: 25, limitMin: 19 }))
+    expect(ed.getByRole('button', { name: 'Start' })).toBeEnabled()
+  })
+
   describe('new task draft at /tasks/new?deadline=', () => {
     const deadline = addDays(today, 10)
     const openNew = (path = `/tasks/new?deadline=${deadline}`) => {
@@ -508,6 +538,14 @@ describe('TaskEditor', () => {
     it('a missing or malformed deadline gives an undated draft', () => {
       openNew('/tasks/new?deadline=garbage')
       expect(screen.getByLabelText('Deadline')).toHaveValue('')
+    })
+
+    it('a title param pre-fills the title (Split the task)', () => {
+      openNew(`/tasks/new?deadline=${deadline}&title=${encodeURIComponent('Write report (part 2)')}`)
+      expect(screen.getByLabelText('Title')).toHaveValue('Write report (part 2)')
+      expect(screen.getByLabelText('Deadline')).toHaveValue(deadline)
+      expect(screen.getByRole('button', { name: '25 min', pressed: false })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
     })
   })
 })

@@ -5,10 +5,11 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { registerFlush } from '../sync/flushRegistry'
 import { isOnline } from '../sync/index'
 import { addDays, type DateStr } from './dates'
+import { StartButton } from '../focus/StartButton'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
-import { limitFor, needsSplit, suggestTarget, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
+import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, suggestTarget, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
 
 const CHIPS = [15, 25, 45, 60, 90] as const
 const ESTIMATE_MSG = 'How long should this take? Dated tasks need an estimate.'
@@ -57,8 +58,8 @@ const validDate = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2
 const fullDate = (d: string): d is DateStr => validDate(d) && d >= '2000' && d < '2101'
 const DATE_MSG = 'Enter a full date.'
 
-const blankTask = (deadline: DateStr | null, today: DateStr): Task => ({
-  id: '', title: '', notes: '', priority: 0, deadline, targetDate: deadline ? suggestTarget(today, deadline) : null,
+const blankTask = (deadline: DateStr | null, today: DateStr, title = ''): Task => ({
+  id: '', title: title.slice(0, TITLE_MAX), notes: '', priority: 0, deadline, targetDate: deadline ? suggestTarget(today, deadline) : null,
   estimateMin: null, limitMin: null, actualMin: null, status: 'open', reminderAt: null, repeat: 'none',
   pageId: null, seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null,
 })
@@ -83,14 +84,16 @@ function useClose(tab: string) {
   }
 }
 
-export function TaskEditor({ taskId, tab, today, newDeadline = null }: { taskId: string; tab: string; today: DateStr; newDeadline?: string | null }) {
+export function TaskEditor({ taskId, tab, today, newDeadline = null, newTitle = null }: {
+  taskId: string; tab: string; today: DateStr; newDeadline?: string | null; newTitle?: string | null
+}) {
   const task = useTasksStore((s) => s.tasks.find((t) => t.id === taskId && t.deletedAt === null))
   // Just deleted here: the task leaves the store before the route does; do not flash "not found".
   const [leaving, setLeaving] = useState(false)
   // Just created by Save: the store gets it a moment after the route changes.
   const created = Boolean((useLocation().state as { created?: boolean } | null)?.created)
   if (taskId === NEW_TASK_ID) {
-    return <EditorForm task={blankTask(validDate(newDeadline) ? newDeadline : null, today)} tab={tab} today={today} isNew />
+    return <EditorForm task={blankTask(validDate(newDeadline) ? newDeadline : null, today, newTitle ?? '')} tab={tab} today={today} isNew />
   }
   if (!task) return <MissingTask tab={tab} quiet={leaving || created} />
   return <EditorForm task={task} tab={tab} today={today} onLeave={() => setLeaving(true)} />
@@ -125,7 +128,10 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const navigate = useNavigate()
   const canGoBack = useCanGoBack()
   const goBack = useClose(tab)
-  const pct = usePrefsStore((s) => s.prefs.parkinsonPct)
+  // §5.5.5: once tasks usually overrun their estimate, the limit stops tightening.
+  const ratio = useTasksStore((s) => estimateRatio(s.tasks))
+  const pct = effectivePct(usePrefsStore((s) => s.prefs.parkinsonPct), ratio)
+  const learning = learningMessage(ratio)
   const uid = useId()
   const ids = {
     title: `${uid}-title`, notes: `${uid}-notes`, priority: `${uid}-priority`, deadline: `${uid}-deadline`,
@@ -402,8 +408,9 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       className="w-full shrink-0 overflow-y-auto border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
     >
       <div className="space-y-5 px-6 py-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Task</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex-1 text-lg font-semibold">Task</h2>
+          {!isNew && <StartButton task={task} />}
           <button type="button" onClick={close} className={button}>Close</button>
         </div>
 
@@ -496,7 +503,16 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           )}
         </div>
 
-        <Field label="Time limit (min)" id={ids.limit} note={<Err msg={limitError ? LIMIT_MSG : null} />}>
+        <Field
+          label="Time limit (min)"
+          id={ids.limit}
+          note={
+            <>
+              <Err msg={limitError ? LIMIT_MSG : null} />
+              {learning && <p className="mt-1 text-xs text-neutral-500">{learning}</p>}
+            </>
+          }
+        >
           <input
             id={ids.limit}
             inputMode="numeric"

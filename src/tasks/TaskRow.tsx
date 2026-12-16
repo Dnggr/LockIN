@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { StartButton } from '../focus/StartButton'
 import { usePagesStore } from '../notes/pagesStore'
 import { addDays, type DateStr } from './dates'
 import { setTaskDone } from './tasksRepo'
@@ -47,6 +48,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
   const day = taskDay(task)
   const overdue = isOverdue(task, today)
   const chip = estimateChip(task)
+  const actual = done && task.actualMin !== null && task.actualMin > 0 ? `actual ${task.actualMin} min` : null
   return (
     <li aria-label={task.title} className="flex items-center gap-3 py-2">
       <input
@@ -71,16 +73,17 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
         {task.title || 'Untitled'}
       </Link>
       {task.pageId && <NoteLink pageId={task.pageId} />}
-      {chip && (
-        <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-          {chip}
+      {[chip, actual].map((text) => text && (
+        <span key={text} className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+          {text}
         </span>
-      )}
+      ))}
       {day !== null && (
         <span className={`shrink-0 text-xs ${overdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>
           {overdue ? 'Overdue' : dayLabel(day, today)}
         </span>
       )}
+      <StartButton task={task} />
     </li>
   )
 }

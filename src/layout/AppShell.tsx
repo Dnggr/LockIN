@@ -1,5 +1,7 @@
 import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
+import { FocusBar } from '../focus/FocusBar'
+import { FocusView } from '../focus/FocusView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { usePagesStore } from '../notes/pagesStore'
@@ -67,6 +69,7 @@ function More() {
     <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
+        <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
       </nav>
@@ -90,6 +93,7 @@ export function AppShell() {
         <nav className="space-y-0.5 border-t border-neutral-200 p-2 dark:border-neutral-800">
           <NavLink to="/tasks" className={navItem}>Tasks</NavLink>
           <NavLink to="/calendar" className={navItem}>Calendar</NavLink>
+          <NavLink to="/focus" className={navItem}>Focus</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
         </nav>
@@ -98,18 +102,22 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto pb-14 md:pb-0">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/page/:id" element={<PageRoute />} />
-          <Route path="/tasks/:id?" element={<TasksView />} />
-          <Route path="/calendar" element={<CalendarView />} />
-          <Route path="/trash" element={<TrashView />} />
-          <Route path="/settings" element={<SettingsView />} />
-          <Route path="/more" element={<More />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <FocusBar />
+        <main className="min-h-0 flex-1 overflow-y-auto pb-14 md:pb-0">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/page/:id" element={<PageRoute />} />
+            <Route path="/tasks/:id?" element={<TasksView />} />
+            <Route path="/calendar" element={<CalendarView />} />
+            <Route path="/focus" element={<FocusView />} />
+            <Route path="/trash" element={<TrashView />} />
+            <Route path="/settings" element={<SettingsView />} />
+            <Route path="/more" element={<More />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
 
       <nav
         aria-label="Bottom bar"

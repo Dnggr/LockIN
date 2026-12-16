@@ -106,7 +106,7 @@ export function TasksView() {
           </div>
         </div>
       </section>
-      {id && <TaskEditor key={id} taskId={id} tab={tab} today={today} newDeadline={search.get('deadline')} />}
+      {id && <TaskEditor key={id} taskId={id} tab={tab} today={today} newDeadline={search.get('deadline')} newTitle={search.get('title')} />}
     </div>
   )
 }
