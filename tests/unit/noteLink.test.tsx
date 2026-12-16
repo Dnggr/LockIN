@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Editor, getSchema } from '@tiptap/core'
+import type { Editor as ReactEditor } from '@tiptap/react'
 import { MemoryRouter } from 'react-router'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
@@ -33,7 +34,7 @@ import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { plainText, searchPages } from '../../src/notes/searchModel'
 import { BUILTIN_NOTE_TEMPLATES } from '../../src/templates/noteTemplates'
-import { reviewContent } from '../../src/review/reviewNote'
+import { parseAnswers, reviewContent } from '../../src/review/reviewNote'
 import { weekStats } from '../../src/review/reviewModel'
 
 const stats = weekStats({ date: '2026-12-16', today: '2026-12-16', weekStart: 1, waterGoal: 8, tasks: [], sessions: [], health: [], habits: [] })
@@ -44,6 +45,11 @@ const page = (id: string, patch: Partial<Page> = {}): Page => ({
 })
 const linkDoc = (id: string) => docString([richParagraph(['See ', { link: id }, ' for more'])])
 
+beforeAll(() => {
+  document.elementFromPoint = () => null
+  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+})
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); autosaver.dispose() })
 
@@ -190,5 +196,87 @@ describe('pins', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Unpin' }))
     expect(savePage).toHaveBeenCalledWith(expect.anything(), 'b', { pinned: false })
+  })
+})
+
+describe('unknown content from a newer LockIN (P7-15)', () => {
+  const future = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'keep me' }] }, { type: 'futureThing' }] })
+  const NOTICE = 'This note uses a feature from a newer LockIN. Update LockIN to edit it.'
+  const setPages = (pages: Page[]) => act(() => usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages }))
+
+  it('is read-only, shows the notice and never saves, on typing, title edits, blur and leaving', () => {
+    setPages([page('a', { title: 'Host', content: future })])
+    const { unmount } = render(<MemoryRouter><NoteView pageId="a" /></MemoryRouter>)
+    expect(screen.getByText(NOTICE)).toBeTruthy()
+    const pm = document.querySelector('.ProseMirror') as HTMLElement & { editor: ReactEditor }
+    expect(pm.getAttribute('contenteditable')).toBe('false')
+    const titleInput = screen.getByDisplayValue('Host') as HTMLInputElement
+    expect(titleInput.readOnly).toBe(true)
+    act(() => { pm.editor.commands.insertContentAt(1, 'typed') })
+    fireEvent.change(titleInput, { target: { value: 'Changed' } })
+    autosaver.flush()
+    autosaver.appHidden()
+    unmount() // route change
+    autosaver.flush()
+    expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a readable note has no notice and is editable', () => {
+    setPages([page('a', { title: 'Host', content: linkDoc('b') })])
+    render(<MemoryRouter><NoteView pageId="a" /></MemoryRouter>)
+    expect(screen.queryByText(NOTICE)).toBeNull()
+    expect(document.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('true')
+  })
+
+  it('the version preview is read-only with the notice, and Restore is disabled', async () => {
+    const { listVersions } = await import('../../src/notes/versionsRepo')
+    const { VersionHistoryView } = await import('../../src/notes/VersionHistoryView')
+    const { Route, Routes } = await import('react-router')
+    vi.mocked(listVersions).mockResolvedValue([{ id: 'v9', content: future, savedAt: 1, deviceName: 'Laptop' }])
+    setPages([page('a', { title: 'Host' })])
+    render(
+      <MemoryRouter initialEntries={['/page/a/history']}>
+        <Routes><Route path="/page/:id/history" element={<VersionHistoryView />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(NOTICE)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Restore this version' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('link text elsewhere', () => {
+  it('the weekly review keeps a link as the target title when it reads the answers back', () => {
+    const content = docString([heading(2, 'What went well?'), richParagraph(['Met ', { link: 'x' }, ' and ', { link: 'gone' }])])
+    const titleOf = (id: string) => (id === 'x' ? 'Trip plan' : null)
+    expect(parseAnswers(content, titleOf)?.well).toBe('Met Trip plan and Missing note')
+  })
+
+  it('plain-text copy gives [[Title]] from the pages, [[Missing note]] otherwise', () => {
+    act(() => usePagesStore.setState({ pages: [page('b', { title: 'Trip plan' }), page('c', { title: 'C', deletedAt: 1 })] }))
+    const editor = new Editor({ extensions: noteExtensions({ createTask: () => null }), content: { type: 'doc', content: [richParagraph([{ link: 'b' }, ' ', { link: 'c' }, ' ', { link: 'zz' }]) as never] } })
+    expect(editor.getText()).toBe('[[Trip plan]] [[Missing note]] [[Missing note]]')
+    editor.destroy()
+  })
+
+  it('the search cache parses a note with links once, and a rename still reaches the text', () => {
+    const host = page('h', { content: linkDoc('t'), updatedAt: 7 })
+    const parse = vi.spyOn(JSON, 'parse')
+    searchPages([host, page('t', { title: 'Zebra' })], 'zebra')
+    const first = parse.mock.calls.length
+    searchPages([host, page('t', { title: 'Zebra' })], 'stripe')
+    searchPages([host, page('t', { title: 'Zebra' })], 'zebra')
+    expect(parse.mock.calls.length).toBe(first) // no re-parse of h (nor of t)
+    expect(searchPages([host, page('t', { title: 'Quokka' })], 'zebra')).toEqual([])
+    expect(searchPages([host, page('t', { title: 'Quokka' })], 'quokka').map((x) => x.id).sort()).toEqual(['h', 't'])
+    parse.mockRestore()
+  })
+})
+
+describe('pinned order', () => {
+  it('lists untitled notes last', () => {
+    act(() => usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages: [page('u', { title: '', pinned: true }), page('b', { title: 'Beta', pinned: true }), page('a', { title: 'Alpha', pinned: true })] }))
+    render(<MemoryRouter><PageTree /></MemoryRouter>)
+    const names = screen.getAllByRole('list', { name: 'Pinned notes' })[0].querySelectorAll('a')
+    expect([...names].map((a) => a.textContent)).toEqual(['Alpha', 'Beta', 'Untitled'])
   })
 })

@@ -1,10 +1,10 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { EditorContent, Extension, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { MAKE_TASK } from './linkedTask'
-import { noteExtensions } from './noteExtensions'
+import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
 import type { SuggestState } from './noteLink'
 import { usePagesStore } from './pagesStore'
@@ -96,7 +96,13 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   const [suggest, setSuggest] = useState<SuggestState | null>(null)
   const suggestKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
 
+  // Content this version cannot read: shown read-only and never saved (see hasUnknownContent).
+  const unreadable = useMemo(() => hasUnknownContent(content), [content])
+  const unreadableRef = useRef(unreadable)
+  unreadableRef.current = unreadable
+
   const editor = useEditor({
+    editable: !unreadable,
     extensions: [
       ...noteExtensions({
         placeholder: 'Start writing…',
@@ -115,6 +121,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
     content: parseContent(content),
     editorProps: { attributes: { class: 'prose-lockin min-h-[50vh] outline-none' } },
     onUpdate: ({ editor: e }) => {
+      if (unreadableRef.current) return
       setRejected(false)
       onChangeRef.current(JSON.stringify(e.getJSON()))
     },
@@ -147,12 +154,18 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   })
 
   useEffect(() => {
-    if (!editor || content === JSON.stringify(editor.getJSON())) return
+    if (!editor) return
+    if (editor.isEditable === unreadable) editor.setEditable(!unreadable, false)
+    if (unreadable) return // keep what is shown; the stored note is left alone
+    if (content === JSON.stringify(editor.getJSON())) return
     editor.chain().setMeta(STORED_CONTENT, true).setContent(parseContent(content), { emitUpdate: false }).run()
-  }, [editor, content, revision])
+  }, [editor, content, revision, unreadable])
 
   return (
     <div>
+      {unreadable && (
+        <p role="status" className="mb-2 rounded bg-yellow-900/40 px-3 py-2 text-sm text-yellow-200">{NEWER_NOTE_NOTICE}</p>
+      )}
       {(sizeState === 'full' || rejected) && (
         <p role="status" className="mb-2 rounded bg-red-900/40 px-3 py-2 text-sm text-red-200">
           Note is full (500 KB). New text will not be added.
@@ -167,7 +180,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
         <button
           type="button"
           title="Make task (Ctrl+Shift+T)"
-          disabled={!canMakeTask}
+          disabled={!canMakeTask || unreadable}
           // Keep the editor focused, or the button would disable itself before the click lands.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor?.commands.makeTask()}
@@ -182,6 +195,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             aria-label={f.label}
             title={f.label}
             aria-pressed={active[f.key]}
+            disabled={unreadable}
             // Keep the selection in the editor.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => f.run(editor!.chain().focus(), active[f.key])}

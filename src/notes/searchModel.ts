@@ -8,30 +8,42 @@ const MISSING = 'Missing note'
 /** Title of a live note by id, or null when it is trashed or gone. */
 export type TitleOf = (id: string) => string | null
 
-function collect(node: unknown, out: string[], titleOf: TitleOf): void {
+/** Text and note links, in order. Titles are not part of it: they change without this note changing. */
+type Part = string | { link: string }
+
+function collect(node: unknown, out: Part[]): void {
   if (!node || typeof node !== 'object') return
   const n = node as { type?: unknown; text?: unknown; content?: unknown }
   if (typeof n.text === 'string') out.push(n.text)
   if (n.type === 'hardBreak') out.push('\n')
   if (n.type === 'noteLink') {
     const id = (n as { attrs?: { pageId?: unknown } }).attrs?.pageId
-    out.push(typeof id === 'string' ? (titleOf(id) ?? MISSING) : MISSING)
+    out.push(typeof id === 'string' ? { link: id } : MISSING)
   }
   if (Array.isArray(n.content)) {
-    for (const child of n.content) collect(child, out, titleOf)
+    for (const child of n.content) collect(child, out)
     if (typeof n.type === 'string' && BLOCKS.has(n.type)) out.push('\n')
   }
 }
 
+function partsOf(content: string): Part[] {
+  if (!content) return []
+  let json: unknown
+  try { json = JSON.parse(content) } catch { return [] }
+  const parts: Part[] = []
+  collect(json, parts)
+  return parts
+}
+
+function render(parts: Part[], titleOf: TitleOf): string {
+  const joined = parts.map((p) => (typeof p === 'string' ? p : (titleOf(p.link) ?? MISSING))).join('')
+  // Blocks nested in blocks leave runs of breaks; keep single ones.
+  return joined.replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '')
+}
+
 /** TipTap JSON → text with a line break between blocks. Invalid content gives ''. */
 export function plainText(content: string, titleOf: TitleOf = () => null): string {
-  if (!content) return ''
-  let json: unknown
-  try { json = JSON.parse(content) } catch { return '' }
-  const parts: string[] = []
-  collect(json, parts, titleOf)
-  // Blocks nested in blocks leave runs of breaks; keep single ones.
-  return parts.join('').replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '')
+  return render(partsOf(content), titleOf)
 }
 
 /** Lower-case, accent-free copy of `s`, with the original index of each folded character. */
@@ -48,20 +60,34 @@ function fold(s: string): { text: string; map: number[] } {
   return { text, map }
 }
 
-interface Entry { content: string; updatedAt: number; text: string; folded: ReturnType<typeof fold> }
+interface Entry {
+  content: string
+  updatedAt: number
+  parts: Part[]
+  /** Ids of the notes linked to, in order. Empty for most notes. */
+  links: string[]
+  /** The titles the text was built with, as one string; '' with no links. A different one rebuilds the text. */
+  sig: string
+  text: string
+  folded: ReturnType<typeof fold>
+}
 const cache = new Map<string, Entry>()
 
+/** Parsed once per content. Notes with links only rebuild their text when a target's title changed. */
 function bodyOf(page: Page, titleOf: TitleOf): Entry {
-  // Link text follows other notes' titles, which this page's own stamp does not show: never cached.
-  if (page.content.includes('"noteLink"')) {
-    const text = plainText(page.content, titleOf)
-    return { content: page.content, updatedAt: page.updatedAt, text, folded: fold(text) }
+  let entry = cache.get(page.id)
+  if (!entry || entry.updatedAt !== page.updatedAt || entry.content !== page.content) {
+    const parts = partsOf(page.content)
+    const links = parts.filter((p): p is { link: string } => typeof p !== 'string').map((p) => p.link)
+    entry = { content: page.content, updatedAt: page.updatedAt, parts, links, sig: '\u0000', text: '', folded: { text: '', map: [] } }
+    cache.set(page.id, entry)
   }
-  const hit = cache.get(page.id)
-  if (hit && hit.updatedAt === page.updatedAt && hit.content === page.content) return hit
-  const text = plainText(page.content)
-  const entry = { content: page.content, updatedAt: page.updatedAt, text, folded: fold(text) }
-  cache.set(page.id, entry)
+  const sig = entry.links.map((id) => titleOf(id) ?? '\u0001').join('\u0000')
+  if (sig !== entry.sig) {
+    entry.sig = sig
+    entry.text = render(entry.parts, titleOf)
+    entry.folded = fold(entry.text)
+  }
   return entry
 }
 

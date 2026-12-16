@@ -41,6 +41,16 @@ test('[[ links, backlinks and pins', async ({ browser }) => {
   await list.getByRole('option', { name: /Garden plans|Trip/ }).first().click()
   await expect(links).toHaveCount(2)
 
+  // Right after a word or a bracket it triggers; inside inline code it does not.
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('word[[')
+  await expect(list).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Control+e') // code mark on for what follows
+  await page.keyboard.type('[[')
+  await expect(list).toBeHidden()
+
   // [[ inside a code block does nothing.
   await page.keyboard.press('Enter')
   await page.keyboard.type('```')

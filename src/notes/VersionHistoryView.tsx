@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getDeviceName } from '../platform'
 import { autosaver } from './autosaverInstance'
-import { noteExtensions } from './noteExtensions'
+import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
 import { parseContent } from './NoteEditor'
 import { savePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
@@ -117,10 +117,13 @@ function VersionHistory({ id }: { id: string }) {
                   <button type="button" onClick={() => setAsking(false)} className={btn}>Cancel</button>
                 </>
               ) : (
-                <button type="button" onClick={() => setAsking(true)} className={btn}>Restore this version</button>
+                <button type="button" disabled={current ? hasUnknownContent(current.content) : false} onClick={() => setAsking(true)} className={`${btn} disabled:opacity-40`}>Restore this version</button>
               )}
             </div>
             <div className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
+              {current && hasUnknownContent(current.content) && (
+                <p role="status" className="mb-2 rounded bg-yellow-900/40 px-3 py-2 text-sm text-yellow-200">{NEWER_NOTE_NOTICE}</p>
+              )}
               {current && <Preview content={current.content} />}
             </div>
           </div>

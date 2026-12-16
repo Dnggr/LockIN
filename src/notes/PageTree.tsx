@@ -136,7 +136,7 @@ export function PageTree() {
     savePage(usePagesStore.getState().ctx(), id, { pinned })
   }
   const pinned = useMemo(
-    () => pages.filter((p) => p.pinned && p.deletedAt === null).sort((a, b) => a.title.localeCompare(b.title)),
+    () => pages.filter((p) => p.pinned && p.deletedAt === null).sort((a, b) => Number(a.title === '') - Number(b.title === '') || a.title.localeCompare(b.title)),
     [pages],
   )
 
@@ -201,11 +201,13 @@ export function PageTree() {
           <ul aria-label="Pinned notes">
             {pinned.map((p) => (
               <li key={p.id} className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800">
+                {/* The same indent as a tree row, so titles line up with the ones below. */}
+                <span className="h-6 w-4 shrink-0" />
                 <NavLink
                   to={`/page/${p.id}`}
                   title={pageLabel(p)}
                   className={({ isActive }) =>
-                    `min-w-0 flex-1 truncate rounded px-3 py-1 ${
+                    `min-w-0 flex-1 truncate rounded px-1 py-1 ${
                       isActive ? 'font-medium text-neutral-900 dark:text-white' : 'text-neutral-700 dark:text-neutral-300'
                     } ${p.title ? '' : 'italic text-neutral-500'}`
                   }

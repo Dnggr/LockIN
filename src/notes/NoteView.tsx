@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { backlinksTo } from './backlinks'
 import { autosaver } from './autosaverInstance'
 import { NoteEditor } from './NoteEditor'
+import { hasUnknownContent } from './noteExtensions'
 import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
@@ -65,7 +66,11 @@ function OpenNote({ pageId }: { pageId: string }) {
 
   useEffect(() => () => autosaver.close(pageId), [pageId])
 
+  // A note this version cannot read is never saved, so its title is locked too (a save writes both fields).
+  const locked = useMemo(() => hasUnknownContent(storedContent), [storedContent])
+
   const onTitle = (t: string) => {
+    if (locked) return
     setTitle(t)
     latest.current = { ...latest.current, title: t }
     autosaver.change(pageId, t, latest.current.content)
@@ -102,6 +107,7 @@ function OpenNote({ pageId }: { pageId: string }) {
           placeholder="Untitled"
           maxLength={MAX_TITLE_LENGTH}
           value={title}
+          readOnly={locked}
           onChange={(e) => onTitle(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return

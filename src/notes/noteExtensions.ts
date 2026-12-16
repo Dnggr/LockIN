@@ -1,8 +1,9 @@
 import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
 import { TaskList } from '@tiptap/extension-task-list'
-import type { AnyExtension } from '@tiptap/core'
+import { getSchema, type AnyExtension } from '@tiptap/core'
 import { LinkedTask, type LinkedTaskOptions } from './linkedTask'
+import { usePagesStore } from './pagesStore'
 import { NoteLink, type NoteLinkOptions } from './noteLink'
 
 export interface NoteExtensionOptions {
@@ -21,6 +22,27 @@ export function noteExtensions({ createTask, link, placeholder }: NoteExtensionO
     TaskList,
     ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
     LinkedTask.configure({ nested: true, createTask }),
-    NoteLink.configure(link ?? {}),
+    NoteLink.configure({ getPages: () => usePagesStore.getState().pages, ...link }),
   ]
+}
+
+export const NEWER_NOTE_NOTICE = 'This note uses a feature from a newer LockIN. Update LockIN to edit it.'
+
+let schema: ReturnType<typeof getSchema> | null = null
+
+/**
+ * True when stored content holds a node or mark this version does not know (written by a newer
+ * LockIN). The editor would drop it silently and the next save would erase it, so such a note is
+ * shown read-only and never saved.
+ */
+export function hasUnknownContent(content: string): boolean {
+  if (content === '') return false
+  schema ??= getSchema(noteExtensions({ createTask: () => null }))
+  try {
+    // Throws on an unknown node or mark type. Not check(): an empty doc is fine here, the editor adds a paragraph.
+    schema.nodeFromJSON(JSON.parse(content))
+    return false
+  } catch {
+    return true
+  }
 }

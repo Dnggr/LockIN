@@ -49,9 +49,13 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
   const pagesLoaded = usePagesStore((s) => s.loaded)
   const pages = usePagesStore((s) => s.pages)
   const note = findReviewNote(pages, stats)
+  const titleOf = (id: string) => {
+    const p = pages.find((x) => x.id === id)
+    return p && p.deletedAt === null ? p.title || 'Untitled' : null
+  }
   // Until the user types, the answers follow the saved note (it may arrive after mount); typing takes over.
   const [typed, setTyped] = useState<ReviewAnswers | null>(null)
-  const answers: ReviewAnswers = typed ?? (note && parseAnswers(note.content)) ?? { well: '', notWell: '', focus: '' }
+  const answers: ReviewAnswers = typed ?? (note && parseAnswers(note.content, titleOf)) ?? { well: '', notWell: '', focus: '' }
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 

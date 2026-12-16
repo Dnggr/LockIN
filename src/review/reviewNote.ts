@@ -63,26 +63,33 @@ export function reviewContent(stats: WeekStats, a: ReviewAnswers): string {
 const QUESTIONS: [keyof ReviewAnswers, string][] = [['well', 'What went well?'], ['notWell', "What didn't?"], ['focus', 'What is the focus next week?']]
 const isNode = (n: unknown): n is Node => typeof n === 'object' && n !== null
 const kids = (n: Node): Node[] => (Array.isArray(n.content) ? n.content.filter(isNode) : [])
-const textOf = (n: Node): string =>
-  n.type === 'hardBreak' ? '\n' : typeof n.text === 'string' ? n.text : kids(n).map(textOf).join('')
+/** Title of a live note by id, or null when it is trashed or gone. */
+type TitleOf = (id: string) => string | null
+const noTitle: TitleOf = () => null
+const textOf = (n: Node, titleOf: TitleOf = noTitle): string => {
+  if (n.type === 'hardBreak') return '\n'
+  // A link is kept as the title it shows, so the text survives a save of the answers.
+  if (n.type === 'noteLink') return (typeof n.attrs?.pageId === 'string' ? titleOf(n.attrs.pageId) : null) ?? 'Missing note'
+  return typeof n.text === 'string' ? n.text : kids(n).map((k) => textOf(k, titleOf)).join('')
+}
 
 /** One block as plain text lines; lists become `- ` / `1. ` lines, nested items indented two spaces. */
-function blockLines(n: Node, depth = 0): string[] {
+function blockLines(n: Node, titleOf: TitleOf, depth = 0): string[] {
   const pad = '  '.repeat(depth)
   if (n.type === 'bulletList' || n.type === 'orderedList' || n.type === 'taskList') {
     return kids(n).flatMap((item, i) => {
       const mark = n.type === 'orderedList' ? `${i + 1}. ` : n.type === 'taskList' ? (item.attrs?.checked ? '- [x] ' : '- [ ] ') : '- '
       const parts = kids(item)
       const first = parts.find((c) => !/List$/.test(c.type))
-      const nested = parts.filter((c) => /List$/.test(c.type)).flatMap((c) => blockLines(c, depth + 1))
-      return [pad + mark + (first ? textOf(first) : ''), ...nested]
+      const nested = parts.filter((c) => /List$/.test(c.type)).flatMap((c) => blockLines(c, titleOf, depth + 1))
+      return [pad + mark + (first ? textOf(first, titleOf) : ''), ...nested]
     })
   }
-  return [textOf(n)]
+  return [textOf(n, titleOf)]
 }
 
 /** Reads the three answers back out of a saved review note; null when it is not a review note. */
-export function parseAnswers(content: string): ReviewAnswers | null {
+export function parseAnswers(content: string, titleOf: TitleOf = noTitle): ReviewAnswers | null {
   let doc: Node
   try { doc = JSON.parse(content) as Node } catch { return null }
   const nodes = isNode(doc) ? kids(doc) : []
@@ -97,7 +104,7 @@ export function parseAnswers(content: string): ReviewAnswers | null {
       key = QUESTIONS.find(([, q]) => q === textOf(n))?.[0] ?? null
       lines = []
       if (key) found = true
-    } else if (key) lines.push(...blockLines(n))
+    } else if (key) lines.push(...blockLines(n, titleOf))
   }
   flush()
   return found ? out : null

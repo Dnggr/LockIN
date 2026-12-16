@@ -82,8 +82,11 @@ export const NoteLink = Node.create<NoteLinkOptions>({
     return ['span', mergeAttributes({ 'data-note-link': '' }, HTMLAttributes)]
   },
 
+  // Plain-text copy: the title as it is now, or Missing note.
   renderText({ node }) {
-    return `[[${String(node.attrs.pageId)}]]`
+    const id = node.attrs.pageId as string | null
+    const p = id ? this.options.getPages().find((x) => x.id === id) : undefined
+    return `[[${p && p.deletedAt === null ? p.title || 'Untitled' : MISSING_NOTE}]]`
   },
 
   addNodeView() {
@@ -98,12 +101,14 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         editor: this.editor,
         pluginKey: new PluginKey('noteLinkSuggestion'),
         char: '[[',
+        // Also right after a word or bracket: see[[ and ([[ count.
+        allowedPrefixes: null,
         allowSpaces: true,
         // Not inside code: a code block, or text carrying the code mark.
         allow: ({ state, range }) => {
           const $from = state.doc.resolve(range.from)
           if ($from.parent.type.spec.code) return false
-          return !$from.marks().some((m) => m.type.name === 'code')
+          return !state.doc.rangeHasMark(range.from, range.to, state.schema.marks.code)
         },
         items: ({ query }) => linkCandidates(this.options.getPages(), query, this.options.currentPageId),
         command: ({ editor, range, props }) => {
