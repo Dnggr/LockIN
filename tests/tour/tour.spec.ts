@@ -9,7 +9,7 @@ const ROUTES: Array<[string, string]> = [
 ]
 
 async function shoot(page: Page, prefix: string) {
-  for (const [name, path] of ROUTES) {
+  for (const [name, path] of [...ROUTES, ...EXTRA]) {
     await page.goto(`/#${path}`)
     await page.waitForTimeout(600)
     // The main pane scrolls inside its own box: step through it.
@@ -29,7 +29,20 @@ async function shoot(page: Page, prefix: string) {
       await page.screenshot({ path: `${OUT}/${prefix}-${name}${i ? `-${i}` : ''}.png` })
     }
   }
+  // Search dialog over Today
+  await page.goto('/#/today')
+  await page.waitForTimeout(400)
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder('Search notes').fill('onboard')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${OUT}/${prefix}-search.png` })
+  await page.getByPlaceholder('Search notes').fill('zzzz')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${OUT}/${prefix}-search-empty.png` })
+  await page.keyboard.press('Escape')
 }
+
+const EXTRA: Array<[string, string]> = []
 
 test('tour', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
@@ -40,10 +53,22 @@ test('tour', async ({ browser }) => {
   await newPage(page)
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Internship plan')
   await typeInEditor(page, 'Goals for this month: finish the onboarding docs and ship the first ticket.')
+  const planUrl = page.url()
   await newPage(page)
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Reading list')
   await typeInEditor(page, 'Deep Work, Atomic Habits')
   await page.screenshot({ path: `${OUT}/d-note.png`, fullPage: true })
+  // Second edit of the plan so history has copies, then a page to trash
+  await page.goto(planUrl)
+  await typeInEditor(page, ' Also book the team lunch.')
+  await newPage(page)
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Old draft')
+  await typeInEditor(page, 'Scratch text')
+  await page.goto(planUrl)
+  await page.waitForTimeout(800)
+  await page.getByLabel('Sidebar').getByRole('button', { name: 'More actions for Old draft' }).click({ force: true })
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
+  EXTRA.push(['history', `${new URL(planUrl).hash.slice(1)}/history`])
 
   // Tasks
   await sidebar.getByRole('link', { name: 'Tasks' }).click()
