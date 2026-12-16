@@ -191,4 +191,16 @@ describe('TodayView empty states', () => {
     expect(screen.getByText('No habits today.')).toBeTruthy()
     expect(screen.getByText('No goals yet.')).toBeTruthy()
   })
+
+  it('with no tasks today it says so and links to Tasks, but only once the server answered', () => {
+    useTasksStore.setState({ tasks: [], serverSynced: false })
+    show()
+    expect(screen.queryByText('Nothing due today.')).toBeNull()
+    cleanup()
+    useTasksStore.setState({ serverSynced: true })
+    show()
+    expect(screen.getByText('Nothing due today.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open Tasks' })).toHaveAttribute('href', '/tasks')
+    expect(screen.queryByText('No tasks')).toBeNull()
+  })
 })

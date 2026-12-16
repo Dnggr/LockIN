@@ -38,7 +38,7 @@ export function SettingsView() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-6 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Settings</h1>
       <label className="block text-sm">
         Theme

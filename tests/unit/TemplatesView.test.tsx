@@ -26,6 +26,7 @@ const show = () =>
 
 let writeText: ReturnType<typeof vi.fn>
 beforeEach(() => {
+  localStorage.clear()
   useTemplatesStore.setState({ uid: 'u1', templates: [], loaded: true, serverSynced: true })
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: true })
   writeText = vi.fn().mockResolvedValue(undefined)
@@ -39,15 +40,38 @@ afterEach(() => {
 })
 
 describe('TemplatesView', () => {
-  it('has the section headings', () => {
+  it('has the heading and three tabs, OJT selected by default, one section shown', () => {
     show()
-    for (const h of ['Templates', 'OJT hours log', 'Email drafts', 'Note templates'])
-      expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Templates' })).toBeInTheDocument()
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['OJT hours log', 'Email drafts', 'Note templates'])
+    expect(screen.getByRole('tab', { name: 'OJT hours log' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'OJT hours log' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Email drafts' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Note templates' })).toBeNull()
+  })
+
+  it('remembers the selected tab in localStorage', async () => {
+    show()
+    await userEvent.click(screen.getByRole('tab', { name: 'Note templates' }))
+    expect(localStorage.getItem('lockin.templates.tab')).toBe('notes')
+    expect(screen.getByRole('heading', { name: 'Note templates' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'OJT hours log' })).toBeNull()
+    cleanup()
+    show()
+    expect(screen.getByRole('tab', { name: 'Note templates' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('ignores an unknown stored tab', () => {
+    localStorage.setItem('lockin.templates.tab', 'bogus')
+    show()
+    expect(screen.getByRole('tab', { name: 'OJT hours log' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('typing a blank updates the preview and Copy writes Subject: plus body', async () => {
     show()
     const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Email drafts' }))
     // userEvent.setup() installs its own clipboard stub; replace it with ours.
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.type(screen.getByLabelText('Company'), 'Acme')
@@ -64,6 +88,7 @@ describe('TemplatesView', () => {
   it('a failed clipboard write shows Copy failed for 2 s', async () => {
     show()
     const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Email drafts' }))
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.reject(new Error('no'))) }, configurable: true })
     await user.click(screen.getByRole('button', { name: 'Copy' }))
     expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument()
@@ -74,6 +99,7 @@ describe('TemplatesView', () => {
 
   it('Use on Meeting notes creates a page and opens it', async () => {
     show()
+    await userEvent.click(screen.getByRole('tab', { name: 'Note templates' }))
     const section = screen.getByRole('region', { name: 'Note templates' })
     const row = within(section).getByText('Meeting notes').closest('li') as HTMLElement
     await userEvent.click(within(row).getByRole('button', { name: 'Use' }))
@@ -90,6 +116,7 @@ describe('TemplatesView', () => {
       ],
     })
     show()
+    await userEvent.click(screen.getByRole('tab', { name: 'Note templates' }))
     expect(screen.queryByText('Gone')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Delete Mine' }))
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))

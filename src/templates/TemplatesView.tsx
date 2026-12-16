@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDelete } from '../motivation/ConfirmDelete'
 import { usePagesStore } from '../notes/pagesStore'
@@ -48,13 +49,48 @@ function NoteTemplates() {
   )
 }
 
+const TABS = [
+  { id: 'ojt', label: 'OJT hours log', body: () => <OjtLog /> },
+  { id: 'email', label: 'Email drafts', body: () => <EmailDrafts /> },
+  { id: 'notes', label: 'Note templates', body: () => <NoteTemplates /> },
+] as const
+type TabId = (typeof TABS)[number]['id']
+const TAB_KEY = 'lockin.templates.tab'
+
+function readTab(): TabId {
+  try {
+    const v = localStorage.getItem(TAB_KEY)
+    return TABS.find((t) => t.id === v)?.id ?? 'ojt'
+  } catch { return 'ojt' }
+}
+
 export function TemplatesView() {
+  const [tab, setTab] = useState<TabId>(readTab)
+  const current = TABS.find((t) => t.id === tab)!
+  const choose = (id: TabId) => {
+    setTab(id)
+    try { localStorage.setItem(TAB_KEY, id) } catch { /* private mode: the choice just isn't remembered */ }
+  }
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Templates</h1>
-      <Section title="OJT hours log"><OjtLog /></Section>
-      <Section title="Email drafts"><EmailDrafts /></Section>
-      <Section title="Note templates"><NoteTemplates /></Section>
+      <div role="tablist" aria-label="Templates" className="flex gap-1 border-b border-neutral-200 dark:border-neutral-800">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={t.id === tab}
+            onClick={() => choose(t.id)}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
+              t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <Section title={current.label}>{current.body()}</Section>
     </div>
   )
 }

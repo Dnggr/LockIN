@@ -109,7 +109,7 @@ function OwnQuotes() {
 export function MotivationView() {
   const today = useToday()
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">Motivation</h1>
       <section aria-label="Quote of the day" className="space-y-2">
         <h2 className="font-semibold">Quote of the day</h2>

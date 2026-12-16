@@ -96,17 +96,20 @@ function EntryRow({ e }: { e: HoursEntry }) {
     )
   }
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-      <span className="font-medium">{fmtDate(e.date)}</span>
-      <span>{e.timeIn}–{e.timeOut}</span>
-      <span className="text-neutral-500">break {e.breakMin} min</span>
-      <span className="tabular-nums">{hrs(entryHours(e))}</span>
-      {e.work && <span className="w-full whitespace-pre-wrap text-neutral-600 dark:text-neutral-400">{e.work}</span>}
-      <button type="button" className={ghost} aria-label={`Edit entry ${e.date}`} onClick={() => {
-        setDraft({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
-        setEditing(true)
-      }}>Edit</button>
-      <ConfirmDelete label={`Delete entry ${e.date}`} onConfirm={() => trashEntry(ctx(), e.id)} />
+    <li className="space-y-0.5 text-sm">
+      <div className="flex items-center gap-x-3">
+        <span className="tabular-nums">{e.timeIn}–{e.timeOut}</span>
+        <span className="text-neutral-500">break {e.breakMin} min</span>
+        <span className="tabular-nums">{hrs(entryHours(e))}</span>
+        <span className="ml-auto flex items-center gap-2">
+          <button type="button" className={ghost} aria-label={`Edit entry ${e.date}`} onClick={() => {
+            setDraft({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
+            setEditing(true)
+          }}>Edit</button>
+          <ConfirmDelete label={`Delete entry ${e.date}`} onConfirm={() => trashEntry(ctx(), e.id)} />
+        </span>
+      </div>
+      {e.work && <p className="whitespace-pre-wrap text-xs text-neutral-600 dark:text-neutral-400">{e.work}</p>}
     </li>
   )
 }
@@ -169,6 +172,13 @@ export function OjtLog() {
   const mine = entries.filter((e) => e.logId === log.id && e.deletedAt === null).sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
   const finish = s.finish === null ? '—' : s.finish === 'done' ? 'Done' : fmtDate(s.finish)
   const stat = 'text-lg tabular-nums'
+  const groups: { date: DateStr; hours: number; entries: HoursEntry[] }[] = []
+  for (const e of mine) {
+    const g = groups[groups.length - 1]
+    if (g && g.date === e.date) { g.entries.push(e); g.hours += entryHours(e) }
+    else groups.push({ date: e.date, hours: entryHours(e), entries: [e] })
+  }
+  const pct = Math.min(100, Math.floor((s.total / log.targetHours) * 100))
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-6">
@@ -177,18 +187,28 @@ export function OjtLog() {
         <div><div className="text-sm text-neutral-500">Estimated finish</div><div className={stat}>{finish}</div></div>
         <Target id={log.id} value={log.targetHours} />
       </div>
+      <div className="space-y-1">
+        <div role="progressbar" aria-label="OJT progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+          className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
+          <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="text-sm text-neutral-500">{pct}% of {log.targetHours} h</p>
+      </div>
       <AddEntry logId={log.id} today={today} />
-      <ul className="space-y-3">{mine.map((e) => <EntryRow key={e.id} e={e} />)}</ul>
-      {s.perDay.length > 0 && (
-        <section aria-label="Hours per day" className="space-y-1">
-          <h3 className="font-semibold">Hours per day</h3>
-          <ul className="text-sm">
-            {[...s.perDay].reverse().map((d) => (
-              <li key={d.date} className="flex gap-3"><span>{fmtDate(d.date)}</span><span className="tabular-nums">{hrs(d.hours)}</span></li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-label="Hours per day" className="space-y-4">
+        <h3 className="sr-only">Hours per day</h3>
+        <ul className="space-y-4">
+          {groups.map((g) => (
+            <li key={g.date} className="space-y-2">
+              <div className="flex items-baseline justify-between border-b border-neutral-200 pb-1 dark:border-neutral-800">
+                <h4 className="font-semibold">{fmtDate(g.date)}</h4>
+                <span className="tabular-nums">{hrs(g.hours)}</span>
+              </div>
+              <ul className="space-y-2">{g.entries.map((e) => <EntryRow key={e.id} e={e} />)}</ul>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

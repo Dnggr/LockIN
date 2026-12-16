@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/notes/pagesRepo', () => ({ createPage: vi.fn(), savePage: vi.fn() }))
 
-import { findReviewNote, reviewContent, reviewTitle, saveReview } from '../../src/review/reviewNote'
+import { findReviewNote, parseAnswers, reviewContent, reviewTitle, saveReview } from '../../src/review/reviewNote'
 import { weekStats } from '../../src/review/reviewModel'
 import { createPage, savePage } from '../../src/notes/pagesRepo'
 import type { Page } from '../../src/notes/pageModel'
@@ -56,5 +56,22 @@ describe('reviewNote', () => {
     expect(findReviewNote(pages, stats)?.id).toBe('w')
     expect(findReviewNote([], stats)).toBeNull()
     expect(findReviewNote([page('r', { title: 'Weekly reviews', deletedAt: 5 }), page('w', { title, parentId: 'r' })], stats)).toBeNull()
+  })
+
+  it('parseAnswers round-trips reviewContent, including multi-line and empty answers', () => {
+    for (const a of [answers, { well: 'a\nb', notWell: '', focus: 'x\ny\nz' }, { well: '', notWell: '', focus: '' }])
+      expect(parseAnswers(reviewContent(stats, a))).toEqual(a)
+  })
+
+  it('parseAnswers joins several paragraphs and returns null for junk', () => {
+    const doc = JSON.stringify({ type: 'doc', content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'What went well?' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'one' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'two' }] },
+    ] })
+    expect(parseAnswers(doc)).toEqual({ well: 'one\ntwo', notWell: '', focus: '' })
+    expect(parseAnswers('not json')).toBeNull()
+    expect(parseAnswers('')).toBeNull()
+    expect(parseAnswers(JSON.stringify({ type: 'doc', content: [] }))).toBeNull()
   })
 })

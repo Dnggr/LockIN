@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
@@ -15,6 +15,9 @@ import { useMotivationStore } from '../../src/motivation/motivationStore'
 import { useFocusStore } from '../../src/focus/focusStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
 import { createPage, savePage } from '../../src/notes/pagesRepo'
+import { reviewContent } from '../../src/review/reviewNote'
+import { weekStats } from '../../src/review/reviewModel'
+import type { Page } from '../../src/notes/pageModel'
 
 const show = (path = '/review') =>
   render(
@@ -119,5 +122,46 @@ describe('ReviewView', () => {
     usePagesStore.setState({ loaded: false })
     show()
     expect(screen.getByRole('button', { name: 'Save as note' })).toBeDisabled()
+  })
+
+  describe('saved note', () => {
+    const stats = weekStats({ date: '2026-12-16', today: '2026-12-16', weekStart: 1, waterGoal: 8, tasks: [], sessions: [], health: [], habits: [] })
+    const pg = (id: string, p: Partial<Page>): Page => ({ id, title: id, content: '', parentId: null, order: 1000, updatedAt: 0, syncedAt: null, deletedAt: null, ...p })
+    const pages = (): Page[] => [
+      pg('root', { title: 'Weekly reviews' }),
+      pg('n1', { title: 'Weekly review — Dec 14–Dec 20', parentId: 'root', content: reviewContent(stats, { well: 'Shipped', notWell: 'Late', focus: 'Exams' }) }),
+    ]
+
+    it('prefills the answers and links to the saved note', () => {
+      usePagesStore.setState({ pages: pages() })
+      show()
+      expect(screen.getByLabelText('What went well?')).toHaveValue('Shipped')
+      expect(screen.getByLabelText("What didn't?")).toHaveValue('Late')
+      expect(screen.getByLabelText('What is the focus next week?')).toHaveValue('Exams')
+      expect(screen.getByText('Saved review for this week')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Open note' })).toHaveAttribute('href', '/page/n1')
+    })
+
+    it('shows no saved line without a note', () => {
+      show()
+      expect(screen.queryByText('Saved review for this week')).toBeNull()
+    })
+
+    it('a note arriving late fills untouched answers', async () => {
+      usePagesStore.setState({ loaded: false, pages: [] })
+      show()
+      await act(async () => { usePagesStore.setState({ loaded: true, pages: pages() }) })
+      expect(screen.getByLabelText('What went well?')).toHaveValue('Shipped')
+    })
+
+    it('a note arriving late does not overwrite typed text', async () => {
+      usePagesStore.setState({ loaded: false, pages: [] })
+      show()
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.type(screen.getByLabelText('What went well?'), 'Mine')
+      await act(async () => { usePagesStore.setState({ loaded: true, pages: pages() }) })
+      expect(screen.getByLabelText('What went well?')).toHaveValue('Mine')
+      expect(screen.getByLabelText("What didn't?")).toHaveValue('')
+    })
   })
 })

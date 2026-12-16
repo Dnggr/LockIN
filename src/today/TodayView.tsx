@@ -40,7 +40,13 @@ function TodayTasks({ today }: { today: DateStr }) {
   const list = useMemo(() => bucket(tasks, today).today, [tasks, today])
   // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
   const final = serverSynced || (tasks.length > 0 && !isOnline())
-  if (list.length === 0) return final ? <p className="text-sm text-neutral-500">No tasks</p> : null
+  if (list.length === 0) {
+    return final ? (
+      <p className="text-sm text-neutral-500">
+        Nothing due today. <Link to="/tasks" className="underline">Open Tasks</Link>
+      </p>
+    ) : null
+  }
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {list.map((t) => <TaskRow key={t.id} task={t} today={today} href={`/tasks/${t.id}?tab=today`} />)}

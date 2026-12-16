@@ -73,6 +73,36 @@ describe('OjtLog', () => {
     expect(perDay.getByText('9.50 h')).toBeTruthy()
   })
 
+  it('shows progress toward the target, capped at 100', () => {
+    const e = (id: string, h: number): HoursEntry => ({ id, logId: 'l1', date: '2026-12-14', timeIn: '08:00', timeOut: `${8 + h}:00`.padStart(5, '0'), breakMin: 0, work: '', createdAt: 1, deletedAt: null })
+    useHoursStore.setState({ entries: [e('a', 9), e('b', 9)] })
+    const { rerender } = render(<OjtLog />)
+    const bar = screen.getByRole('progressbar', { name: 'OJT progress' })
+    expect(bar).toHaveAttribute('aria-valuenow', '3')
+    expect(bar).toHaveAttribute('aria-valuemin', '0')
+    expect(bar).toHaveAttribute('aria-valuemax', '100')
+    expect(screen.getByText('3% of 486 h')).toBeTruthy()
+    useHoursStore.setState({ logs: [{ ...log, targetHours: 10 }] })
+    rerender(<OjtLog />)
+    expect(screen.getByRole('progressbar', { name: 'OJT progress' })).toHaveAttribute('aria-valuenow', '100')
+    expect(screen.getByText('100% of 10 h')).toBeTruthy()
+  })
+
+  it('groups entries under one date header with the summed hours', () => {
+    const e = (id: string, date: string, tin: string, tout: string, work: string): HoursEntry => ({ id, logId: 'l1', date, timeIn: tin, timeOut: tout, breakMin: 0, work, createdAt: 1, deletedAt: null })
+    useHoursStore.setState({ entries: [e('a', '2026-12-15', '08:00', '12:00', 'Morning'), e('b', '2026-12-15', '13:00', '17:00', 'Afternoon'), e('c', '2026-12-14', '08:00', '10:00', '')] })
+    render(<OjtLog />)
+    const list = within(screen.getByRole('region', { name: 'Hours per day' }))
+    expect(list.getAllByText('Tue, Dec 15')).toHaveLength(1)
+    expect(list.getByText('8.00 h')).toBeTruthy()
+    expect(list.getByText('Mon, Dec 14')).toBeTruthy()
+    expect(list.getByText('Morning')).toBeTruthy()
+    expect(list.getAllByRole('button', { name: /^Edit entry/ })).toHaveLength(3)
+    expect(list.getAllByRole('button', { name: /^Delete entry/ })).toHaveLength(3)
+    const text = screen.getByRole('region', { name: 'Hours per day' }).textContent!
+    expect(text.indexOf('Tue, Dec 15')).toBeLessThan(text.indexOf('Mon, Dec 14'))
+  })
+
   it('rejects a break over 600', async () => {
     render(<OjtLog />)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

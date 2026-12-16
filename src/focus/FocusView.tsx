@@ -6,7 +6,7 @@ import { useTimerStore } from './timerStore'
 export function FocusView() {
   const { timer, now } = useTimer()
   return (
-    <div className="mx-auto max-w-xl space-y-6 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Focus</h1>
       <button
         type="button"

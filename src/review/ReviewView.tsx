@@ -10,7 +10,7 @@ import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
 import { weekStats, type WeekStats } from './reviewModel'
 import type { DateStr } from '../tasks/dates'
-import { findReviewNote, rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
+import { findReviewNote, parseAnswers, rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
 
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800'
 const area = 'mt-1 block min-h-20 w-full rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
@@ -47,13 +47,17 @@ export function ReviewView() {
 function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
   const navigate = useNavigate()
   const pagesLoaded = usePagesStore((s) => s.loaded)
-  const [answers, setAnswers] = useState<ReviewAnswers>({ well: '', notWell: '', focus: '' })
+  const pages = usePagesStore((s) => s.pages)
+  const note = findReviewNote(pages, stats)
+  // Until the user types, the answers follow the saved note (it may arrive after mount); typing takes over.
+  const [typed, setTyped] = useState<ReviewAnswers | null>(null)
+  const answers: ReviewAnswers = typed ?? (note && parseAnswers(note.content)) ?? { well: '', notWell: '', focus: '' }
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const lines = statLines(stats)
   const go = (d: string) => navigate(`/review/${d}`)
-  const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => { setSaved(null); setAnswers({ ...answers, [k]: e.target.value }) }
+  const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => { setSaved(null); setTyped({ ...answers, [k]: e.target.value }) }
 
   const write = () => {
     setConfirming(false)
@@ -66,13 +70,18 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-6 py-8">
+    <div className="mx-auto max-w-3xl space-y-5 px-6 py-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">Weekly review</h1>
         <span className="text-neutral-500">{rangeLabel(stats.start, stats.end)}</span>
         <button type="button" className={btn} onClick={() => go(addDays(stats.start, -7))}>Previous week</button>
         <button type="button" className={btn} disabled={stats.end >= today} onClick={() => go(addDays(stats.start, 7))}>Next week</button>
       </div>
+      {note && (
+        <p className="text-sm text-neutral-500">
+          <span>Saved review for this week</span> · <Link className="underline" to={`/page/${note.id}`}>Open note</Link>
+        </p>
+      )}
       <List title="Tasks and focus" items={lines.tasks} />
       <List title="Health" items={lines.health} />
       <List title="Streaks" items={lines.streaks} />
