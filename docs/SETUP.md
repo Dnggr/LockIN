@@ -79,7 +79,7 @@ replaces the old one cleanly (`apt` skips a package with the same version).
 ## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-1.0.0-amd64.deb
+sudo apt install ./release/LockIN-1.0.1-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
 
