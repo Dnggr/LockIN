@@ -11,6 +11,7 @@ VERSION="$(node -p "require('./package.json').version")"
 DEB="LockIN-${VERSION}-amd64.deb"
 [ -f "release/${DEB}" ] || { echo "FAIL: release/${DEB} not found; run npm run dist:linux" >&2; exit 1; }
 
+command -v ss >/dev/null 2>&1 || { echo "ss not found. Install iproute2." >&2; exit 1; }
 if ss -ltn | awk '{print $4}' | grep -Eq "[:.]${CDP_PORT}\$"; then
   echo "Port ${CDP_PORT} is in use. Close the program using it or set CDP_PORT." >&2
   exit 1

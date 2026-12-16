@@ -43,6 +43,12 @@ describe('signOutAndClear', () => {
     expect(localStorage.getItem('lockin.theme')).toBe('dark')
   })
 
+  it('clears the Sunday auto-open key so the next account gets its own', async () => {
+    localStorage.setItem('lockin.review.autoOpened', '2026-12-20')
+    await signOutAndClear({ reload: () => {} })
+    expect(localStorage.getItem('lockin.review.autoOpened')).toBeNull()
+  })
+
   describe('failures', () => {
     beforeEach(() => {
       fail.clear = false

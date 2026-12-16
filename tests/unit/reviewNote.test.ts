@@ -58,6 +58,32 @@ describe('reviewNote', () => {
     expect(findReviewNote([page('r', { title: 'Weekly reviews', deletedAt: 5 }), page('w', { title, parentId: 'r' })], stats)).toBeNull()
   })
 
+  describe('duplicate roots', () => {
+    const dupes = (): Page[] => [
+      page('rB', { title: 'Weekly reviews', order: 5000 }),
+      page('rA', { title: 'Weekly reviews', order: 5000 }),
+      page('rOld', { title: 'Weekly reviews', order: 1000 }),
+    ]
+    it('findReviewNote looks under every root', () => {
+      const pages = [...dupes(), page('w', { title, parentId: 'rB' })]
+      expect(findReviewNote(pages, stats)?.id).toBe('w')
+    })
+    it('saveReview overwrites a note under any root and creates nothing', () => {
+      const pages = [...dupes(), page('w', { title, parentId: 'rB' })]
+      expect(saveReview(ctx, pages, stats, answers)).toBe('w')
+      expect(createPage).not.toHaveBeenCalled()
+    })
+    it('a new note goes under the oldest root (Page has no createdAt, so the smallest order), ties by id, and no root is created', () => {
+      vi.mocked(createPage).mockReset().mockReturnValueOnce('childId')
+      expect(saveReview(ctx, dupes(), stats, answers)).toBe('childId')
+      expect(createPage).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(createPage).mock.calls[0][1]).toMatchObject({ parentId: 'rOld', title })
+      vi.mocked(createPage).mockReset().mockReturnValueOnce('c2')
+      saveReview(ctx, dupes().filter((p) => p.id !== 'rOld'), stats, answers)
+      expect(vi.mocked(createPage).mock.calls[0][1]).toMatchObject({ parentId: 'rA' })
+    })
+  })
+
   it('parseAnswers round-trips reviewContent, including multi-line and empty answers', () => {
     for (const a of [answers, { well: 'a\nb', notWell: '', focus: 'x\ny\nz' }, { well: '', notWell: '', focus: '' }])
       expect(parseAnswers(reviewContent(stats, a))).toEqual(a)

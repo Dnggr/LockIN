@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router'
 import { usePagesStore } from '../notes/pagesStore'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
+import { AUTO_OPEN_KEY } from './autoOpenKey'
 
-export const AUTO_OPEN_KEY = 'lockin.review.autoOpened'
+export { AUTO_OPEN_KEY }
 
 /** R6: on the first launch of a Sunday on this device, once the stores have loaded, open /review once. */
 export function useSundayAutoOpen(): void {

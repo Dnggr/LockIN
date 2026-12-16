@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate'
+import { strToU8, zip } from 'fflate'
 import { collection, getDocs, Timestamp, type DocumentData } from 'firebase/firestore'
 import type { Page } from '../notes/pageModel'
 import type { RepoCtx } from '../sync/collectionSync'
@@ -59,5 +59,6 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
   for (const [id, path] of notePaths(pages)) {
     files[path] = strToU8(toMarkdown(pages.find((p) => p.id === id)?.content ?? '', tasksDone))
   }
-  return zipSync(files)
+  // Async (worker threads in the browser): a big account must not freeze the window.
+  return new Promise((resolve, reject) => zip(files, (err, out) => (err ? reject(err) : resolve(out))))
 }

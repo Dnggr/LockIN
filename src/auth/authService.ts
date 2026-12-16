@@ -12,6 +12,7 @@ import { clearIndexedDbPersistence, terminate } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from '../firebase/app'
 import { getPlatform } from '../platform'
+import { AUTO_OPEN_KEY } from '../review/autoOpenKey'
 import { flushAll, waitForLocalCommit } from '../sync/index'
 
 export async function signUpEmail(email: string, password: string): Promise<void> {
@@ -53,6 +54,7 @@ export async function signOutAndClear(
     if (key.startsWith('lockin.cursor.')) localStorage.removeItem(key)
   }
   localStorage.removeItem('lockin.timer')
+  localStorage.removeItem(AUTO_OPEN_KEY)
   try {
     await signOut(auth)
   } catch (err) {

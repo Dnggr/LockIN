@@ -141,6 +141,26 @@ describe('purging an OJT log', () => {
   })
 })
 
+describe('purging a big OJT log', () => {
+  it('tombstones it in chunks over several runs, the log last', { timeout: 120000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-big'), true)
+    await seed(d, 'hoursLogs', 'big', ago(40))
+    // Live entries: trashing them gives a fresh syncedAt, so only the log's own chunking can purge them.
+    for (let i = 0; i < 150; i++) await setDoc(doc(d.db, 'users', d.uid, 'hoursEntries', `e${i}`), { logId: 'big', deletedAt: null })
+
+    const first = await purgeExpired(d.ctx, NOW)
+    expect(first).toBeLessThanOrEqual(100)
+    expect(await exists(d, ['hoursLogs', 'big'])).toBe(true) // entries remain, so the log stays
+
+    await purgeExpired(d.ctx, NOW)
+    expect(await exists(d, ['hoursLogs', 'big'])).toBe(false)
+    expect(await tombstone(d, ['hoursLogs', 'big'])).toEqual(['purgedAt', 'syncedAt', 'updatedAt'])
+    expect(await live(d, 'hoursEntries')).toBe(0)
+    expect(await count(d, 'hoursEntries')).toBe(150)
+    expect(await purgeExpired(d.ctx, NOW)).toBe(0)
+  })
+})
+
 describe('tombstones', () => {
   it('a tombstone is never purged twice and a restore cannot revive it', { timeout: 30000 }, async () => {
     const d = await openDevice(uniqueEmail('purge-tomb'), true)

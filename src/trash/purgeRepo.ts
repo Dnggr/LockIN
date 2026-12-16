@@ -50,16 +50,11 @@ async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
 }
 
 /**
- * A purged OJT log takes its entries with it, so none lives on as an orphan. The rules only let a tombstone
- * replace a trashed doc, so live entries are first trashed with the log's deletedAt (a failure here leaves
- * them trashed, and the normal purge takes them later). Returns the entries' tombstones, then call remove().
+ * A purged OJT log takes its entries with it, so none lives on as an orphan. The entries are read ONCE; the
+ * rules only let a tombstone replace a trashed doc, so the live ones are first trashed with the log's deletedAt
+ * (a failure here leaves them trashed, and the normal purge takes them later). Returns the refs of that one read.
  */
-async function logEntryRefs(ctx: RepoCtx, logId: string): Promise<DocumentReference[]> {
-  const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
-  return snap.docs.map((d) => d.ref)
-}
-
-async function trashLiveEntries(ctx: RepoCtx, logId: string, deletedAt: number): Promise<void> {
+async function trashLogEntries(ctx: RepoCtx, logId: string, deletedAt: number): Promise<DocumentReference[]> {
   const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
   const live = snap.docs.filter((d) => typeof d.get('deletedAt') !== 'number')
   for (let i = 0; i < live.length; i += 400) {
@@ -67,6 +62,7 @@ async function trashLiveEntries(ctx: RepoCtx, logId: string, deletedAt: number):
     for (const d of live.slice(i, i + 400)) batch.set(d.ref, { deletedAt, updatedAt: Date.now(), syncedAt: serverTimestamp() }, { merge: true })
     await batch.commit()
   }
+  return snap.docs.map((d) => d.ref)
 }
 
 /**
@@ -82,12 +78,21 @@ export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): 
     for (const d of snap.docs) {
       // Re-checked on the data: the query alone must never be the only guard for a permanent delete.
       if (!isExpired(d, cutoff)) continue
-      const refs =
-        kind === 'pages' ? await pageRefs(ctx, d.id)
-        : kind === 'hoursLogs' ? [...(await logEntryRefs(ctx, d.id)).map((ref) => ({ ref, tombstone: true })), { ref: d.ref, tombstone: true }]
-        : [{ ref: d.ref, tombstone: true }]
+      if (kind === 'hoursLogs') {
+        // A big log goes in chunks: its entries first (up to the room left), the log itself only once none remain.
+        const entries = await trashLogEntries(ctx, d.id, d.get('deletedAt') as number)
+        const room = cap - deleted
+        const take = entries.slice(0, room)
+        const refs: Removal[] = take.map((ref) => ({ ref, tombstone: true }))
+        if (take.length === entries.length && refs.length < room) refs.push({ ref: d.ref, tombstone: true })
+        if (refs.length === 0) continue
+        await remove(ctx, refs, now)
+        deleted += refs.length
+        if (deleted >= cap) break
+        continue
+      }
+      const refs: Removal[] = kind === 'pages' ? await pageRefs(ctx, d.id) : [{ ref: d.ref, tombstone: true }]
       if (deleted + refs.length > cap) continue
-      if (kind === 'hoursLogs') await trashLiveEntries(ctx, d.id, d.get('deletedAt') as number)
       await remove(ctx, refs, now)
       deleted += refs.length
       if (deleted >= cap) break
