@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { usePagesStore } from './pagesStore'
 import { searchPages, type SearchHit } from './searchModel'
+import { useNewRootPage } from './PageTree'
+import { filterActions, type PaletteAction } from '../ui/paletteActions'
 
-const RECENT = 8
+type Item =
+  | { kind: 'action'; id: string; action: PaletteAction }
+  | { kind: 'note'; id: string; hit: SearchHit }
 
-export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean; onClose(): void; onShowShortcuts?(): void }) {
   const pages = usePagesStore((s) => s.pages)
   const ready = usePagesStore((s) => s.loaded && s.serverSynced)
   const navigate = useNavigate()
+  const newNote = useNewRootPage()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -26,18 +31,18 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
     }
   }, [open])
 
-  const hits: SearchHit[] = useMemo(() => {
-    if (!open) return []
-    if (query.trim()) return searchPages(pages, query)
-    return pages
-      .filter((p) => p.deletedAt === null)
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, RECENT)
-      .map((p) => ({ id: p.id, title: p.title, snippet: '', titleMatch: true }))
-  }, [open, pages, query])
+  const noteHits: SearchHit[] = useMemo(() => (open && query.trim() ? searchPages(pages, query) : []), [open, pages, query])
+  const actions = useMemo(() => (open ? filterActions(query) : []), [open, query])
+  const items: Item[] = useMemo(
+    () => [
+      ...actions.map((a): Item => ({ kind: 'action', id: `action-${a.id}`, action: a })),
+      ...noteHits.map((h): Item => ({ kind: 'note', id: h.id, hit: h })),
+    ],
+    [actions, noteHits],
+  )
 
-  const active = Math.min(selected, Math.max(hits.length - 1, 0))
-  const activeId = hits[active] ? `search-opt-${hits[active].id}` : undefined
+  const active = Math.min(selected, Math.max(items.length - 1, 0))
+  const activeId = items[active] ? `search-opt-${items[active].id}` : undefined
   useEffect(() => {
     if (!activeId) return
     const el = document.getElementById(activeId)
@@ -46,10 +51,17 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
 
   if (!open) return null
 
-  const choose = (hit: SearchHit | undefined) => {
-    if (!hit) return
+  const choose = (item: Item | undefined) => {
+    if (!item) return
+    // The destination takes focus (a note, the Add a task box); do not hand it back to the opener.
+    returnTo.current = null
     onClose()
-    navigate(`/page/${hit.id}`)
+    if (item.kind === 'note') return void navigate(`/page/${item.hit.id}`)
+    item.action.run({
+      navigate: (path, state) => navigate(path, state === undefined ? undefined : { state }),
+      newNote,
+      showShortcuts: () => onShowShortcuts?.(),
+    })
   }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -57,14 +69,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
       onClose()
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setSelected(Math.min(active + 1, hits.length - 1))
+      setSelected(Math.min(active + 1, items.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setSelected(Math.max(active - 1, 0))
     } else if (e.key === 'Enter') {
       if (e.nativeEvent.isComposing) return
       e.preventDefault()
-      choose(hits[active])
+      choose(items[active])
     }
   }
 
@@ -84,31 +96,43 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
           ref={inputRef}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setSelected(0) }}
-          placeholder="Search notes"
-          aria-label="Search notes"
+          placeholder="Search notes or type a command"
+          aria-label="Search notes or type a command"
           role="combobox"
-          aria-expanded={hits.length > 0}
-          aria-controls={hits.length > 0 ? 'search-results' : undefined}
+          aria-expanded={items.length > 0}
+          aria-controls={items.length > 0 ? 'search-results' : undefined}
           aria-activedescendant={activeId}
           className="w-full border-b border-neutral-200 bg-transparent px-4 py-3 text-base outline-none dark:border-neutral-700"
         />
-        {hits.length === 0 ? (
+        {items.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-neutral-500">{ready ? 'No matching notes' : 'Loading notes…'}</p>
         ) : (
           <ul id="search-results" role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto p-1">
-            {hits.map((hit, i) => (
-              <li
-                key={hit.id}
-                id={`search-opt-${hit.id}`}
-                role="option"
-                aria-selected={i === active}
-                onMouseMove={() => setSelected(i)}
-                onClick={() => choose(hit)}
-                className={`cursor-pointer rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
-              >
-                <div className="truncate text-sm font-medium">{hit.title || 'Untitled'}</div>
-                {hit.snippet && <div className="truncate text-xs text-neutral-500">{hit.snippet}</div>}
-              </li>
+            {items.map((item, i) => (
+              <Fragment key={item.id}>
+                {(i === 0 || items[i - 1].kind !== item.kind) && (
+                  <li role="presentation" className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
+                    {item.kind === 'action' ? 'Actions' : 'Notes'}
+                  </li>
+                )}
+                <li
+                  id={`search-opt-${item.id}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseMove={() => setSelected(i)}
+                  onClick={() => choose(item)}
+                  className={`cursor-pointer rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
+                >
+                  {item.kind === 'action' ? (
+                    <div className="truncate text-sm">{item.action.label}</div>
+                  ) : (
+                    <>
+                      <div className="truncate text-sm font-medium">{item.hit.title || 'Untitled'}</div>
+                      {item.hit.snippet && <div className="truncate text-xs text-neutral-500">{item.hit.snippet}</div>}
+                    </>
+                  )}
+                </li>
+              </Fragment>
             ))}
           </ul>
         )}

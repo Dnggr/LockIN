@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
@@ -19,6 +19,8 @@ import { ReviewView } from '../review/ReviewView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { TemplatesView } from '../templates/TemplatesView'
 import { SettingsView } from './SettingsView'
+import { ShortcutsSheet } from '../ui/ShortcutsSheet'
+import { createShortcutHandler } from '../ui/shortcuts'
 
 function Badge() {
   const status = useSyncStatus(syncTracker)
@@ -121,12 +123,31 @@ export function AppShell() {
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
   const [searchOpen, setSearchOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const navigate = useNavigate()
+  const newNote = useNewRootPage()
+  // The shortcut listener is registered once; it reads the latest callbacks from here.
+  const live = useRef({ navigate, newNote })
+  live.current = { navigate, newNote }
+  useEffect(() => {
+    const h = createShortcutHandler({
+      go: (path) => live.current.navigate(path),
+      newNote: () => live.current.newNote(),
+      showHelp: () => setHelpOpen(true),
+    })
+    window.addEventListener('keydown', h.handle)
+    return () => {
+      window.removeEventListener('keydown', h.handle)
+      h.dispose()
+    }
+  }, [])
   useEffect(() => {
     // Capture phase on window, so it also fires while the editor has focus.
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault()
         e.stopPropagation()
+        setHelpOpen(false)
         setSearchOpen(true)
       }
     }
@@ -205,7 +226,8 @@ export function AppShell() {
         <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
         <NavLink to="/more" className={barItem}>More</NavLink>
       </nav>
-      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onShowShortcuts={() => setHelpOpen(true)} />
+      <ShortcutsSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )
 }

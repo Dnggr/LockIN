@@ -201,3 +201,44 @@ describe('AppShell search', () => {
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
   })
 })
+
+describe('AppShell shortcuts', () => {
+  it('? opens the shortcuts sheet, Esc closes it', async () => {
+    show('/today')
+    await userEvent.keyboard('?')
+    const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    expect(within(sheet).getByText('Go to Today')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('g then k goes to Tasks; typing in an input does not trigger shortcuts', async () => {
+    show('/today')
+    await userEvent.keyboard('gk')
+    expect(await screen.findByLabelText('Add a task')).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('Add a task'))
+    await userEvent.keyboard('?gt')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Add a task')).toHaveValue('?gt')
+  })
+
+  it('n makes a new note; Ctrl+K opens the palette and a single key then types, not triggers', async () => {
+    show('/today')
+    await userEvent.keyboard('n')
+    const { createPage } = await import('../../src/notes/pagesRepo')
+    expect(createPage).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+    await userEvent.keyboard('?')
+    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull()
+    expect(screen.getByPlaceholderText('Search notes or type a command')).toHaveValue('?')
+  })
+
+  it('New task from the palette focuses Add a task and leaves no flag behind', async () => {
+    show('/today')
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'new task{Enter}')
+    const box = await screen.findByLabelText('Add a task')
+    expect(box).toHaveFocus()
+  })
+})

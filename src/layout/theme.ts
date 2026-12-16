@@ -35,3 +35,8 @@ export function initTheme(): () => void {
   q.addEventListener('change', onChange)
   return () => q.removeEventListener('change', onChange)
 }
+
+/** Flips what is on screen: dark to light, light to dark (`system` flips to the opposite of what it shows now). */
+export function toggleTheme(): void {
+  applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')
+}

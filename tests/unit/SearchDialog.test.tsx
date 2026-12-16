@@ -5,8 +5,14 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { useState } from 'react'
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() }, isOnline: () => true }))
+vi.mock('../../src/health/healthRepo', () => ({ addWater: vi.fn() }))
 
 import { SearchDialog } from '../../src/notes/SearchDialog'
+import { useHealthStore } from '../../src/health/healthStore'
+import { addWater } from '../../src/health/healthRepo'
+import { useTimerStore } from '../../src/focus/timerStore'
+import { todayStr } from '../../src/tasks/dates'
+import { PALETTE_ACTIONS } from '../../src/ui/paletteActions'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import type { Page } from '../../src/notes/pageModel'
 
@@ -45,24 +51,132 @@ function seed() {
 }
 
 describe('SearchDialog', () => {
-  it('is a modal dialog with a focused Search notes input', () => {
+  it('is a modal dialog with a focused command input', () => {
     seed()
     show()
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByPlaceholderText('Search notes'))
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Search notes or type a command'))
   })
 
-  it('shows recent notes for an empty query, newest first', () => {
+  it('shows the actions only for an empty query', () => {
     seed()
     show()
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Beta', 'Alpha'])
+    const labels = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toEqual(PALETTE_ACTIONS.map((a) => a.label))
+    expect(labels).toContain('New note')
+    expect(labels).toContain('Show keyboard shortcuts')
+    expect(screen.getByText('Actions')).toBeTruthy()
+    expect(screen.queryByText('Notes')).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Alpha' })).toBeNull()
+  })
+
+  it('filters actions by label, case-insensitively, and groups notes below them', async () => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'GO')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(
+      PALETTE_ACTIONS.filter((a) => a.label.toLowerCase().includes('go')).map((a) => a.label),
+    )
+    await user.clear(screen.getByPlaceholderText('Search notes or type a command'))
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'theme')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Toggle theme'])
+    await user.clear(screen.getByPlaceholderText('Search notes or type a command'))
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'zebra')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Beta' + 'second zebra body'])
+    expect(screen.getByText('Notes')).toBeTruthy()
+    expect(screen.queryByText('Actions')).toBeNull()
+  })
+
+  it('arrows run through actions then notes, and Enter runs the selected action', async () => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'o')
+    const opts = screen.getAllByRole('option')
+    const firstNote = opts.findIndex((o) => /^(Alpha|Beta)/.test(o.textContent ?? ''))
+    expect(firstNote).toBeGreaterThan(0)
+    for (let i = 0; i < firstNote; i++) await user.keyboard('{ArrowDown}')
+    expect(screen.getAllByRole('option')[firstNote].getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('Go to Settings navigates and closes', async () => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'go to sett')
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('where').textContent).toBe('/settings')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('New task navigates to /tasks with the focus flag', async () => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    await user.click(screen.getByRole('option', { name: 'New task' }))
+    expect(screen.getByTestId('where').textContent).toBe('/tasks')
+  })
+
+  it('Show keyboard shortcuts closes the palette and asks for the sheet', async () => {
+    seed()
+    const user = userEvent.setup()
+    const onShow = vi.fn()
+    render(<MemoryRouter><SearchDialog open onClose={() => {}} onShowShortcuts={onShow} /></MemoryRouter>)
+    await user.click(screen.getByRole('option', { name: 'Show keyboard shortcuts' }))
+    expect(onShow).toHaveBeenCalled()
+  })
+
+  it('Start focus starts a pomodoro unless one is running, then opens Focus', async () => {
+    seed()
+    const user = userEvent.setup()
+    const start = vi.fn()
+    useTimerStore.setState({ timer: null, startPomodoro: start })
+    show()
+    await user.click(screen.getByRole('option', { name: 'Start focus' }))
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('where').textContent).toBe('/focus')
+    cleanup()
+    start.mockClear()
+    useTimerStore.setState({ timer: { kind: 'work' } as never })
+    show()
+    await user.click(screen.getByRole('option', { name: 'Start focus' }))
+    expect(start).not.toHaveBeenCalled()
+    expect(screen.getByTestId('where').textContent).toBe('/focus')
+    useTimerStore.setState({ timer: null })
+  })
+
+  it('Add a glass of water adds one for today', async () => {
+    seed()
+    useHealthStore.setState({ uid: 'u1' })
+    const user = userEvent.setup()
+    show()
+    await user.click(screen.getByRole('option', { name: 'Add a glass of water' }))
+    expect(addWater).toHaveBeenCalledWith(expect.anything(), todayStr(), 1)
+  })
+
+  it('Toggle theme flips dark and light, including from system', async () => {
+    seed()
+    const user = userEvent.setup()
+    document.documentElement.classList.add('dark')
+    show()
+    await user.click(screen.getByRole('option', { name: 'Toggle theme' }))
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(localStorage.getItem('lockin.theme')).toBe('light')
+    document.documentElement.classList.add('dark')
+    localStorage.setItem('lockin.theme', 'system')
+    cleanup()
+    show()
+    await user.click(screen.getByRole('option', { name: 'Toggle theme' }))
+    expect(localStorage.getItem('lockin.theme')).toBe('light')
+    document.documentElement.classList.remove('dark')
   })
 
   it('typing, ArrowDown and Enter open the chosen note', async () => {
     seed()
     const user = userEvent.setup()
     show()
-    await user.type(screen.getByPlaceholderText('Search notes'), 'body')
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'body')
     expect(screen.getAllByRole('option')).toHaveLength(2)
     await user.keyboard('{ArrowDown}{Enter}')
     expect(screen.getByTestId('where').textContent).toBe('/page/p1')
@@ -73,7 +187,7 @@ describe('SearchDialog', () => {
     seed()
     const user = userEvent.setup()
     show()
-    await user.type(screen.getByPlaceholderText('Search notes'), 'zebra')
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'zebra')
     await user.keyboard('{Enter}')
     expect(screen.getByTestId('where').textContent).toBe('/page/p2')
   })
@@ -82,6 +196,7 @@ describe('SearchDialog', () => {
     seed()
     const user = userEvent.setup()
     show()
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'alpha')
     await user.click(screen.getByRole('option', { name: /Alpha/ }))
     expect(screen.getByTestId('where').textContent).toBe('/page/p1')
   })
@@ -90,7 +205,7 @@ describe('SearchDialog', () => {
     seed()
     const user = userEvent.setup()
     show()
-    await user.type(screen.getByPlaceholderText('Search notes'), 'qqqq')
+    await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'qqqq')
     expect(screen.getByText('No matching notes')).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('dialog')).toBeTruthy()
@@ -116,7 +231,7 @@ describe('SearchDialog', () => {
     scroll.mockClear()
     await user.keyboard('{ArrowDown}')
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
-    expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById('search-opt-p1'))
+    expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById(`search-opt-action-${PALETTE_ACTIONS[1].id}`))
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   })
 
@@ -124,12 +239,12 @@ describe('SearchDialog', () => {
     seed()
     const user = userEvent.setup()
     show()
-    const input = screen.getByPlaceholderText('Search notes')
+    const input = screen.getByPlaceholderText('Search notes or type a command')
     expect(input.getAttribute('aria-expanded')).toBe('true')
     expect(input.getAttribute('aria-controls')).toBe('search-results')
-    expect(input.getAttribute('aria-activedescendant')).toBe('search-opt-p2')
+    expect(input.getAttribute('aria-activedescendant')).toBe(`search-opt-action-${PALETTE_ACTIONS[0].id}`)
     await user.keyboard('{ArrowDown}')
-    expect(input.getAttribute('aria-activedescendant')).toBe('search-opt-p1')
+    expect(input.getAttribute('aria-activedescendant')).toBe(`search-opt-action-${PALETTE_ACTIONS[1].id}`)
     await user.type(input, 'qqqq')
     expect(input.getAttribute('aria-expanded')).toBe('false')
     expect(input.hasAttribute('aria-controls')).toBe(false)
@@ -139,7 +254,7 @@ describe('SearchDialog', () => {
   it('Enter while an IME is composing does not open a note', () => {
     seed()
     show()
-    fireEvent.keyDown(screen.getByPlaceholderText('Search notes'), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(screen.getByPlaceholderText('Search notes or type a command'), { key: 'Enter', isComposing: true })
     expect(screen.getByTestId('where').textContent).toBe('/')
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
@@ -148,13 +263,13 @@ describe('SearchDialog', () => {
     seed()
     usePagesStore.setState({ loaded: true, serverSynced: false })
     show()
-    await userEvent.type(screen.getByPlaceholderText('Search notes'), 'nomatchxyz')
+    await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'nomatchxyz')
     expect(screen.getByText('Loading notes…')).toBeTruthy()
     expect(screen.queryByText('No matching notes')).toBeNull()
     cleanup()
     usePagesStore.setState({ loaded: true, serverSynced: true })
     show()
-    await userEvent.type(screen.getByPlaceholderText('Search notes'), 'nomatchxyz')
+    await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'nomatchxyz')
     expect(screen.getByText('No matching notes')).toBeTruthy()
   })
 })

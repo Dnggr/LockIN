@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isOnline } from '../sync/index'
 import { tabKeys } from '../ui/tabKeys'
 import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
@@ -25,6 +25,16 @@ export function tabFrom(value: string | null): TabId {
 
 export function TasksView() {
   const { id } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const addRef = useRef<HTMLInputElement>(null)
+  // The palette's New task: focus the box, then drop the flag so a reload or Back does not repeat it.
+  const focusAdd = (location.state as { focusAdd?: boolean } | null)?.focusAdd === true
+  useEffect(() => {
+    if (!focusAdd) return
+    addRef.current?.focus()
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [focusAdd, navigate, location.pathname, location.search])
   const [search, setSearch] = useSearchParams()
   const tab = tabFrom(search.get('tab'))
   const today = useToday()
@@ -101,6 +111,7 @@ export function TasksView() {
         <div className="mx-auto max-w-3xl px-6 py-8">
           <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
           <input
+            ref={addRef}
             aria-label="Add a task"
             placeholder="Add a task"
             value={draft}
