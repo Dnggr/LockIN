@@ -7,6 +7,7 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { syncTracker } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
 import { estimateRatio, learningMessage } from '../tasks/taskModel'
+import { DesktopSettings } from './DesktopSettings'
 import { applyTheme, getTheme, type Theme } from './theme'
 
 const field =
@@ -76,6 +77,7 @@ export function SettingsView() {
         <input className={field} value={device} onChange={(e) => setDevice(e.target.value)} onBlur={onDeviceBlur} />
         <span className="mt-1 block text-xs text-neutral-500">Shown on the history copies saved from this device.</span>
       </label>
+      {getPlatform() === 'electron' && <DesktopSettings />}
       {getPlatform() === 'electron' && (
         <button
           type="button"

@@ -10,6 +10,12 @@ interface ScheduleItem {
   route: string
 }
 
+/** Mirrors DesktopSettings in src/platform.ts. */
+interface DesktopSettings {
+  keepInTray: boolean
+  openAtLogin: boolean
+}
+
 /** Mirrors DesktopBridge in src/platform.ts. */
 interface DesktopBridge {
   hostname: string
@@ -18,12 +24,24 @@ interface DesktopBridge {
   setReminders(items: ScheduleItem[]): void
   testNotification(): void
   onOpenRoute(cb: (route: string) => void): void
+  getDesktopSettings(): Promise<DesktopSettings>
+  setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
+  onHidden(cb: () => void): void
 }
 
 let beforeClose: (() => Promise<void>) | null = null
 let openRoute: ((route: string) => void) | null = null
+let hidden: (() => void) | null = null
+// A notification click can arrive before the app has signed in and registered its handler
+// (the window was just created): keep the route until then.
+let pendingRoute: string | null = null
 
-ipcRenderer.on('app:open-route', (_event, route: string) => openRoute?.(route))
+ipcRenderer.on('app:open-route', (_event, route: string) => {
+  if (openRoute) openRoute(route)
+  else pendingRoute = route
+})
+// Closed to the tray: the page stays loaded, so flush edits as when the app is hidden.
+ipcRenderer.on('app:hidden', () => hidden?.())
 
 ipcRenderer.on('app:before-close', async () => {
   try {
@@ -57,6 +75,20 @@ const bridge: DesktopBridge = {
   },
   onOpenRoute(cb) {
     openRoute = cb
+    if (pendingRoute !== null) {
+      const route = pendingRoute
+      pendingRoute = null
+      cb(route)
+    }
+  },
+  getDesktopSettings() {
+    return ipcRenderer.invoke('settings:get') as Promise<DesktopSettings>
+  },
+  setDesktopSettings(patch) {
+    return ipcRenderer.invoke('settings:set', patch) as Promise<DesktopSettings>
+  },
+  onHidden(cb) {
+    hidden = cb
   },
 }
 

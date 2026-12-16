@@ -9,6 +9,8 @@ files:
   - dist/**
   - dist-electron/**
   - package.json
+  # The tray icon, loaded at runtime from the app path.
+  - build/icon.png
   - "!node_modules/**"
 linux:
   target:

@@ -15,6 +15,8 @@ window.lockin?.onBeforeClose(async () => {
   flushAll()
   await waitForLocalCommit(db)
 })
+// Closing to the tray hides the window without a visibility change on every desktop: flush anyway.
+window.lockin?.onHidden(() => autosaver.appHidden())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

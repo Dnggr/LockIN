@@ -11,6 +11,12 @@ export interface ScheduleItem {
   route: string
 }
 
+/** Mirrors DesktopSettings in electron/desktopSettings.ts. */
+export interface DesktopSettings {
+  keepInTray: boolean
+  openAtLogin: boolean
+}
+
 export interface DesktopBridge {
   hostname: string
   googleSignIn(): Promise<{ idToken: string }>
@@ -18,6 +24,9 @@ export interface DesktopBridge {
   setReminders(items: ScheduleItem[]): void
   testNotification(): void
   onOpenRoute(cb: (route: string) => void): void
+  getDesktopSettings(): Promise<DesktopSettings>
+  setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
+  onHidden(cb: () => void): void
 }
 
 declare global {

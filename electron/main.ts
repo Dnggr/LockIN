@@ -1,10 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { hostname } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, net, Notification, powerMonitor, protocol, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, shell, Tray } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { isAppUrl, resolveAppFile } from './appUrls'
+import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings } from './desktopSettings'
 import { googleSignIn } from './googleAuth'
 import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
 
@@ -23,6 +24,11 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let mainWindow: BrowserWindow | null = null
+// Set by Quit (tray) and before-quit: the next window close really closes (R8).
+let quitting = false
+let keepInTray = true
+// Kept referenced, or the tray icon is garbage collected.
+let tray: Tray | null = null
 
 if (process.platform === 'win32') app.setAppUserModelId('com.lockin.app')
 
@@ -36,10 +42,16 @@ if (!app.requestSingleInstanceLock()) {
     void app.whenReady().then(showWindow)
   })
   app.whenReady().then(() => {
+    keepInTray = loadSettings().keepInTray
     serveDist()
     registerIpc()
-    createWindow()
+    createTray()
+    // Autostart passes --hidden: load the window without showing it, only when the tray can open it.
+    createWindow(!(keepInTray && tray && process.argv.includes('--hidden')))
     startReminders()
+  })
+  app.on('before-quit', () => {
+    quitting = true
   })
   app.on('window-all-closed', () => app.quit())
 }
@@ -72,11 +84,91 @@ function registerIpc(): void {
   ipcMain.on('reminders:test', (event) => {
     if (event.sender === mainWindow?.webContents) showNotification('LockIN', 'Reminders are working.')
   })
+  ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:set', (event, patch: Partial<DesktopSettings> | null) => {
+    if (event.sender !== mainWindow?.webContents) return getSettings()
+    if (typeof patch?.keepInTray === 'boolean') {
+      keepInTray = patch.keepInTray
+      try {
+        writeFileAtomic(settingsFile(), JSON.stringify({ keepInTray }))
+      } catch (err) {
+        console.error('Could not save desktop settings', err)
+      }
+    }
+    if (typeof patch?.openAtLogin === 'boolean') setOpenAtLogin(patch.openAtLogin)
+    return getSettings()
+  })
+}
+
+// Device settings (R10): close-to-tray in <userData>/desktop-settings.json, autostart read from the OS.
+function settingsFile(): string {
+  return path.join(app.getPath('userData'), 'desktop-settings.json')
+}
+
+function loadSettings(): { keepInTray: boolean } {
+  try {
+    return parseStoredSettings(readFileSync(settingsFile(), 'utf8'))
+  } catch {
+    return parseStoredSettings(null)
+  }
+}
+
+function getSettings(): DesktopSettings {
+  return { keepInTray, openAtLogin: getOpenAtLogin() }
+}
+
+function autostartFile(): string {
+  return path.join(app.getPath('home'), '.config', 'autostart', 'lockin.desktop')
+}
+
+function getOpenAtLogin(): boolean {
+  if (process.platform === 'linux') return existsSync(autostartFile())
+  return app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin
+}
+
+// R9: Linux uses an XDG autostart entry; Windows (and macOS) the OS login item.
+function setOpenAtLogin(on: boolean): void {
+  try {
+    if (process.platform !== 'linux') {
+      app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] })
+    } else if (on) {
+      mkdirSync(path.dirname(autostartFile()), { recursive: true })
+      writeFileAtomic(autostartFile(), autostartEntry(autostartExec(process.env, process.execPath)))
+    } else {
+      rmSync(autostartFile(), { force: true })
+    }
+  } catch (err) {
+    console.error('Could not change autostart', err)
+  }
+}
+
+// R8: a context menu, because tray clicks are unreliable on Linux.
+function createTray(): void {
+  try {
+    const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'))
+    tray = new Tray(icon.resize({ width: 24, height: 24 }))
+    tray.setToolTip('LockIN')
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Open LockIN', click: showWindow },
+        { label: 'Quit', click: quitApp },
+      ]),
+    )
+  } catch (err) {
+    console.error('Could not create the tray icon', err)
+  }
+}
+
+/** Quit runs the close handshake (pending edits flushed), then window-all-closed quits. */
+function quitApp(): void {
+  quitting = true
+  if (mainWindow) mainWindow.close()
+  else app.quit()
 }
 
 /** Shows, restores and focuses the window, creating it if needed (never two). */
 function showWindow(): void {
-  if (!mainWindow) return createWindow()
+  if (!mainWindow) return createWindow(true)
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -88,6 +180,7 @@ let reminders: ScheduleItem[] = []
 let fired: Record<string, number> = {}
 // Shown notifications are kept referenced, or their click handler can be garbage collected.
 const shownNotifications = new Set<Notification>()
+let warnedUnsupported = false
 
 function firedFile(): string {
   return path.join(app.getPath('userData'), 'reminders-fired.json')
@@ -111,7 +204,7 @@ function checkReminders(): void {
   for (const item of due) fired[item.id] = now
   fired = pruneFired(fired, now)
   try {
-    writeFileSync(firedFile(), JSON.stringify(fired))
+    writeFileAtomic(firedFile(), JSON.stringify(fired))
   } catch (err) {
     console.error('Could not save fired reminders', err)
   }
@@ -119,16 +212,29 @@ function checkReminders(): void {
 }
 
 function showNotification(title: string, body: string, route?: string): void {
-  if (!Notification.isSupported()) return
+  if (!Notification.isSupported()) {
+    if (!warnedUnsupported) console.warn('Notifications are not supported here; reminders are not shown.')
+    warnedUnsupported = true
+    return
+  }
   const n = new Notification({ title, body })
   shownNotifications.add(n)
   n.on('click', () => {
     shownNotifications.delete(n)
-    showWindow()
-    if (route) mainWindow?.webContents.send('app:open-route', route)
+    if (route) openRoute(route)
+    else showWindow()
   })
   n.on('close', () => shownNotifications.delete(n))
   n.show()
+}
+
+/** Shows the window and opens the route, after the page has loaded if the window was just created. */
+function openRoute(route: string): void {
+  showWindow()
+  const contents = mainWindow?.webContents
+  if (!contents) return
+  if (contents.isLoading()) contents.once('did-finish-load', () => contents.send('app:open-route', route))
+  else contents.send('app:open-route', route)
 }
 
 function isScheduleItem(x: unknown): x is ScheduleItem {
@@ -143,10 +249,11 @@ function openInBrowser(url: string): void {
   if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
 }
 
-function createWindow(): void {
+function createWindow(show = true): void {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    show,
     title: 'LockIN',
     backgroundColor: '#111111',
     webPreferences: {
@@ -166,9 +273,10 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   // A reload (logout, account switch) drops the old account's schedule before the login screen
-  // shows (Review Focus 4). Hash route changes are same-document and keep it.
-  win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) reminders = []
+  // shows (Review Focus 4). did-navigate fires only for committed main-frame cross-document
+  // navigations: hash route changes keep the list, and one blocked by will-navigate never commits.
+  win.webContents.on('did-navigate', () => {
+    reminders = []
   })
   win.webContents.on('will-navigate', (event, url) => {
     if (isAppUrl(url, devServerUrl)) return
@@ -182,6 +290,13 @@ function createWindow(): void {
   win.on('close', (event) => {
     if (win.isDestroyed()) return
     event.preventDefault()
+    // Close to tray (R8): hide, and let the renderer flush edits as when the app is hidden.
+    // Without a tray (it failed to create) closing quits, so LockIN never runs unreachable.
+    if (!quitting && keepInTray && tray) {
+      win.hide()
+      win.webContents.send('app:hidden')
+      return
+    }
     if (closeRequested) return
     closeRequested = true
     let timer: NodeJS.Timeout | undefined

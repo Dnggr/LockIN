@@ -93,6 +93,21 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
+## Reminders and tray
+
+- Closing the window hides LockIN to the tray; it keeps running so reminders and the timer's
+  "Time's up." can still notify. To exit, choose **Quit** in the tray icon's menu (unsaved
+  typing is saved first). Turn this off in Settings ("Keep LockIN running in the tray when the
+  window is closed"); closing then quits.
+- On GNOME without the AppIndicator extension the tray icon may not show. Launch LockIN again
+  from the app menu to open the window.
+- Reminders only fire while LockIN is running (window open or in the tray). One missed while it
+  was closed fires at the next launch if it is at most 24 hours late.
+- "Start LockIN when I log in" (Settings, off by default) starts it hidden in the tray. On Linux
+  it writes `~/.config/autostart/lockin.desktop`; for the AppImage it points at the AppImage
+  file, so move the AppImage first, then turn the setting off and on again.
+- **Test reminder** in Settings shows a notification right away.
+
 ## Known limits
 
 - The first login on each device needs internet. After that you stay logged in offline.
