@@ -66,4 +66,5 @@
 }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-.toolbar-scroll { padding-block: 3px; }
+html { background: #fff; }
+html.dark { background: #0a0a0a; }

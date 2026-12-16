@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
-vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() } }))
+const online = vi.hoisted(() => ({ value: true }))
+vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() }, isOnline: () => online.value }))
 vi.mock('../../src/notes/pagesRepo', () => ({
   createPage: vi.fn(() => 'new-id'),
   savePage: vi.fn(),
@@ -54,6 +55,7 @@ function renderTree(path = '/') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  online.value = true
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: fixture })
   useTemplatesStore.setState({ uid: 'u1' })
 })
@@ -92,6 +94,25 @@ describe('PageTree', () => {
     usePagesStore.setState({ serverSynced: true })
     renderTree()
     expect(screen.getByText('No notes yet.')).toBeInTheDocument()
+  })
+
+  it('shows "No notes yet." offline even if the server never answered', () => {
+    online.value = false
+    usePagesStore.setState({ pages: [page('gone', { deletedAt: 5 })], loaded: true, serverSynced: false })
+    renderTree()
+    expect(screen.getByText('No notes yet.')).toBeInTheDocument()
+  })
+
+  it('hidden row actions ignore taps until hovered, focused or their menu is open', async () => {
+    renderTree()
+    const group = screen.getByRole('button', { name: 'Add subpage to Alpha' }).parentElement!
+    expect(group.className).toMatch(/hoverable:pointer-events-none/)
+    expect(group.className).toMatch(/hoverable:group-hover:pointer-events-auto/)
+    expect(group.className).toMatch(/hoverable:focus-within:pointer-events-auto/)
+    expect(group.className).not.toMatch(/hoverable:pointer-events-auto/)
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
+    const open = screen.getByRole('button', { name: 'More actions for Alpha' }).parentElement!
+    expect(open.className).toMatch(/(^| )hoverable:pointer-events-auto/)
   })
 
   it('collapse hides children, expand shows them again', async () => {

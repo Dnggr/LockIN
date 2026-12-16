@@ -60,8 +60,8 @@ function sizeGuard({ isFull, onRejected }: GuardDeps) {
 }
 
 type ChainT = ReturnType<Editor['chain']>
-const FORMATS: { label: string; glyph: string; key: 'heading' | 'bold' | 'italic' | 'bullet' | 'ordered' | 'check' | 'quote'; cls?: string; run: (c: ChainT) => void }[] = [
-  { label: 'Heading', glyph: 'H', key: 'heading', cls: 'font-bold', run: (c) => c.toggleHeading({ level: 2 }).run() },
+const FORMATS: { label: string; glyph: string; key: 'heading' | 'bold' | 'italic' | 'bullet' | 'ordered' | 'check' | 'quote'; cls?: string; run: (c: ChainT, active: boolean) => void }[] = [
+  { label: 'Heading', glyph: 'H', key: 'heading', cls: 'font-bold', run: (c, on) => (on ? c.setParagraph() : c.setHeading({ level: 2 })).run() },
   { label: 'Bold', glyph: 'B', key: 'bold', cls: 'font-bold', run: (c) => c.toggleBold().run() },
   { label: 'Italic', glyph: 'I', key: 'italic', cls: 'italic', run: (c) => c.toggleItalic().run() },
   { label: 'Bulleted list', glyph: '•', key: 'bullet', run: (c) => c.toggleBulletList().run() },
@@ -123,7 +123,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      heading: e?.isActive('heading', { level: 2 }) ?? false,
+      heading: e?.isActive('heading') ?? false,
       bold: e?.isActive('bold') ?? false,
       italic: e?.isActive('italic') ?? false,
       bullet: e?.isActive('bulletList') ?? false,
@@ -155,7 +155,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
           This note is close to the 500 KB limit.
         </p>
       )}
-      <div className="no-scrollbar toolbar-scroll mb-2 flex gap-1 overflow-x-auto border-b border-neutral-200 pb-1 dark:border-neutral-800">
+      <div className="no-scrollbar mb-2 flex gap-1 overflow-x-auto border-b border-neutral-200 px-0.5 pt-0.5 pb-1 dark:border-neutral-800">
         <button
           type="button"
           title="Make task (Ctrl+Shift+T)"
@@ -176,7 +176,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             aria-pressed={active[f.key]}
             // Keep the selection in the editor.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => f.run(editor!.chain().focus())}
+            onClick={() => f.run(editor!.chain().focus(), active[f.key])}
             className={`shrink-0 rounded px-2 py-1 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 ${f.cls ?? ''} ${
               active[f.key] ? 'bg-neutral-200 dark:bg-neutral-700' : ''
             }`}

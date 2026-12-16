@@ -292,4 +292,18 @@ describe('NoteView history link', () => {
     expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('true')
     expect(editorText()).toBe('first')
   })
+
+  it('the Heading button shows any heading level as pressed and turns it back into a paragraph', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    const ed = editor()
+    act(() => { ed.chain().focus().setTextSelection(2).setHeading({ level: 1 }).run() })
+    expect(ed.isActive('heading', { level: 1 })).toBe(true)
+    expect(screen.getByRole('button', { name: 'Heading' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Heading' }))
+    expect(ed.isActive('heading')).toBe(false)
+    expect(ed.isActive('paragraph')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Heading' }).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Heading' }))
+    expect(ed.isActive('heading', { level: 2 })).toBe(true)
+  })
 })

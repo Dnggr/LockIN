@@ -67,7 +67,10 @@ export function HabitList({ date, onlyScheduled = false }: { date: DateStr; only
   if (habits.length === 0) {
     if (!ready) return null
     return onlyScheduled ? (
-      <p className="text-sm text-neutral-500">No habits today. <Link to="/motivation" className="underline">Add one</Link></p>
+      <p className="text-sm text-neutral-500">
+        No habits today.
+        {all.every((h) => h.deletedAt !== null) && <> <Link to="/motivation" className="underline">Add one</Link></>}
+      </p>
     ) : (
       <p className="text-sm text-neutral-500">No habits yet.</p>
     )

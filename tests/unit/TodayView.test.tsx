@@ -210,6 +210,14 @@ describe('TodayView empty states', () => {
     expect(screen.getByText('No goals yet.')).toBeTruthy()
   })
 
+  it('with habits but none scheduled today it says "No habits today." without an Add link', () => {
+    useMotivationStore.setState({ habits: [habit('h2', 'Swim', [1, 5])] })
+    show()
+    const habits = within(screen.getByRole('region', { name: 'Habits' }))
+    expect(habits.getByText('No habits today.')).toBeTruthy()
+    expect(habits.queryByRole('link', { name: 'Add one' })).toBeNull()
+  })
+
   it('with no tasks today it says so and links to Tasks, but only once the server answered', () => {
     useTasksStore.setState({ tasks: [], serverSynced: false })
     show()
