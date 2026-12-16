@@ -1,11 +1,19 @@
 import { useSyncExternalStore } from 'react'
+import { authHealth } from '../auth/authHealth'
 import type { SyncStatus, SyncTracker } from './syncTracker'
 
+/** While auth is failing nothing reaches the server, so never claim Synced. */
+export function effectiveStatus(status: SyncStatus, authFailing: boolean): SyncStatus {
+  return authFailing ? { kind: 'offline' } : status
+}
+
 export function useSyncStatus(tracker: SyncTracker): SyncStatus {
-  return useSyncExternalStore(
+  const status = useSyncExternalStore(
     (cb) => tracker.subscribe(cb),
     () => tracker.getStatus(),
   )
+  const authFailing = useSyncExternalStore(authHealth.subscribe, authHealth.isFailing)
+  return effectiveStatus(status, authFailing)
 }
 
 const LABELS = {

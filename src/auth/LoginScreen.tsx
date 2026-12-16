@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { getPlatform } from '../platform'
+import { takeSignedOutNotice } from './authHealth'
 import { friendlyAuthError, resetPassword, signInEmail, signInGoogle, signUpEmail } from './authService'
 
 const NO_NET = 'No internet. The first login on this device needs internet.'
@@ -15,6 +16,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const [notice] = useState(takeSignedOutNotice)
   const [busy, setBusy] = useState(false)
   const offline = !navigator.onLine
 
@@ -43,6 +45,7 @@ export function LoginScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4">
       <div className="w-full max-w-sm space-y-3">
+        {notice && <p role="status" className="text-amber-400">You were signed out. Log in again to keep syncing.</p>}
         {offline && <p className="text-amber-400">{NO_NET}</p>}
         <form onSubmit={onSubmit} className="space-y-3">
           <label className="block text-sm text-neutral-300">

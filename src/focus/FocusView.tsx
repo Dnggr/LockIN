@@ -15,9 +15,13 @@ export function focusSummary(sessions: { startedAt: number; minutes: number }[],
   return `Today: ${mine.length} ${mine.length === 1 ? 'session' : 'sessions'} · ${Math.floor(total / 60)} h ${total % 60} min focused`
 }
 
+const control =
+  'rounded border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+
 export function FocusView() {
   const { timer, now } = useTimer()
   const today = useToday()
+  const timerActions = useTimerStore.getState()
   const sessions = useFocusStore((s) => s.sessions)
   const ready = useFocusStore((s) => s.loaded && (s.serverSynced || !isOnline()))
   const summary = useMemo(() => focusSummary(sessions, today), [sessions, today])
@@ -27,18 +31,28 @@ export function FocusView() {
         <h1 className="text-2xl font-bold">Focus</h1>
         <p className="mt-1 h-5 text-sm text-neutral-500">{ready ? summary : ""}</p>
       </div>
-      <button
-        type="button"
-        disabled={timer !== null}
-        onClick={() => useTimerStore.getState().startPomodoro()}
-        className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600"
-      >
-        {timer !== null ? 'Timer running' : 'Start Pomodoro'}
-      </button>
+      {timer === null && (
+        <button
+          type="button"
+          onClick={() => useTimerStore.getState().startPomodoro()}
+          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500"
+        >
+          Start Pomodoro
+        </button>
+      )}
       {timer && (
         <div aria-label="Running timer" className="space-y-1">
           <p className="text-sm text-neutral-500">{timer.kind === 'break' ? 'Break' : timer.title}</p>
           <p className="font-mono text-5xl tabular-nums">{formatClock(remainingMs(timer, now))}</p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            {timer.runningSince === null ? (
+              <button type="button" className={control} onClick={timerActions.resume}>Resume</button>
+            ) : (
+              <button type="button" className={control} onClick={timerActions.pause}>Pause</button>
+            )}
+            {!timer.extended && <button type="button" className={control} onClick={timerActions.extend}>+10 min</button>}
+            <button type="button" className={control} onClick={() => timerActions.finish('stop')}>Stop</button>
+          </div>
         </div>
       )}
     </div>

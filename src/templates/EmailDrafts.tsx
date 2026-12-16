@@ -56,7 +56,7 @@ export function EmailDrafts() {
           </label>
         ))}
       </div>
-      <textarea aria-label="Preview" rows={14} className={`${field} font-mono`} value={text} onChange={(e) => setEdited(e.target.value)} />
+      <textarea aria-label="Preview" rows={14} className={`${field}`} value={text} onChange={(e) => setEdited(e.target.value)} />
       <button type="button" onClick={copy} className={btn}>{copied === 'ok' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}</button>
     </div>
   )

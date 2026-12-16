@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
@@ -211,11 +211,19 @@ describe('FocusView summary', () => {
 })
 
 describe('FocusView', () => {
-  it('Start Pomodoro reads Timer running and is disabled while any timer exists (R5)', () => {
+  it('has no Timer running button; the controls sit beside the clock and use the timer actions', () => {
     render(<FocusView />)
-    expect(screen.getByRole('button', { name: 'Timer running' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Timer running' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Start Pomodoro' })).toBeNull()
-    act(() => useTimerStore.setState({ timer: null }))
+    const running = screen.getByLabelText('Running timer')
+    fireEvent.click(within(running).getByRole('button', { name: 'Pause' }))
+    expect(useTimerStore.getState().timer!.runningSince).toBeNull()
+    fireEvent.click(within(running).getByRole('button', { name: 'Resume' }))
+    expect(useTimerStore.getState().timer!.runningSince).not.toBeNull()
+    fireEvent.click(within(running).getByRole('button', { name: '+10 min' }))
+    expect(within(running).queryByRole('button', { name: '+10 min' })).toBeNull()
+    fireEvent.click(within(running).getByRole('button', { name: 'Stop' }))
+    expect(useTimerStore.getState().timer).toBeNull()
     expect(screen.getByRole('button', { name: 'Start Pomodoro' })).toBeEnabled()
   })
 })

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useFocusStore } from '../focus/focusStore'
 import { useHealthStore } from '../health/healthStore'
 import { useMotivationStore } from '../motivation/motivationStore'
@@ -10,11 +10,13 @@ import { useTasksStore } from '../tasks/tasksStore'
 import { useHoursStore } from '../templates/hoursStore'
 import { useTemplatesStore } from '../templates/templatesStore'
 import { usePurgeOnStart } from '../trash/usePurgeOnStart'
+import { startAuthWatch } from './authHealth'
 import { useAuthUser } from './authService'
 import { LoginScreen } from './LoginScreen'
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { user, ready } = useAuthUser()
+  useEffect(() => startAuthWatch(), [])
   if (!ready) return <div className="min-h-screen bg-neutral-950" />
   return user ? (
     <PagesSession key={user.uid} uid={user.uid}>

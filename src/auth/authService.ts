@@ -14,6 +14,7 @@ import { auth, db } from '../firebase/app'
 import { getPlatform } from '../platform'
 import { AUTO_OPEN_KEY } from '../review/autoOpenKey'
 import { flushAll, waitForLocalCommit } from '../sync/index'
+import { authHealth } from './authHealth'
 
 export async function signUpEmail(email: string, password: string): Promise<void> {
   await createUserWithEmailAndPassword(auth, email, password)
@@ -42,6 +43,7 @@ export async function signOutAndClear(
   deps: { reload?: () => void } = {},
 ): Promise<void> {
   const reload = deps.reload ?? (() => location.reload())
+  authHealth.markSigningOut()
   try {
     flushAll()
     await waitForLocalCommit(db)

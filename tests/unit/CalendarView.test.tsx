@@ -147,7 +147,9 @@ describe('CalendarView', () => {
   it('"+" opens a new-task draft with that deadline; a chip opens the task', async () => {
     vi.useRealTimers()
     renderCal('/calendar', [task('Report', { deadline: '2026-12-17' })])
-    await userEvent.click(within(cell('2026-12-18')).getByRole('link', { name: 'Add task on 2026-12-18' }))
+    const plus = within(cell('2026-12-18')).getByRole('link', { name: 'Add task on 2026-12-18' })
+    expect(plus).toHaveClass('dark:text-neutral-500', 'dark:hover:text-neutral-200')
+    await userEvent.click(plus)
     expect(screen.getByTestId('where')).toHaveTextContent('/tasks/new?deadline=2026-12-18')
     cleanup()
     renderCal('/calendar', [task('Report', { deadline: '2026-12-17' })])

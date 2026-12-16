@@ -86,6 +86,7 @@ describe('TemplatesView', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.type(screen.getByLabelText('Company'), 'Acme')
     const preview = screen.getByLabelText('Preview') as HTMLTextAreaElement
+    expect(preview.className).not.toContain('font-mono')
     expect(preview.value).toContain('Acme')
     expect(preview.value.startsWith('Subject: ')).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Copy' }))
