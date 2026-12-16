@@ -15,6 +15,20 @@ export interface ScheduleItem {
 export interface DesktopSettings {
   keepInTray: boolean
   openAtLogin: boolean
+  /** The quick-capture shortcut is switched on. */
+  quickCapture: boolean
+  /** The OS accepted the shortcut (read-only; false when it is taken or unsupported). */
+  registered: boolean
+}
+
+/** Mirrors CaptureResult in electron/captureLogic.ts. */
+export type CaptureResult = { ok: true; where: 'note' | 'task'; label: string } | { ok: false; message: string }
+
+/** The quick-capture window's bridge (electron/capturePreload.ts). */
+export interface CaptureBridge {
+  submit(text: string): Promise<CaptureResult>
+  hide(): void
+  onShow(cb: () => void): void
 }
 
 export interface DesktopBridge {
@@ -27,11 +41,14 @@ export interface DesktopBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
   onHidden(cb: () => void): void
+  /** Register while signed in, clear (null) on logout. */
+  onCapture(cb: ((text: string) => Promise<CaptureResult>) | null): void
 }
 
 declare global {
   interface Window {
     lockin?: DesktopBridge
+    capture?: CaptureBridge
   }
 }
 

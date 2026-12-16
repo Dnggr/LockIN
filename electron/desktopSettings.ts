@@ -4,17 +4,32 @@ import { renameSync, writeFileSync } from 'node:fs'
 export interface DesktopSettings {
   keepInTray: boolean
   openAtLogin: boolean
+  /** Quick-capture shortcut switched on. */
+  quickCapture: boolean
+  /** Whether the OS accepted the shortcut right now. */
+  registered: boolean
 }
 
 export const DEFAULT_KEEP_IN_TRAY = true
+export const DEFAULT_QUICK_CAPTURE = true
 
-/** Reads `desktop-settings.json`; missing or bad JSON gives the default. */
-export function parseStoredSettings(json: string | null): { keepInTray: boolean } {
+export interface StoredSettings {
+  keepInTray: boolean
+  quickCapture: boolean
+}
+
+/** Reads `desktop-settings.json`; a missing file, bad JSON or a wrong type gives that field's default. */
+export function parseStoredSettings(json: string | null): StoredSettings {
+  type Stored = { keepInTray?: unknown; quickCapture?: unknown } | null
+  let v = null as Stored
   try {
-    const v = (JSON.parse(json ?? 'null') as { keepInTray?: unknown } | null)?.keepInTray
-    return { keepInTray: typeof v === 'boolean' ? v : DEFAULT_KEEP_IN_TRAY }
+    v = JSON.parse(json ?? 'null') as Stored
   } catch {
-    return { keepInTray: DEFAULT_KEEP_IN_TRAY }
+    // keep the defaults
+  }
+  return {
+    keepInTray: typeof v?.keepInTray === 'boolean' ? v.keepInTray : DEFAULT_KEEP_IN_TRAY,
+    quickCapture: typeof v?.quickCapture === 'boolean' ? v.quickCapture : DEFAULT_QUICK_CAPTURE,
   }
 }
 

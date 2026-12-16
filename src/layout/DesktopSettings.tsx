@@ -40,6 +40,24 @@ export function DesktopSettings() {
         />
         Start LockIN when I log in
       </label>
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings?.quickCapture ?? false}
+            disabled={!settings}
+            onChange={(e) => save({ quickCapture: e.target.checked })}
+          />
+          Quick capture shortcut
+        </label>
+        <kbd className="text-xs text-neutral-500">Ctrl+Alt+Space</kbd>
+      </div>
+      {settings?.quickCapture && !settings.registered && (
+        <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
+          Quick capture shortcut is not available on this desktop.
+        </p>
+      )}
     </div>
   )
 }

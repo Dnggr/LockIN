@@ -10,9 +10,9 @@ afterEach(() => {
 })
 
 it('shows both settings and saves a change', async () => {
-  const setDesktopSettings = vi.fn(async (patch: object) => ({ keepInTray: true, openAtLogin: false, ...patch }))
+  const setDesktopSettings = vi.fn(async (patch: object) => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: true, ...patch }))
   window.lockin = {
-    getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false })),
+    getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: true })),
     setDesktopSettings,
   } as unknown as DesktopBridge
   render(<DesktopSettings />)
@@ -30,7 +30,7 @@ it('logs a failed read or save and keeps the previous state', async () => {
   try {
     const setDesktopSettings = vi.fn(async () => { throw new Error('ipc down') })
     window.lockin = {
-      getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false })),
+      getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: true })),
       setDesktopSettings,
     } as unknown as DesktopBridge
     render(<DesktopSettings />)
@@ -56,4 +56,28 @@ it('logs a failed read', async () => {
   } finally {
     error.mockRestore()
   }
+})
+
+it('toggles the quick capture shortcut', async () => {
+  const setDesktopSettings = vi.fn(async (patch: object) => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: true, ...patch }))
+  window.lockin = {
+    getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: true })),
+    setDesktopSettings,
+  } as unknown as DesktopBridge
+  render(<DesktopSettings />)
+  const sw = screen.getByRole('switch', { name: 'Quick capture shortcut' })
+  await waitFor(() => expect(sw).toBeChecked())
+  expect(screen.getByText('Ctrl+Alt+Space')).toBeInTheDocument()
+  expect(screen.queryByText('Quick capture shortcut is not available on this desktop.')).toBeNull()
+  await userEvent.click(sw)
+  expect(setDesktopSettings).toHaveBeenCalledWith({ quickCapture: false })
+})
+
+it('says so when the OS refused the shortcut', async () => {
+  window.lockin = {
+    getDesktopSettings: vi.fn(async () => ({ keepInTray: true, openAtLogin: false, quickCapture: true, registered: false })),
+    setDesktopSettings: vi.fn(),
+  } as unknown as DesktopBridge
+  render(<DesktopSettings />)
+  expect(await screen.findByText('Quick capture shortcut is not available on this desktop.')).toBeInTheDocument()
 })

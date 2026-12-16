@@ -14,7 +14,11 @@ interface ScheduleItem {
 interface DesktopSettings {
   keepInTray: boolean
   openAtLogin: boolean
+  quickCapture: boolean
+  registered: boolean
 }
+
+type CaptureResult = { ok: true; where: 'note' | 'task'; label: string } | { ok: false; message: string }
 
 /** Mirrors DesktopBridge in src/platform.ts. */
 interface DesktopBridge {
@@ -27,11 +31,13 @@ interface DesktopBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
   onHidden(cb: () => void): void
+  onCapture(cb: ((text: string) => Promise<CaptureResult>) | null): void
 }
 
 let beforeClose: (() => Promise<void>) | null = null
 let openRoute: ((route: string) => void) | null = null
 let hidden: (() => void) | null = null
+let capture: ((text: string) => Promise<CaptureResult>) | null = null
 // A notification click can arrive before the app has signed in and registered its handler
 // (the window was just created): keep the route until then.
 let pendingRoute: string | null = null
@@ -42,6 +48,18 @@ ipcRenderer.on('app:open-route', (_event, route: string) => {
 })
 // Closed to the tray or minimized: the page stays loaded and "visible", so flush edits as when hidden.
 ipcRenderer.on('app:hidden', () => hidden?.())
+
+// Quick capture: main forwards the text with a request id; no handler means not signed in.
+ipcRenderer.on('capture:request', async (_event, id: number, text: string) => {
+  let result: CaptureResult = { ok: false, message: 'Log in to LockIN first.' }
+  try {
+    if (capture) result = await capture(text)
+  } catch (err) {
+    console.error('Quick capture failed', err)
+    result = { ok: false, message: 'Could not save. Try again.' }
+  }
+  ipcRenderer.send('capture:reply', id, result)
+})
 
 ipcRenderer.on('app:before-close', async () => {
   try {
@@ -89,6 +107,9 @@ const bridge: DesktopBridge = {
   },
   onHidden(cb) {
     hidden = cb
+  },
+  onCapture(cb) {
+    capture = cb
   },
 }
 

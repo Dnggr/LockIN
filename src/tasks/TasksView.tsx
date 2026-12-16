@@ -5,8 +5,8 @@ import { tabKeys } from '../ui/tabKeys'
 import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
 import { GhostRow, useDoneGhosts, withGhosts } from './DoneGhost'
 import { TaskRow } from './TaskRow'
-import { createTask } from './tasksRepo'
-import { futureReminder, QUICK_ESTIMATE_MIN, quickLabel, quickParse } from './quickParse'
+import { addTaskFromText } from './addTaskFromText'
+import { futureReminder, quickLabel, quickParse } from './quickParse'
 import { useTasksStore } from './tasksStore'
 import { bucket, type Task } from './taskModel'
 import { useToday } from './useToday'
@@ -86,20 +86,8 @@ export function TasksView() {
   const quickAdd = () => {
     const typed = draft.trim()
     if (!typed) return
-    const ctx = useTasksStore.getState().ctx()
-    let landed: TabId = 'nodate'
-    if (detected?.date) {
-      // Dated tasks need an estimate (P7-1). A time sets a reminder only if that moment is still ahead.
-      createTask(ctx, {
-        title: detected.title,
-        targetDate: detected.date,
-        estimateMin: QUICK_ESTIMATE_MIN,
-        ...(reminderAt !== null ? { reminderAt } : {}),
-      })
-      landed = detected.date <= today ? 'today' : 'upcoming'
-    } else {
-      createTask(ctx, { title: typed })
-    }
+    // detected is null when nothing was read or the user dismissed it: then the text stays as typed.
+    const { landed } = addTaskFromText(typed, { parse: detected !== null })
     setDraft('')
     setIgnored(null)
     setAdded((a) => ({ n: (a?.n ?? 0) + 1, tab: landed }))

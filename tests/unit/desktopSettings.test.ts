@@ -14,15 +14,19 @@ import {
 describe('parseStoredSettings', () => {
   it('defaults to keeping LockIN in the tray', () => {
     expect(DEFAULT_KEEP_IN_TRAY).toBe(true)
-    expect(parseStoredSettings(null)).toEqual({ keepInTray: true })
+    expect(parseStoredSettings(null)).toEqual({ keepInTray: true, quickCapture: true })
   })
   it('reads a stored false', () => {
-    expect(parseStoredSettings('{"keepInTray":false}')).toEqual({ keepInTray: false })
+    expect(parseStoredSettings('{"keepInTray":false}')).toEqual({ keepInTray: false, quickCapture: true })
+  })
+  it('reads quickCapture on its own', () => {
+    expect(parseStoredSettings('{"quickCapture":false}')).toEqual({ keepInTray: true, quickCapture: false })
+    expect(parseStoredSettings('{"quickCapture":1}')).toEqual({ keepInTray: true, quickCapture: true })
   })
   it('falls back to the default on bad JSON or a wrong type', () => {
-    expect(parseStoredSettings('garbage')).toEqual({ keepInTray: true })
-    expect(parseStoredSettings('null')).toEqual({ keepInTray: true })
-    expect(parseStoredSettings('{"keepInTray":"no"}')).toEqual({ keepInTray: true })
+    expect(parseStoredSettings('garbage')).toEqual({ keepInTray: true, quickCapture: true })
+    expect(parseStoredSettings('null')).toEqual({ keepInTray: true, quickCapture: true })
+    expect(parseStoredSettings('{"keepInTray":"no"}')).toEqual({ keepInTray: true, quickCapture: true })
   })
 })
 

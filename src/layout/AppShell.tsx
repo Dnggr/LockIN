@@ -23,6 +23,7 @@ import { ReviewView } from '../review/ReviewView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { StatsView } from '../stats/StatsView'
 import { TemplatesView } from '../templates/TemplatesView'
+import { useCaptureRequests } from './captureRequests'
 import { SettingsView } from './SettingsView'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
 import { Toaster } from '../ui/Toaster'
@@ -147,6 +148,7 @@ export function routeFadeKey(pathname: string): string {
 
 export function AppShell() {
   useSundayAutoOpen()
+  useCaptureRequests()
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])

@@ -2,17 +2,23 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { hostname } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, shell, Tray } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { isAppUrl, resolveAppFile } from './appUrls'
-import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings } from './desktopSettings'
+import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
+import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings, type StoredSettings } from './desktopSettings'
 import { googleSignIn } from './googleAuth'
 import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
 
 const APP_ORIGIN = 'app://lockin/'
 const CLOSE_TIMEOUT_MS = 3000
+const CAPTURE_SHORTCUT = 'Control+Alt+Space'
 // Packaged builds never load a dev server, whatever the environment says.
 const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL
+
+// Lets the global shortcut work under GNOME Wayland (the desktop portal). No other enable-features
+// switch is set anywhere, so this cannot clobber one. Must run before `ready`.
+app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
 
 // A stable, secure, standard origin, so IndexedDB (Firestore's cache) and fetch work and the
 // storage location never changes between versions. Must run before `ready`.
@@ -27,6 +33,11 @@ let mainWindow: BrowserWindow | null = null
 // Set by Quit (tray) and before-quit: the next window close really closes (R8).
 let quitting = false
 let keepInTray = true
+// Quick capture (Task 9): a separate tiny page, never the app, so it cannot take over Firestore's cache.
+let quickCapture = true
+let shortcutRegistered = false
+let captureWin: BrowserWindow | null = null
+const captureReplies = new PendingReplies()
 // Kept referenced, or the tray icon is garbage collected.
 let tray: Tray | null = null
 
@@ -42,16 +53,26 @@ if (!app.requestSingleInstanceLock()) {
     void app.whenReady().then(showWindow)
   })
   app.whenReady().then(() => {
-    keepInTray = loadSettings().keepInTray
+    const stored = loadSettings()
+    keepInTray = stored.keepInTray
+    quickCapture = stored.quickCapture
     serveDist()
     registerIpc()
     createTray()
     // Autostart passes --hidden: load the window without showing it, only when the tray can open it.
     createWindow(!(keepInTray && tray && process.argv.includes('--hidden')))
     startReminders()
+    applyShortcut()
+    // Smoke test only (npm run check:capture): real global key events cannot be sent.
+    if (process.env.LOCKIN_E2E_CAPTURE === '1') app.on('lockin:toggle-capture' as never, toggleCapture)
   })
   app.on('before-quit', () => {
     quitting = true
+    destroyCapture()
+  })
+  app.on('will-quit', () => {
+    if (shortcutRegistered) globalShortcut.unregister(CAPTURE_SHORTCUT)
+    shortcutRegistered = false
   })
   app.on('window-all-closed', () => app.quit())
 }
@@ -84,16 +105,25 @@ function registerIpc(): void {
   ipcMain.on('reminders:test', (event) => {
     if (event.sender === mainWindow?.webContents) showNotification('LockIN', 'Reminders are working.')
   })
+  ipcMain.handle('capture:submit', (event, raw: unknown) => submitCapture(event.sender, raw))
+  ipcMain.on('capture:hide', (event) => {
+    if (isSender(event.sender, captureContents())) hideCapture()
+  })
+  ipcMain.on('capture:reply', (event, id: unknown, result: unknown) => {
+    if (isSender(event.sender, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null)) captureReplies.reply(id, result)
+  })
   ipcMain.handle('settings:get', () => getSettings())
   ipcMain.handle('settings:set', (event, patch: Partial<DesktopSettings> | null) => {
     if (event.sender !== mainWindow?.webContents) return getSettings()
-    if (typeof patch?.keepInTray === 'boolean') {
-      keepInTray = patch.keepInTray
+    if (typeof patch?.keepInTray === 'boolean' || typeof patch?.quickCapture === 'boolean') {
+      if (typeof patch.keepInTray === 'boolean') keepInTray = patch.keepInTray
+      if (typeof patch.quickCapture === 'boolean') quickCapture = patch.quickCapture
       try {
-        writeFileAtomic(settingsFile(), JSON.stringify({ keepInTray }))
+        writeFileAtomic(settingsFile(), JSON.stringify({ keepInTray, quickCapture }))
       } catch (err) {
         console.error('Could not save desktop settings', err)
       }
+      applyShortcut()
     }
     if (typeof patch?.openAtLogin === 'boolean') setOpenAtLogin(patch.openAtLogin)
     return getSettings()
@@ -105,7 +135,7 @@ function settingsFile(): string {
   return path.join(app.getPath('userData'), 'desktop-settings.json')
 }
 
-function loadSettings(): { keepInTray: boolean } {
+function loadSettings(): StoredSettings {
   try {
     return parseStoredSettings(readFileSync(settingsFile(), 'utf8'))
   } catch {
@@ -114,7 +144,7 @@ function loadSettings(): { keepInTray: boolean } {
 }
 
 function getSettings(): DesktopSettings {
-  return { keepInTray, openAtLogin: getOpenAtLogin() }
+  return { keepInTray, openAtLogin: getOpenAtLogin(), quickCapture, registered: shortcutRegistered }
 }
 
 function autostartFile(): string {
@@ -167,6 +197,7 @@ function createTray(): void {
 /** Quit runs the close handshake (pending edits flushed), then window-all-closed quits. */
 function quitApp(): void {
   quitting = true
+  destroyCapture()
   if (mainWindow) mainWindow.close()
   else app.quit()
 }
@@ -321,8 +352,108 @@ function createWindow(show = true): void {
   win.on('minimize', () => win.webContents.send('app:hidden'))
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
+    // A hidden capture window must never keep the app alive (window-all-closed).
+    destroyCapture()
   })
 
   if (devServerUrl) void win.loadURL(devServerUrl)
   else void win.loadURL(`${APP_ORIGIN}index.html`)
+}
+
+// ---- Quick capture ----
+
+function captureContents(): Electron.WebContents | null {
+  return captureWin && !captureWin.isDestroyed() ? captureWin.webContents : null
+}
+
+/** Registers or unregisters the shortcut to match the setting (a failed registration is retried on the next change). */
+function applyShortcut(): void {
+  if (quickCapture && !shortcutRegistered) {
+    try {
+      shortcutRegistered = globalShortcut.register(CAPTURE_SHORTCUT, toggleCapture)
+    } catch (err) {
+      console.error('Could not register the quick capture shortcut', err)
+      shortcutRegistered = false
+    }
+    if (!shortcutRegistered) console.warn('Quick capture shortcut is not available on this desktop.')
+  } else if (!quickCapture) {
+    if (shortcutRegistered) globalShortcut.unregister(CAPTURE_SHORTCUT)
+    shortcutRegistered = false
+    destroyCapture()
+  }
+}
+
+function createCapture(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: CAPTURE_WIDTH,
+    height: CAPTURE_HEIGHT,
+    show: false,
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'LockIN capture',
+    backgroundColor: '#111111',
+    webPreferences: {
+      preload: path.join(__dirname, 'capturePreload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+  captureWin = win
+  win.removeMenu()
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.on('blur', () => {
+    if (!win.isDestroyed()) win.hide()
+  })
+  win.on('closed', () => {
+    if (captureWin === win) captureWin = null
+  })
+  void win.loadURL(devServerUrl ? `${devServerUrl}/capture.html` : `${APP_ORIGIN}capture.html`)
+  return win
+}
+
+function toggleCapture(): void {
+  if (quitting) return
+  const win = captureWin && !captureWin.isDestroyed() ? captureWin : createCapture()
+  if (win.isVisible()) {
+    win.hide()
+    return
+  }
+  const present = (): void => {
+    if (win.isDestroyed()) return
+    // On the display the cursor is on, and re-centred each time (the cursor may have moved).
+    const { x, y } = centerIn(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea)
+    win.setBounds({ x, y, width: CAPTURE_WIDTH, height: CAPTURE_HEIGHT })
+    win.show()
+    win.focus()
+    win.webContents.send('capture:shown')
+  }
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', present)
+  else present()
+}
+
+function hideCapture(): void {
+  if (captureWin && !captureWin.isDestroyed()) captureWin.hide()
+}
+
+function destroyCapture(): void {
+  const win = captureWin
+  captureWin = null
+  if (win && !win.isDestroyed()) win.destroy()
+}
+
+/** Validates a submit from the capture window and hands it to the main window's renderer. */
+async function submitCapture(sender: Electron.WebContents, raw: unknown): Promise<{ ok: boolean; [k: string]: unknown }> {
+  if (!isSender(sender, captureContents())) return { ok: false, message: NOT_READY }
+  const text = validateCaptureText(raw)
+  if (text === null) return { ok: false, message: 'Type something first.' }
+  const main = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
+  if (!main) return { ok: false, message: NOT_SIGNED_IN }
+  return captureReplies.request((id) => main.send('capture:request', id, text))
 }
