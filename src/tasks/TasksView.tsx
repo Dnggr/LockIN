@@ -6,6 +6,7 @@ import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
 import { GhostRow, useDoneGhosts, withGhosts } from './DoneGhost'
 import { TaskRow } from './TaskRow'
 import { createTask } from './tasksRepo'
+import { futureReminder, QUICK_ESTIMATE_MIN, quickLabel, quickParse } from './quickParse'
 import { useTasksStore } from './tasksStore'
 import { bucket, type Task } from './taskModel'
 import { useToday } from './useToday'
@@ -32,11 +33,16 @@ export function TasksView() {
   const buckets = useMemo(() => bucket(tasks, today), [tasks, today])
   const [draft, setDraft] = useState('')
   // Counts quick adds; non-zero shows the note. Each add restarts the 3 s timer.
-  const [added, setAdded] = useState(0)
+  const [added, setAdded] = useState<{ n: number; tab: TabId } | null>(null)
+  // The detected date the user dismissed with x; it stays dismissed until a different date is read.
+  const [ignored, setIgnored] = useState<string | null>(null)
+  const parsed = useMemo(() => quickParse(draft, new Date()), [draft])
+  const parsedKey = parsed.date === null ? null : `${parsed.matched}|${parsed.date}|${parsed.time}`
+  const detected = parsedKey !== null && parsedKey !== ignored ? parsed : null
 
   useEffect(() => {
-    if (added === 0) return
-    const t = setTimeout(() => setAdded(0), 3000)
+    if (added === null) return
+    const t = setTimeout(() => setAdded(null), 3000)
     return () => clearTimeout(t)
   }, [added])
 
@@ -65,12 +71,26 @@ export function TasksView() {
   }
 
   const quickAdd = () => {
-    const title = draft.trim()
-    if (!title) return
-    // R8: quick add is always undated; dates are set in the editor where the estimate rule applies.
-    createTask(useTasksStore.getState().ctx(), { title })
+    const typed = draft.trim()
+    if (!typed) return
+    const ctx = useTasksStore.getState().ctx()
+    let landed: TabId = 'nodate'
+    if (detected?.date) {
+      // Dated tasks need an estimate (P7-1). A time sets a reminder only if that moment is still ahead.
+      const reminderAt = detected.time ? futureReminder(detected.date, detected.time, Date.now()) : null
+      createTask(ctx, {
+        title: detected.title,
+        targetDate: detected.date,
+        estimateMin: QUICK_ESTIMATE_MIN,
+        ...(reminderAt !== null ? { reminderAt } : {}),
+      })
+      landed = detected.date <= today ? 'today' : 'upcoming'
+    } else {
+      createTask(ctx, { title: typed })
+    }
     setDraft('')
-    setAdded((n) => n + 1)
+    setIgnored(null)
+    setAdded((a) => ({ n: (a?.n ?? 0) + 1, tab: landed }))
   }
 
   return (
@@ -91,8 +111,25 @@ export function TasksView() {
             }}
             className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
           />
+          {detected?.date && (
+            <span
+              aria-label="Detected date"
+              role="group"
+              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 py-0.5 pl-2.5 pr-1 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
+            >
+              {quickLabel(detected)}
+              <button
+                type="button"
+                aria-label="Ignore date"
+                onClick={() => setIgnored(parsedKey)}
+                className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-blue-200 dark:hover:bg-blue-900"
+              >
+                ×
+              </button>
+            </span>
+          )}
           <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
-            {added > 0 && tab !== 'nodate' ? <span className="fx-toast">Added to No date</span> : ''}
+            {added !== null && added.tab !== tab ? <span className="fx-toast">Added to {TABS.find((t) => t.id === added.tab)!.label}</span> : ''}
           </p>
           <div role="tablist" aria-label="Task lists" className="no-scrollbar mt-2 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-neutral-800">
             {TABS.map((t, i) => (

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { quickParse } from '../../src/tasks/quickParse'
+
+// Wed 2026-12-16 10:00 local
+const now = new Date(2026, 11, 16, 10, 0, 0)
+const p = (s: string) => quickParse(s, now)
+
+describe('quickParse', () => {
+  it.each([
+    ['Pay rent friday', 'Pay rent', '2026-12-18', null],
+    ['Email Sam tomorrow 3pm', 'Email Sam', '2026-12-17', '15:00'],
+    ['Call mom at 9', 'Call mom', '2026-12-17', '09:00'],
+    ['Submit DTR dec 20', 'Submit DTR', '2026-12-20', null],
+    ['Meeting next monday 14:30', 'Meeting', '2026-12-21', '14:30'],
+    ['Call at 5', 'Call', '2026-12-17', '05:00'],
+    ['Pay friday rent', 'Pay rent', '2026-12-18', null],
+  ])('%s', (input, title, date, time) => {
+    const r = p(input)
+    expect({ title: r.title, date: r.date, time: r.time }).toEqual({ title, date, time })
+    expect(r.matched).not.toBeNull()
+  })
+
+  it.each([
+    'Buy milk',
+    'Read 2 chapters',
+    'Buy 3 apples',
+    'Room 101',
+    'Ask may about march budget',
+    'May',
+    'tomorrow',
+    'friday',
+    '',
+  ])('leaves %j unchanged', (input) => {
+    expect(p(input)).toEqual({ title: input, date: null, time: null, matched: null })
+  })
+
+  it('takes the last mention only', () => {
+    const r = p('Call tomorrow about friday')
+    expect(r.date).toBe('2026-12-18')
+    expect(r.title).toBe('Call tomorrow about')
+  })
+})

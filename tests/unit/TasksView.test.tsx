@@ -311,3 +311,90 @@ describe('useToday', () => {
     expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { selected: true }).id)
   })
 })
+
+describe('TasksView smart quick add', () => {
+  // Wed 2026-12-16 10:00 local
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 16, 10, 0, 0)) })
+  afterEach(() => { vi.useRealTimers() })
+  const box = () => screen.getByRole('textbox', { name: 'Add a task' })
+  const type = (v: string) => fireEvent.change(box(), { target: { value: v } })
+  const enter = () => fireEvent.keyDown(box(), { key: 'Enter' })
+
+  it('shows no chip when no date is found', () => {
+    show()
+    type('Buy milk')
+    expect(screen.queryByLabelText('Detected date')).toBeNull()
+  })
+
+  it('shows the chip with date, time and estimate', () => {
+    show()
+    type('Email Sam tomorrow 3pm')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Thu, Dec 17 · 3:00 PM · 30 min')
+    type('Pay rent friday')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Fri, Dec 18 · 30 min')
+  })
+
+  it('Enter makes a dated task with an estimate, a future reminder, and names the tab', () => {
+    show()
+    type('Email Sam tomorrow 3pm')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({
+      title: 'Email Sam', targetDate: '2026-12-17', estimateMin: 30, reminderAt: new Date(2026, 11, 17, 15, 0).getTime(),
+    })
+    expect(screen.getByText('Added to Upcoming')).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+    expect(screen.queryByLabelText('Detected date')).toBeNull()
+  })
+
+  it('a date without a time sets no reminder', () => {
+    show()
+    type('Pay rent friday')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({ title: 'Pay rent', targetDate: '2026-12-18', estimateMin: 30 })
+  })
+
+  it('a time already past today sets no reminder, and no notice on its own tab', () => {
+    show()
+    type('Stretch today 9am')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({ title: 'Stretch', targetDate: '2026-12-16', estimateMin: 30 })
+    expect(screen.queryByText(/^Added to/)).toBeNull()
+  })
+
+  it('names Today when added from another tab', () => {
+    show('/tasks?tab=upcoming')
+    type('Stretch today')
+    enter()
+    expect(screen.getByText('Added to Today')).toBeInTheDocument()
+  })
+
+  it('x ignores the date and the task is added exactly as typed', () => {
+    show()
+    type('Submit DTR dec 20')
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore date' }))
+    expect(screen.queryByLabelText('Detected date')).toBeNull()
+    expect(box()).toHaveValue('Submit DTR dec 20')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({ title: 'Submit DTR dec 20' })
+    expect(screen.getByText('Added to No date')).toBeInTheDocument()
+  })
+
+  it('a dismissed date comes back only when a different date is read', () => {
+    show()
+    type('Submit DTR dec 20')
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore date' }))
+    type('Submit DTR dec 20 report')
+    expect(screen.queryByLabelText('Detected date')).toBeNull()
+    type('Submit DTR dec 21')
+    expect(screen.getByLabelText('Detected date')).toBeInTheDocument()
+  })
+
+  it('the chip resets after adding', () => {
+    show()
+    type('Submit DTR dec 20')
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore date' }))
+    enter()
+    type('Submit DTR dec 20')
+    expect(screen.getByLabelText('Detected date')).toBeInTheDocument()
+  })
+})

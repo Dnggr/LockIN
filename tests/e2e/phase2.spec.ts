@@ -76,3 +76,15 @@ test('typing a deadline digit by digit keeps every digit and saves only the full
   await page.goto('/#/tasks?tab=upcoming')
   await expect(page.getByRole('tabpanel', { name: 'Upcoming' }).getByRole('listitem', { name: 'Typed date' })).toBeVisible()
 })
+
+test('quick add reads a date from the title and files the task under Upcoming', async ({ browser }) => {
+  const page = await openDevice(await browser.newContext(), await createUser('p7qa'), 'A')
+  await page.goto('/#/tasks?tab=nodate')
+  const box = page.getByLabel('Add a task')
+  await box.fill('Pay rent in 3 days')
+  await expect(page.getByLabel('Detected date')).toBeVisible()
+  await box.press('Enter')
+  await expect(page.locator('.fx-toast', { hasText: 'Added to Upcoming' })).toBeVisible()
+  await page.getByRole('tab', { name: /Upcoming/ }).click()
+  await expect(page.getByRole('tabpanel', { name: 'Upcoming' }).getByRole('listitem', { name: 'Pay rent' })).toBeVisible()
+})
