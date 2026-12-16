@@ -54,15 +54,17 @@ async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
  * rules only let a tombstone replace a trashed doc, so the live ones are first trashed with the log's deletedAt
  * (a failure here leaves them trashed, and the normal purge takes them later). Returns the refs of that one read.
  */
-async function trashLogEntries(ctx: RepoCtx, logId: string, deletedAt: number): Promise<DocumentReference[]> {
+async function trashLogEntries(ctx: RepoCtx, logId: string, deletedAt: number, room: number): Promise<{ take: DocumentReference[]; total: number }> {
   const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
-  const live = snap.docs.filter((d) => typeof d.get('deletedAt') !== 'number')
+  // Only the chunk this run will tombstone is trashed; the rest stay as they are for a later run.
+  const chunk = snap.docs.slice(0, room)
+  const live = chunk.filter((d) => typeof d.get('deletedAt') !== 'number')
   for (let i = 0; i < live.length; i += 400) {
     const batch = writeBatch(ctx.db)
     for (const d of live.slice(i, i + 400)) batch.set(d.ref, { deletedAt, updatedAt: Date.now(), syncedAt: serverTimestamp() }, { merge: true })
     await batch.commit()
   }
-  return snap.docs.map((d) => d.ref)
+  return { take: chunk.map((d) => d.ref), total: snap.docs.length }
 }
 
 /**
@@ -80,11 +82,10 @@ export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): 
       if (!isExpired(d, cutoff)) continue
       if (kind === 'hoursLogs') {
         // A big log goes in chunks: its entries first (up to the room left), the log itself only once none remain.
-        const entries = await trashLogEntries(ctx, d.id, d.get('deletedAt') as number)
         const room = cap - deleted
-        const take = entries.slice(0, room)
+        const { take, total } = await trashLogEntries(ctx, d.id, d.get('deletedAt') as number, room)
         const refs: Removal[] = take.map((ref) => ({ ref, tombstone: true }))
-        if (take.length === entries.length && refs.length < room) refs.push({ ref: d.ref, tombstone: true })
+        if (take.length === total && refs.length < room) refs.push({ ref: d.ref, tombstone: true })
         if (refs.length === 0) continue
         await remove(ctx, refs, now)
         deleted += refs.length

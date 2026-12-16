@@ -149,7 +149,10 @@ describe('purging a big OJT log', () => {
     for (let i = 0; i < 150; i++) await setDoc(doc(d.db, 'users', d.uid, 'hoursEntries', `e${i}`), { logId: 'big', deletedAt: null })
 
     const first = await purgeExpired(d.ctx, NOW)
-    expect(first).toBeLessThanOrEqual(100)
+    expect(first).toBe(100)
+    // Only the chunk was trashed: the other 50 entries are still live.
+    const stillLive = (await getDocs(collection(d.db, 'users', d.uid, 'hoursEntries'))).docs.filter((x) => x.get('deletedAt') === null).length
+    expect(stillLive).toBe(50)
     expect(await exists(d, ['hoursLogs', 'big'])).toBe(true) // entries remain, so the log stays
 
     await purgeExpired(d.ctx, NOW)
