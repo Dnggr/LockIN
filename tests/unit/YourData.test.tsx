@@ -7,9 +7,10 @@ const deleteAccount = vi.fn()
 vi.mock('../../src/account/exportData', () => ({ buildExport: (...a: unknown[]) => buildExport(...a) }))
 vi.mock('../../src/account/deleteAccount', () => ({ deleteAccount: (...a: unknown[]) => deleteAccount(...a) }))
 vi.mock('../../src/firebase/app', () => ({ auth: { currentUser: { uid: 'u1' } }, db: {} }))
+vi.mock('firebase/firestore', () => ({ waitForPendingWrites: vi.fn() }))
 vi.mock('firebase/auth', () => ({ getIdTokenResult: vi.fn(), deleteUser: vi.fn() }))
 vi.mock('../../src/auth/authService', () => ({ signOutAndClear: vi.fn() }))
-vi.mock('../../src/sync/index', () => ({ isOnline: () => true, syncTracker: { run: (op: () => unknown) => op() } }))
+vi.mock('../../src/sync/index', () => ({ isOnline: () => true, flushAll: vi.fn(), syncTracker: { run: (op: () => unknown) => op() } }))
 vi.mock('../../src/notes/pagesStore', () => ({
   usePagesStore: { getState: () => ({ ctx: () => ({ db: {}, uid: 'u1', run: () => {} }) }) },
 }))
@@ -35,7 +36,7 @@ it('shows Preparing… while exporting, then downloads the zip', async () => {
   await act(async () => resolve(new Uint8Array([1])))
   expect(screen.getByRole('button', { name: 'Export my data' })).toBeEnabled()
   expect(click).toHaveBeenCalled()
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x')
+  await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x'))
   click.mockRestore()
 })
 
@@ -58,6 +59,7 @@ it('delete button is enabled only when the field reads exactly DELETE', async ()
 it.each([
   ['offline', 'You are offline. Connect to the internet to delete your account.'],
   ['relogin', 'For your safety, log out and log in again, then delete your account.'],
+  ['failed', 'Something went wrong. Try again.'],
 ])('shows the %s error', async (result, copy) => {
   deleteAccount.mockResolvedValue(result)
   render(<YourData />)

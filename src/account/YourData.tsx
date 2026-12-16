@@ -1,9 +1,10 @@
 import { deleteUser, getIdTokenResult } from 'firebase/auth'
+import { waitForPendingWrites } from 'firebase/firestore'
 import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
-import { auth } from '../firebase/app'
+import { auth, db } from '../firebase/app'
 import { usePagesStore } from '../notes/pagesStore'
-import { isOnline } from '../sync/index'
+import { flushAll, isOnline } from '../sync/index'
 import { deleteAccount } from './deleteAccount'
 import { buildExport } from './exportData'
 
@@ -31,7 +32,7 @@ function download(bytes: Uint8Array) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 export function YourData() {
@@ -64,10 +65,18 @@ export function YourData() {
         ctx: usePagesStore.getState().ctx(),
         online: isOnline,
         authTime: async () => Date.parse((await getIdTokenResult(user)).authTime),
+        prepare: async () => {
+          flushAll()
+          // Edits still queued must reach the server first, or they could re-create a deleted doc.
+          let timer: ReturnType<typeof setTimeout>
+          const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('pending writes timed out')), 20_000) })
+          await Promise.race([waitForPendingWrites(db), limit]).finally(() => clearTimeout(timer))
+        },
         deleteUser: () => deleteUser(user),
         signOut: () => signOutAndClear(),
       })
-      if (result !== 'done') setError(result)
+      if (result === 'failed') setError('failed')
+      else if (result !== 'done') setError(result)
     } catch (err) {
       console.error('Delete account failed', err)
       setError('failed')

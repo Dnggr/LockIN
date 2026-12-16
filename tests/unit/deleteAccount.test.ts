@@ -2,11 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const batches: { deletes: unknown[]; commit: ReturnType<typeof vi.fn> }[] = []
 const docsByPath: Record<string, string[]> = {}
+/** What each server listing round returns, by round index; falls back to docsByPath. Deleted docs vanish. */
+let unreachable = false
+const deletedRefs = new Set<string>()
+let commitHangs = false
+let afterCommit: (() => void) | null = null
 vi.mock('firebase/firestore', () => ({
   collection: (_db: unknown, ...path: string[]) => ({ path: path.join('/') }),
-  getDocs: async (c: { path: string }) => ({ docs: (docsByPath[c.path] ?? []).map((id) => ({ id, ref: `${c.path}/${id}` })) }),
+  getDocsFromServer: async (c: { path: string }) => {
+    if (unreachable) throw new Error('unavailable')
+    return { docs: (docsByPath[c.path] ?? []).filter((id) => !deletedRefs.has(`${c.path}/${id}`)).map((id) => ({ id, ref: `${c.path}/${id}` })) }
+  },
   writeBatch: () => {
-    const b = { deletes: [] as unknown[], delete: (r: unknown) => void b.deletes.push(r), commit: vi.fn(async () => {}) }
+    const b = {
+      deletes: [] as unknown[],
+      delete: (r: unknown) => void b.deletes.push(r),
+      commit: vi.fn(() => (commitHangs ? new Promise<void>(() => {}) : Promise.resolve().then(() => { b.deletes.forEach((r) => deletedRefs.add(r as string)); afterCommit?.() }))),
+    }
     batches.push(b)
     return b
   },
@@ -28,6 +40,10 @@ const mk = (over: Partial<Parameters<typeof deleteAccount>[0]> = {}) => ({
 
 beforeEach(() => {
   batches.length = 0
+  unreachable = false
+  commitHangs = false
+  afterCommit = null
+  deletedRefs.clear()
   for (const k of Object.keys(docsByPath)) delete docsByPath[k]
 })
 
@@ -78,6 +94,52 @@ describe('deleteAccount', () => {
     docsByPath['users/u1/tasks'] = Array.from({ length: 850 }, (_, i) => `t${i}`)
     await deleteAccount(mk())
     expect(batches.map((b) => b.deletes.length)).toEqual([400, 400, 50])
+  })
+
+  it('server unreachable: nothing deleted, deleteUser not called', async () => {
+    docsByPath['users/u1/tasks'] = ['t1']
+    unreachable = true
+    const d = mk()
+    expect(await deleteAccount(d)).toBe('failed')
+    expect(batches).toHaveLength(0)
+    expect(d.deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('a doc that appears between rounds is deleted before deleteUser', async () => {
+    docsByPath['users/u1/tasks'] = ['t1']
+    afterCommit = () => {
+      docsByPath['users/u1/tasks'] = ['t1', 't2']
+      afterCommit = null
+    }
+    const seen: string[] = []
+    const d = mk({ deleteUser: vi.fn(async () => void seen.push(...batches.flatMap((b) => b.deletes as string[]))) })
+    expect(await deleteAccount(d)).toBe('done')
+    expect(seen).toEqual(['users/u1/tasks/t1', 'users/u1/tasks/t2'])
+  })
+
+  it('a commit that hangs fails after the timeout', async () => {
+    docsByPath['users/u1/tasks'] = ['t1']
+    commitHangs = true
+    const d = mk({ commitTimeoutMs: 20 })
+    expect(await deleteAccount(d)).toBe('failed')
+    expect(d.deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('gives up after 5 rounds if docs keep appearing', async () => {
+    let n = 0
+    docsByPath['users/u1/tasks'] = ['n0']
+    afterCommit = () => { docsByPath['users/u1/tasks'] = [`n${++n}`] }
+    const d = mk()
+    expect(await deleteAccount(d)).toBe('failed')
+    expect(batches).toHaveLength(5)
+    expect(d.deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('prepare runs before anything is listed', async () => {
+    const order: string[] = []
+    const d = mk({ prepare: async () => void order.push('prepare') })
+    await deleteAccount(d)
+    expect(order).toEqual(['prepare'])
   })
 
   it('deleteUser failing returns relogin and does not sign out', async () => {

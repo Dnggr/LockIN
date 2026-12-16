@@ -5,6 +5,13 @@ import type { RepoCtx } from '../sync/collectionSync'
 import { notePaths, toMarkdown } from './markdown'
 
 /** Every collection under users/{uid}. `pages` also carries its `versions` subcollection. */
+/** Runs `fn` over `items` ten at a time, results in order. */
+export async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>, size = 10): Promise<R[]> {
+  const out: R[] = []
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))))
+  return out
+}
+
 export const EXPORT_COLLECTIONS = [
   'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
 ] as const
@@ -29,7 +36,7 @@ async function readAll(ctx: RepoCtx, ...path: string[]): Promise<Record<string, 
 export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
   const data: Record<string, Record<string, unknown>[]> = {}
   for (const kind of EXPORT_COLLECTIONS) data[kind] = await readAll(ctx, kind)
-  for (const page of data.pages) page.versions = await readAll(ctx, 'pages', page.id as string, 'versions')
+  await inChunks(data.pages, async (page) => void (page.versions = await readAll(ctx, 'pages', page.id as string, 'versions')))
 
   const pages = data.pages as unknown as Page[]
   const files: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(data, null, 2)) }

@@ -1,3 +1,4 @@
+import { marked } from 'marked'
 import { describe, expect, it } from 'vitest'
 import { notePaths, toMarkdown } from '../../src/account/markdown'
 import type { Page } from '../../src/notes/pageModel'
@@ -64,6 +65,45 @@ describe('toMarkdown', () => {
     expect(toMarkdown(c)).toBe('> q1\n>\n> q2\n\n```ts\nconst a = 1\n```\n\n---\n\nx  \ny\n')
   })
 
+  const task = (checked: boolean, ...content: unknown[]) => ({ type: 'taskItem', attrs: { checked }, content })
+
+  it('task list nested two deep indents by the list marker (2), and renders nested', () => {
+    const c = doc({
+      type: 'taskList',
+      content: [task(false, p(t('a')), { type: 'taskList', content: [task(true, p(t('b')), { type: 'taskList', content: [task(false, p(t('c')))] })] })],
+    })
+    const md = toMarkdown(c)
+    expect(md).toBe('- [ ] a\n  - [x] b\n    - [ ] c\n')
+    const html = marked.parse(md, { async: false }) as string
+    expect(html.match(/<ul>/g)).toHaveLength(3)
+  })
+
+  it('task item and bullet with two paragraphs stay separate paragraphs in the item', () => {
+    const c = doc(
+      { type: 'taskList', content: [task(false, p(t('one')), p(t('two')))] },
+      { type: 'bulletList', content: [li(p(t('x')), p(t('y')))] },
+    )
+    expect(toMarkdown(c)).toBe('- [ ] one\n\n  two\n\n- x\n\n  y\n')
+    const html = marked.parse('- x\n\n  y\n', { async: false }) as string
+    expect(html).toContain('<p>y</p>')
+  })
+
+  it('escapes a leading markdown character in paragraph text', () => {
+    const c = doc(p(t('# not a heading')), p(t('- not a list')), p(t('1. nope')), p(t('> quote')), p(t('+ plus')), p(t('* star')), p(t('# b', [{ type: 'bold' }])))
+    expect(toMarkdown(c)).toBe('\\# not a heading\n\n\\- not a list\n\n1\\. nope\n\n\\> quote\n\n\\+ plus\n\n\\* star\n\n**# b**\n')
+  })
+
+  it('moves spaces out of mark delimiters', () => {
+    expect(toMarkdown(doc(p(t('bold ', [{ type: 'bold' }]), t('x'))))).toBe('**bold** x\n')
+    expect(toMarkdown(doc(p(t(' it', [{ type: 'italic' }]))))).toBe(' *it*\n')
+    expect(toMarkdown(doc(p(t('  ', [{ type: 'bold' }]), t('x'))))).toBe('  x\n')
+  })
+
+  it('code fence is longer than any backtick run inside', () => {
+    expect(toMarkdown(doc({ type: 'codeBlock', content: [t('a ``` b')] }))).toBe('````\na ``` b\n````\n')
+    expect(toMarkdown(doc({ type: 'codeBlock', content: [t('plain')] }))).toBe('```\nplain\n```\n')
+  })
+
   it('invalid or empty input gives empty string', () => {
     expect(toMarkdown('')).toBe('')
     expect(toMarkdown('not json')).toBe('')
@@ -94,5 +134,13 @@ describe('notePaths', () => {
     expect(m.get('d')).toBe('notes/Untitled.md')
     expect(m.has('e')).toBe(false)
     expect(m.get('f')).toBe(`notes/${'x'.repeat(80)}.md`)
+  })
+  it('dot names, dot-files and control characters', () => {
+    const m = notePaths([page('a', '..'), page('k', 'child', 'a'), page('b', 'line\none', null, 2), page('c', '.hidden', null, 3), page('d', '   ', null, 4)])
+    expect(m.get('a')).toBe('notes/Untitled.md')
+    expect(m.get('k')).toBe('notes/Untitled/child.md')
+    expect(m.get('b')).toBe('notes/line-one.md')
+    expect(m.get('c')).toBe('notes/Untitled (2).md')
+    expect(m.get('d')).toBe('notes/Untitled (3).md')
   })
 })

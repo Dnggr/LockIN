@@ -12,31 +12,55 @@ interface Node {
 function inline(n: Node): string {
   if (n.type === 'hardBreak') return '  \n'
   if (n.type !== 'text') return (n.content ?? []).map(inline).join('')
-  let s = n.text ?? ''
-  for (const m of n.marks ?? []) {
+  const raw = n.text ?? ''
+  if (!n.marks?.length) return raw
+  // Delimiters hug the text: spaces at either end go outside them.
+  const lead = /^\s*/.exec(raw)![0]
+  const trail = raw.length > lead.length ? /\s*$/.exec(raw)![0] : ''
+  let s = raw.slice(lead.length, raw.length - trail.length)
+  if (!s) return raw
+  for (const m of n.marks) {
     if (m.type === 'bold') s = `**${s}**`
     else if (m.type === 'italic') s = `*${s}*`
     else if (m.type === 'strike') s = `~~${s}~~`
     else if (m.type === 'code') s = `\`${s}\``
     else if (m.type === 'link' && m.attrs?.href) s = `[${s}](${m.attrs.href})`
   }
-  return s
+  return lead + s + trail
 }
 
 const indent = (text: string, pad: string, skipFirst = false) =>
   text.split('\n').map((l, i) => (l === '' || (skipFirst && i === 0) ? l : pad + l)).join('\n')
 
-function item(n: Node, marker: string): string {
-  const body = blocks(n.content ?? [], '\n')
-  return marker + indent(body, ' '.repeat(marker.length), true)
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList'])
+
+/** Continuation lines line up under the list marker (`- ` or `1. `), not under a task checkbox. */
+function item(n: Node, marker: string, width = marker.length): string {
+  let body = ''
+  for (const [i, child] of (n.content ?? []).entries()) {
+    // A nested list hugs the line above it; other blocks are separate paragraphs.
+    if (i > 0) body += LISTS.has(child.type ?? '') ? '\n' : '\n\n'
+    body += block(child)
+  }
+  return marker + indent(body, ' '.repeat(width), true)
+}
+
+/** Backslash a leading character that Markdown would read as a heading, quote or list. */
+function escapeLead(text: string): string {
+  return text.replace(/^(#|>|-|\+|\*)/, '\\$1').replace(/^(\d+)\./, '$1\\.')
 }
 
 function block(n: Node): string {
   switch (n.type) {
     case 'heading':
       return `${'#'.repeat(Math.min(Math.max(n.attrs?.level ?? 1, 1), 6))} ${inline(n)}`
-    case 'paragraph':
+    case 'paragraph': {
+      const first = n.content?.[0]
+      if (first?.type === 'text' && !first.marks?.length) {
+        return inline({ ...n, content: [{ ...first, text: escapeLead(first.text ?? '') }, ...n.content!.slice(1)] })
+      }
       return inline(n)
+    }
     case 'bulletList':
       return (n.content ?? []).map((i) => item(i, '- ')).join('\n')
     case 'orderedList': {
@@ -44,16 +68,19 @@ function block(n: Node): string {
       return (n.content ?? []).map((i, idx) => item(i, `${start + idx}. `)).join('\n')
     }
     case 'taskList':
-      return (n.content ?? []).map((i) => item(i, i.attrs?.checked ? '- [x] ' : '- [ ] ')).join('\n')
+      return (n.content ?? []).map((i) => item(i, i.attrs?.checked ? '- [x] ' : '- [ ] ', 2)).join('\n')
     case 'taskItem': // stray item outside a taskList
-      return item(n, n.attrs?.checked ? '- [x] ' : '- [ ] ')
+      return item(n, n.attrs?.checked ? '- [x] ' : '- [ ] ', 2)
     case 'blockquote':
       return blocks(n.content ?? [], '\n\n')
         .split('\n')
         .map((l) => (l ? `> ${l}` : '>'))
         .join('\n')
-    case 'codeBlock':
-      return `\`\`\`${n.attrs?.language ?? ''}\n${inline(n)}\n\`\`\``
+    case 'codeBlock': {
+      const text = inline(n)
+      const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((r) => r.length + 1)))
+      return `${fence}${n.attrs?.language ?? ''}\n${text}\n${fence}`
+    }
     case 'horizontalRule':
       return '---'
     default:
@@ -79,8 +106,9 @@ export function toMarkdown(content: string): string {
 }
 
 function safeName(title: string): string {
-  const name = title.replace(/[/\\:*?"<>|]/g, '-').trim().slice(0, 80).trim()
-  return name || 'Untitled'
+  const name = title.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').trim().slice(0, 80).trim()
+  // Empty, `.`/`..` and dot-files are not usable names.
+  return !name || name.startsWith('.') ? 'Untitled' : name
 }
 
 /** id to `notes/Root/Child.md`. Trashed pages are left out. Duplicate sibling names get ` (2)`, ` (3)`. */
