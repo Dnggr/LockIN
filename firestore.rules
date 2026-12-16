@@ -4,7 +4,16 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
       match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read: if request.auth != null && request.auth.uid == uid;
+        // A purge tombstone (purgedAt) may only replace a trashed doc (numeric deletedAt) or update an existing
+        // tombstone, so a restore on another device cannot be wiped by a purge. Deletes stay allowed.
+        // Kept inside this one owner rule: rules from separate matches are OR-combined.
+        allow write: if request.auth != null && request.auth.uid == uid
+          && (request.resource == null
+            || !('purgedAt' in request.resource.data)
+            || resource == null
+            || resource.data.get('deletedAt', null) is number
+            || 'purgedAt' in resource.data);
       }
     }
   }

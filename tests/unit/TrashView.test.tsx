@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({
   syncTracker: { run: vi.fn(), notifyPending: vi.fn() },
-  isOnline: () => true,
+  isOnline: vi.fn(() => true),
 }))
 vi.mock('../../src/motivation/habitsRepo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/motivation/habitsRepo')>()),
@@ -26,6 +26,7 @@ vi.mock('../../src/templates/templatesRepo', async (importOriginal) => ({
 
 vi.mock('../../src/trash/purgeRepo', () => ({ deleteForever: vi.fn(() => Promise.resolve()) }))
 
+import { isOnline } from '../../src/sync/index'
 import { deleteForever } from '../../src/trash/purgeRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -115,5 +116,30 @@ describe('TrashView Delete forever', () => {
       await userEvent.click(within(row).getByRole('button', { name: 'Delete' }))
       expect(deleteForever).toHaveBeenCalledWith(expect.anything(), kind, id)
     }
+  })
+
+  const habitRow = () => within(screen.getByRole('region', { name: 'Habits, goals, quotes and templates' })).getByText('Gone habit').closest('li')!
+
+  it('offline: says so instead of asking, and deletes nothing', async () => {
+    vi.mocked(isOnline).mockReturnValueOnce(false)
+    render(<TrashView />)
+    const row = within(habitRow())
+    await userEvent.click(row.getByRole('button', { name: 'Delete forever' }))
+    expect(row.getByText('Connect to the internet to delete forever.')).toBeTruthy()
+    expect(row.queryByText('Delete forever? This cannot be undone.')).toBeNull()
+    expect(row.queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(deleteForever).not.toHaveBeenCalled()
+  })
+
+  it('a failed delete shows an error next to the item and keeps the row', async () => {
+    vi.mocked(deleteForever).mockRejectedValueOnce(new Error('denied'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<TrashView />)
+    const row = within(habitRow())
+    await userEvent.click(row.getByRole('button', { name: 'Delete forever' }))
+    await userEvent.click(row.getByRole('button', { name: 'Delete' }))
+    expect(await row.findByText('Could not delete. Try again.')).toBeTruthy()
+    expect(row.getByRole('button', { name: 'Restore' })).toBeTruthy()
+    expect(row.getByRole('button', { name: 'Delete forever' })).toBeTruthy()
   })
 })

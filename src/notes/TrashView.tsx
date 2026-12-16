@@ -11,21 +11,45 @@ import { trashRoots } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { pageLabel } from './PageTree'
+import { isOnline } from '../sync/index'
 import { deleteForever, type TrashKind } from '../trash/purgeRepo'
 
 const restoreButton =
   'shrink-0 rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 
-/** Inline confirm, then fire and forget: the store listeners remove the item once the delete lands. */
+/** Inline confirm, then fire and forget: the store listeners remove the item once the delete lands. Network-only, so not offered offline. */
 function DeleteForever({ onConfirm }: { onConfirm: () => Promise<void> }) {
-  const [asking, setAsking] = useState(false)
-  if (!asking) return <button type="button" onClick={() => setAsking(true)} className={`${restoreButton} text-red-600`}>Delete forever</button>
+  const [state, setState] = useState<'idle' | 'asking' | 'offline' | 'failed'>('idle')
+  const open = () => setState(isOnline() ? 'asking' : 'offline')
+  const confirm = () => {
+    setState('idle')
+    onConfirm().catch((e) => {
+      console.error('delete forever failed', e)
+      setState('failed')
+    })
+  }
+  if (state === 'offline') {
+    return (
+      <span role="status" className="flex shrink-0 items-center gap-2 text-sm text-neutral-500">
+        Connect to the internet to delete forever.
+        <button type="button" onClick={() => setState('idle')} className={restoreButton}>OK</button>
+      </span>
+    )
+  }
+  if (state === 'asking') {
+    return (
+      <span className="flex shrink-0 items-center gap-2 text-sm">
+        <span>Delete forever? This cannot be undone.</span>
+        <button type="button" onClick={confirm} className={`${restoreButton} text-red-600`}>Delete</button>
+        <button type="button" onClick={() => setState('idle')} className={restoreButton}>Cancel</button>
+      </span>
+    )
+  }
   return (
-    <span className="flex shrink-0 items-center gap-2 text-sm">
-      <span>Delete forever? This cannot be undone.</span>
-      <button type="button" onClick={() => { setAsking(false); onConfirm().catch((e) => console.error('delete forever failed', e)) }} className={`${restoreButton} text-red-600`}>Delete</button>
-      <button type="button" onClick={() => setAsking(false)} className={restoreButton}>Cancel</button>
-    </span>
+    <>
+      {state === 'failed' && <span role="alert" className="text-sm text-red-600">Could not delete. Try again.</span>}
+      <button type="button" onClick={open} className={`${restoreButton} text-red-600`}>Delete forever</button>
+    </>
   )
 }
 

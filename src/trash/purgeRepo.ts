@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
 import type { RepoCtx } from '../sync/collectionSync'
 
 export const TRASH_DAYS = 30
@@ -6,10 +6,12 @@ export const PURGE_CAP = 100
 const DAY_MS = 86_400_000
 
 /** Soft-deleting collections. Health days are never trashed. */
-const COLLECTIONS = ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates'] as const
-export type TrashKind = (typeof COLLECTIONS)[number]
+const TRASH_KINDS = ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates'] as const
+export type TrashKind = (typeof TRASH_KINDS)[number]
+/** What the purge covers: the Trash kinds plus OJT logs and entries (no Trash screen for those). */
+export const PURGE_COLLECTIONS = [...TRASH_KINDS, 'hoursLogs', 'hoursEntries'] as const
 
-const col = (ctx: RepoCtx, kind: TrashKind) => collection(ctx.db, 'users', ctx.uid, kind)
+const col = (ctx: RepoCtx, kind: string) => collection(ctx.db, 'users', ctx.uid, kind)
 
 /** A doc to remove: history copies are hard-deleted, the main doc becomes a tombstone. */
 interface Removal { ref: DocumentReference; tombstone: boolean }
@@ -31,7 +33,15 @@ async function remove(ctx: RepoCtx, items: Removal[], now: number): Promise<void
   }
 }
 
-const isTrashedBefore = (deletedAt: unknown, cutoff: number): boolean => typeof deletedAt === 'number' && deletedAt < cutoff
+/**
+ * Expired only if BOTH the client deletedAt and the server syncedAt are older than the cutoff: the server
+ * time cannot be skewed by the trashing device's clock. A doc with no server syncedAt yet is not expired.
+ */
+function isExpired(d: QueryDocumentSnapshot, cutoff: number): boolean {
+  const deletedAt: unknown = d.get('deletedAt')
+  const syncedAt: unknown = d.get('syncedAt', { serverTimestamps: 'none' })
+  return typeof deletedAt === 'number' && deletedAt < cutoff && syncedAt instanceof Timestamp && syncedAt.toMillis() < cutoff
+}
 
 /** A page's history copies, then the page doc itself last, so a failure never leaves history behind a deleted page. */
 async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
@@ -46,12 +56,12 @@ async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
 export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): Promise<number> {
   const cutoff = now - TRASH_DAYS * DAY_MS
   let deleted = 0
-  for (const kind of COLLECTIONS) {
+  for (const kind of PURGE_COLLECTIONS) {
     if (deleted >= cap) break
     const snap = await getDocs(query(col(ctx, kind), where('deletedAt', '<', cutoff)))
     for (const d of snap.docs) {
       // Re-checked on the data: the query alone must never be the only guard for a permanent delete.
-      if (!isTrashedBefore(d.get('deletedAt'), cutoff)) continue
+      if (!isExpired(d, cutoff)) continue
       const refs = kind === 'pages' ? await pageRefs(ctx, d.id) : [{ ref: d.ref, tombstone: true }]
       if (deleted + refs.length > cap) continue
       await remove(ctx, refs, now)

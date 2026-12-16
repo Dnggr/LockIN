@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, writeBatch } from 'firebase/firestore'
 import { afterAll, describe, expect, it } from 'vitest'
 import { listenLocalPages, restorePage } from '../../src/notes/pagesRepo'
 import { startCollectionSync } from '../../src/sync/collectionSync'
@@ -10,12 +10,14 @@ afterAll(async () => {
   await closeAllDevices()
 })
 
+const ALL = ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries']
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 16)
 const ago = (days: number) => NOW - days * DAY
 
 const seed = (d: Device, kind: string, id: string, deletedAt: number | string | null, extra: object = {}) =>
-  setDoc(doc(d.db, 'users', d.uid, kind, id), { title: id, name: id, deletedAt, ...extra })
+  // syncedAt (server time in real life) defaults to the trash time; the purge needs both to be old.
+  setDoc(doc(d.db, 'users', d.uid, kind, id), { title: id, name: id, deletedAt, syncedAt: Timestamp.fromMillis(typeof deletedAt === 'number' ? deletedAt : NOW), ...extra })
 const seedVersion = (d: Device, pageId: string, id: string) =>
   setDoc(doc(d.db, 'users', d.uid, 'pages', pageId, 'versions', id), { content: id, savedAt: 1 })
 const snapOf = (d: Device, path: string[]) => getDoc(doc(d.db, 'users', d.uid, ...(path as [string, ...string[]])))
@@ -35,7 +37,7 @@ const count = async (d: Device, kind: string) => (await getDocs(collection(d.db,
 describe('purgeExpired', () => {
   it('deletes only items trashed more than 30 days ago, with their versions', { timeout: 30000 }, async () => {
     const d = await openDevice(uniqueEmail('purge'), true)
-    for (const kind of ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates']) {
+    for (const kind of ALL) {
       await seed(d, kind, 'live', null)
       await seed(d, kind, 'recent', ago(10))
       await seed(d, kind, 'edge', ago(29))
@@ -48,8 +50,8 @@ describe('purgeExpired', () => {
 
     const n = await purgeExpired(d.ctx, NOW)
 
-    expect(n).toBe(6 * 1 + 2)
-    for (const kind of ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates']) {
+    expect(n).toBe(ALL.length + 2)
+    for (const kind of ALL) {
       expect(await exists(d, [kind, 'old'])).toBe(false)
       for (const keep of ['live', 'recent', 'edge']) expect(await exists(d, [kind, keep])).toBe(true)
     }
@@ -90,6 +92,35 @@ describe('purgeExpired', () => {
   })
 })
 
+describe('purge guards', () => {
+  it('does not purge a doc trashed long ago by clock but synced recently', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-skew'), true)
+    await seed(d, 'tasks', 'skewed', ago(31), { syncedAt: Timestamp.fromMillis(NOW) })
+    await seed(d, 'tasks', 'nosync', ago(31), { syncedAt: null })
+    expect(await purgeExpired(d.ctx, NOW)).toBe(0)
+    expect(await live(d, 'tasks')).toBe(2)
+  })
+
+  it('rules refuse a purge write against a doc restored meanwhile, and the batch stays atomic', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-race'), true)
+    await seed(d, 'pages', 'p', ago(40), { parentId: null, content: 'keep me' })
+    await seedVersion(d, 'p', 'v1')
+    // Another device restores the page.
+    await setDoc(doc(d.db, 'users', d.uid, 'pages', 'p'), { deletedAt: null }, { merge: true })
+    // This device had read it as expired and now writes the purge batch.
+    const batch = writeBatch(d.db)
+    batch.delete(doc(d.db, 'users', d.uid, 'pages', 'p', 'versions', 'v1'))
+    batch.set(doc(d.db, 'users', d.uid, 'pages', 'p'), { purgedAt: NOW, updatedAt: NOW, syncedAt: serverTimestamp() })
+    await expect(batch.commit()).rejects.toThrow()
+    const page = await snapOf(d, ['pages', 'p'])
+    expect(page.get('title')).toBe('p')
+    expect(page.get('content')).toBe('keep me')
+    expect(await count(d, 'pages/p/versions')).toBe(1)
+    await deleteForever(d.ctx, 'pages', 'p') // its own re-check refuses a live page too
+    expect(await exists(d, ['pages', 'p'])).toBe(true)
+  })
+})
+
 describe('tombstones', () => {
   it('a tombstone is never purged twice and a restore cannot revive it', { timeout: 30000 }, async () => {
     const d = await openDevice(uniqueEmail('purge-tomb'), true)
@@ -111,8 +142,8 @@ describe('tombstones', () => {
     const email = uniqueEmail('purge-two')
     const a = await openDevice(email, true)
     const b = await openDevice(email, false)
-    await seed(a, 'tasks', 'old', ago(40), { syncedAt: serverTimestamp() })
-    await seed(a, 'tasks', 'keep', null, { syncedAt: serverTimestamp() })
+    await seed(a, 'tasks', 'old', ago(40))
+    await seed(a, 'tasks', 'keep', null, { syncedAt: Timestamp.fromMillis(NOW) })
     let items: string[] = []
     const storage = memoryStorage()
     const start = () =>
