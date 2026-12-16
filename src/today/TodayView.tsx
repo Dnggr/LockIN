@@ -59,7 +59,8 @@ function TodayTasks({ today }: { today: DateStr }) {
 function LastNight({ date }: { date: DateStr }) {
   // R3: sleep belongs to the day you woke up, so last night is today's doc.
   const hours = useHealthStore((s) => sleepHours(s.byDate[date]?.sleepStart ?? null, s.byDate[date]?.sleepEnd ?? null))
-  return <span className="tabular-nums">{hours === null ? 'Not logged' : `${hours.toFixed(1)} h`}</span>
+  if (hours === null) return <span>Not logged · <Link to="/health" className="underline">Log sleep</Link></span>
+  return <span className="tabular-nums">{`${hours.toFixed(1)} h`}</span>
 }
 
 /** The first live OJT log as a goal-style row, progress only. Nothing when there is no live log. */

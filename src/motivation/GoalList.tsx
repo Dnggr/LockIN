@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { addToGoal, trashGoal, updateGoal } from './goalsRepo'
 import { goalProgress, type Goal } from './motivationModel'
 import { useMotivationReady, useMotivationStore } from './motivationStore'
@@ -76,7 +77,14 @@ export function GoalList({ compact = false, hideEmpty = false }: { compact?: boo
   const all = useMotivationStore((s) => s.goals)
   const goals = useMemo(() => all.filter((g) => g.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [all])
   const ready = useMotivationReady()
-  if (goals.length === 0) return ready && !hideEmpty ? <p className="text-sm text-neutral-500">No goals yet.</p> : null
+  if (goals.length === 0) {
+    if (!ready || hideEmpty) return null
+    return (
+      <p className="text-sm text-neutral-500">
+        No goals yet.{compact && <> <Link to="/motivation" className="underline">Add one</Link></>}
+      </p>
+    )
+  }
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {goals.map((g) => <GoalRow key={g.id} goal={g} compact={compact} />)}

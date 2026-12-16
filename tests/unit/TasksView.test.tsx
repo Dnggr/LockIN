@@ -84,7 +84,7 @@ afterEach(() => {
 describe('TasksView tabs', () => {
   it('does not wrap on a phone', () => {
     render(<MemoryRouter initialEntries={['/tasks']}><Routes><Route path="/tasks/:id?" element={<TasksView />} /></Routes></MemoryRouter>)
-    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto')
+    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'no-scrollbar')
     for (const t of screen.getAllByRole('tab')) expect(t).toHaveClass('whitespace-nowrap')
   })
 

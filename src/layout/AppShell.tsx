@@ -161,7 +161,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <FocusBar />
-        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto pb-14 md:pb-0">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />

@@ -61,6 +61,7 @@ interface Menu { id: string }
 
 export function PageTree() {
   const pages = usePagesStore((s) => s.pages)
+  const pagesReady = usePagesStore((s) => s.loaded && s.serverSynced)
   const tree = useMemo(() => buildTree(pages), [pages])
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const [menu, setMenu] = useState<Menu | null>(null)
@@ -198,6 +199,9 @@ export function PageTree() {
       {notice && (
         <p role="status" className="px-3 pb-1 text-xs text-neutral-500">{notice}</p>
       )}
+      {pagesReady && !pages.some((p) => p.deletedAt === null) && (
+        <p className="px-3 py-1 text-xs text-neutral-500">No notes yet.</p>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         {renderList(tree, 0)}
       </DndContext>
@@ -220,8 +224,10 @@ interface RowProps {
   children?: ReactNode
 }
 
-// Hidden until hover on pointer devices; always visible on phones (no hover there).
-const HOVER_ONLY = 'md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100'
+// On devices that can hover, the row's buttons float over the right end of the row (no width while
+// hidden) and appear on hover or keyboard focus. Touch screens have no hover: they stay inline.
+const ACTIONS =
+  'flex shrink-0 items-center hoverable:absolute hoverable:inset-y-0 hoverable:right-1 hoverable:rounded hoverable:bg-neutral-200 hoverable:opacity-0 hoverable:group-hover:opacity-100 hoverable:focus-within:opacity-100 dark:hoverable:bg-neutral-800'
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 
@@ -242,36 +248,27 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
     <li ref={setNodeRef} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
       <div
         className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800/70"
-        style={{ paddingLeft: depth * 14 + 4 }}
+        style={{ paddingLeft: depth * 14 }}
         onContextMenu={(e) => {
           e.preventDefault()
           onMenu()
         }}
       >
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          aria-label={`Reorder ${label}`}
-          className={`${ICON_BTN} cursor-grab ${HOVER_ONLY}`}
-          {...attributes}
-          {...listeners}
-        >
-          ⋮⋮
-        </button>
         {hasChildren ? (
           <button
             type="button"
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
             onClick={onToggle}
-            className={ICON_BTN}
+            className={`${ICON_BTN} w-4!`}
           >
             <span className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}>›</span>
           </button>
         ) : (
-          <span className="h-6 w-6 shrink-0" />
+          <span className="h-6 w-4 shrink-0" />
         )}
         <NavLink
           to={`/page/${page.id}`}
+          title={label}
           className={({ isActive }) =>
             `min-w-0 flex-1 truncate rounded px-1 py-1 ${
               isActive ? 'font-medium text-neutral-900 dark:text-white' : 'text-neutral-700 dark:text-neutral-300'
@@ -280,19 +277,31 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
         >
           {label}
         </NavLink>
-        <button type="button" aria-label={`Add subpage to ${label}`} title="Add subpage" onClick={onAdd} className={`${ICON_BTN} ${HOVER_ONLY}`}>
-          +
-        </button>
-        <button
-          type="button"
-          aria-label={`More actions for ${label}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={onMenu}
-          className={`${ICON_BTN} ${HOVER_ONLY}`}
-        >
-          …
-        </button>
+        <div className={`${ACTIONS} ${menuOpen ? 'hoverable:opacity-100' : ''}`}>
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            aria-label={`Reorder ${label}`}
+            className={`${ICON_BTN} cursor-grab`}
+            {...attributes}
+            {...listeners}
+          >
+            ⋮⋮
+          </button>
+          <button type="button" aria-label={`Add subpage to ${label}`} title="Add subpage" onClick={onAdd} className={ICON_BTN}>
+            +
+          </button>
+          <button
+            type="button"
+            aria-label={`More actions for ${label}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={onMenu}
+            className={ICON_BTN}
+          >
+            …
+          </button>
+        </div>
         {menuOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={onCloseMenu} onContextMenu={(e) => { e.preventDefault(); onCloseMenu() }} />

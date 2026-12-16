@@ -14,6 +14,8 @@ const systemQuery = () =>
 function paint(t: Theme) {
   const dark = t === 'dark' || (t === 'system' && (systemQuery()?.matches ?? true))
   document.documentElement.classList.toggle('dark', dark)
+  // Native scrollbars, checkboxes and date/time pickers follow this, not the class.
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
 }
 
 /** Stores the choice and applies it. */

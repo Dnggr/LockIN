@@ -51,9 +51,9 @@ describe('HealthView', () => {
     expect(screen.getByText('LockIN only records what you enter. It does not give medical advice.')).toBeTruthy()
   })
 
-  it('adds water to today, and hides minus at zero', async () => {
+  it('adds water to today, and keeps minus rendered but disabled at zero', async () => {
     render(<HealthView />)
-    expect(screen.queryByRole('button', { name: 'Remove a glass' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remove a glass' })).toBeDisabled()
     await userEvent.click(plus())
     await userEvent.click(plus())
     expect(addWater).toHaveBeenCalledTimes(2)
@@ -64,6 +64,7 @@ describe('HealthView', () => {
     load([day('2026-12-16', { water: 3 })])
     render(<HealthView />)
     expect(screen.getByText('3 / 8')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove a glass' })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: 'Remove a glass' }))
     expect(addWater).toHaveBeenCalledWith(expect.anything(), '2026-12-16', -1)
   })

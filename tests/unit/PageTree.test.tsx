@@ -68,6 +68,32 @@ describe('PageTree', () => {
     expect(screen.queryByRole('link', { name: 'Gone' })).toBeNull()
   })
 
+  it('titles the link, so a cut-off name shows in full on hover', () => {
+    renderTree()
+    expect(screen.getByRole('link', { name: 'Alpha child two' })).toHaveAttribute('title', 'Alpha child two')
+  })
+
+  it('hover-only buttons overlay the row on pointer devices instead of taking width', () => {
+    renderTree()
+    const group = screen.getByRole('button', { name: 'Reorder Alpha' }).parentElement!
+    expect(group).toBe(screen.getByRole('button', { name: 'Add subpage to Alpha' }).parentElement)
+    expect(group).toBe(screen.getByRole('button', { name: 'More actions for Alpha' }).parentElement)
+    expect(group.className).toMatch(/hoverable:absolute/)
+    expect(group.className).toMatch(/hoverable:opacity-0/)
+    expect(group.className).toMatch(/hoverable:group-hover:opacity-100/)
+    expect(group.className).toMatch(/hoverable:focus-within:opacity-100/)
+  })
+
+  it('shows "No notes yet." only when pages are loaded, synced and none are live', () => {
+    usePagesStore.setState({ pages: [page('gone', { deletedAt: 5 })], loaded: true, serverSynced: false })
+    const { unmount } = renderTree()
+    expect(screen.queryByText('No notes yet.')).toBeNull()
+    unmount()
+    usePagesStore.setState({ serverSynced: true })
+    renderTree()
+    expect(screen.getByText('No notes yet.')).toBeInTheDocument()
+  })
+
   it('collapse hides children, expand shows them again', async () => {
     renderTree()
     await userEvent.click(screen.getByRole('button', { name: 'Collapse Alpha' }))

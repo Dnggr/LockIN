@@ -155,7 +155,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
           This note is close to the 500 KB limit.
         </p>
       )}
-      <div className="toolbar-scroll mb-2 flex gap-1 overflow-x-auto border-b border-neutral-200 pb-1 dark:border-neutral-800">
+      <div className="no-scrollbar toolbar-scroll mb-2 flex gap-1 overflow-x-auto border-b border-neutral-200 pb-1 dark:border-neutral-800">
         <button
           type="button"
           title="Make task (Ctrl+Shift+T)"

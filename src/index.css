@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+/* Devices that can hover; touch screens keep hover-only controls visible. */
+@custom-variant hoverable (@media (hover: hover));
 
 /* Note body: the editor and the version-history preview. */
 .prose-lockin {
@@ -62,5 +64,6 @@
   height: 0;
   pointer-events: none;
 }
-.toolbar-scroll { scrollbar-width: none; padding-block: 3px; }
-.toolbar-scroll::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.toolbar-scroll { padding-block: 3px; }

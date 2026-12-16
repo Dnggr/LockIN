@@ -20,6 +20,24 @@ test('light is stored under lockin.theme and removes dark', () => {
   expect(document.documentElement).not.toHaveClass('dark')
 })
 
+test('color-scheme follows the theme, including system and runtime switches', () => {
+  const html = document.documentElement
+  applyTheme('light')
+  expect(html.style.colorScheme).toBe('light')
+  applyTheme('dark')
+  expect(html.style.colorScheme).toBe('dark')
+  initTheme()
+  expect(html.style.colorScheme).toBe('dark')
+  const orig = window.matchMedia
+  try {
+    window.matchMedia = (() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    applyTheme('system')
+    expect(html.style.colorScheme).toBe('light')
+  } finally {
+    window.matchMedia = orig
+  }
+})
+
 test('an unknown stored value falls back to dark', () => {
   localStorage.setItem(THEME_KEY, 'neon')
   initTheme()

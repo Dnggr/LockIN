@@ -57,7 +57,7 @@ describe('TemplatesView', () => {
     expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'OJT hours log' }).id)
     await userEvent.click(screen.getByRole('tab', { name: 'Email drafts' }))
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'Email drafts' }).id)
-    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto')
+    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'no-scrollbar')
     for (const t of screen.getAllByRole('tab')) expect(t).toHaveClass('whitespace-nowrap')
   })
 

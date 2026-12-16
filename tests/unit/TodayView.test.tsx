@@ -100,6 +100,20 @@ describe('TodayView', () => {
     expect(within(screen.getByRole('region', { name: 'Goals' })).getByText('4 / 10 books')).toBeTruthy()
   })
 
+  it('empty Sleep, Habits and Goals link to where you fill them in', () => {
+    useMotivationStore.setState({ goals: [], habits: [] })
+    show()
+    const sleep = within(screen.getByRole('region', { name: 'Health' }))
+    expect(sleep.getByText(/^Not logged/).textContent).toBe('Not logged · Log sleep')
+    expect(sleep.getByRole('link', { name: 'Log sleep' })).toHaveAttribute('href', '/health')
+    const habits = within(screen.getByRole('region', { name: 'Habits' }))
+    expect(habits.getByText(/^No habits today\./).textContent).toBe('No habits today. Add one')
+    expect(habits.getByRole('link', { name: 'Add one' })).toHaveAttribute('href', '/motivation')
+    const goals = within(screen.getByRole('region', { name: 'Goals' }))
+    expect(goals.getByText(/^No goals yet\./).textContent).toBe('No goals yet. Add one')
+    expect(goals.getByRole('link', { name: 'Add one' })).toHaveAttribute('href', '/motivation')
+  })
+
   it('section headings link to the full pages', () => {
     show()
     const link = (region: string) => within(screen.getByRole('region', { name: region })).getByRole('heading').querySelector('a')

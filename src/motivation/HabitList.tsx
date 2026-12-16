@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import type { DateStr } from '../tasks/dates'
 import { setCheckin, trashHabit, updateHabit } from './habitsRepo'
 import { isScheduled, streak, type Habit } from './motivationModel'
@@ -63,7 +64,14 @@ export function HabitList({ date, onlyScheduled = false }: { date: DateStr; only
     [all, onlyScheduled, date],
   )
   const ready = useMotivationReady()
-  if (habits.length === 0) return ready ? <p className="text-sm text-neutral-500">{onlyScheduled ? 'No habits today.' : 'No habits yet.'}</p> : null
+  if (habits.length === 0) {
+    if (!ready) return null
+    return onlyScheduled ? (
+      <p className="text-sm text-neutral-500">No habits today. <Link to="/motivation" className="underline">Add one</Link></p>
+    ) : (
+      <p className="text-sm text-neutral-500">No habits yet.</p>
+    )
+  }
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {habits.map((h) => <HabitRow key={h.id} habit={h} date={date} manage={!onlyScheduled} />)}
