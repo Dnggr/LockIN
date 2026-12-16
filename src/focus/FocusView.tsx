@@ -14,7 +14,7 @@ export function FocusView() {
         onClick={() => useTimerStore.getState().startPomodoro()}
         className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600"
       >
-        Start Pomodoro
+        {timer !== null ? 'Timer running' : 'Start Pomodoro'}
       </button>
       {timer && (
         <div aria-label="Running timer" className="space-y-1">

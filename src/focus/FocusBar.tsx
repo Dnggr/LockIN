@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import { useTasksStore } from '../tasks/tasksStore'
 import { isUp, remainingMs } from './timerModel'
 import { useTimerStore } from './timerStore'
 
@@ -21,12 +22,14 @@ export function useTimer() {
 }
 
 const button =
-  'rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+  'rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 disabled:opacity-50 disabled:hover:bg-transparent dark:border-neutral-700 dark:hover:bg-neutral-800'
 
 /** Above the routed view while a timer exists: countdown, controls, and the "Time's up." prompt. */
 export function FocusBar() {
   const navigate = useNavigate()
   const { timer, now } = useTimer()
+  // Marking done needs the task from the store: before it loads, Done would silently skip it.
+  const loaded = useTasksStore((s) => s.loaded)
   if (!timer) return null
   const store = useTimerStore.getState()
   const isTask = timer.kind === 'task'
@@ -50,9 +53,9 @@ export function FocusBar() {
       {up ? (
         <>
           <span role="status" className="font-semibold text-red-600 dark:text-red-400">Time's up.</span>
-          <button type="button" className={button} onClick={() => store.finish('done')}>Done</button>
+          <button type="button" className={button} disabled={!loaded} onClick={() => store.finish('done')}>Done</button>
           {!timer.extended && <button type="button" className={button} onClick={store.extend}>+10 min</button>}
-          <button type="button" className={button} onClick={split}>Split the task</button>
+          <button type="button" className={button} disabled={!loaded} onClick={split}>Split the task</button>
         </>
       ) : (
         <>
@@ -63,7 +66,7 @@ export function FocusBar() {
             <button type="button" className={button} onClick={store.pause}>Pause</button>
           )}
           {!timer.extended && <button type="button" className={button} onClick={store.extend}>+10 min</button>}
-          {isTask && <button type="button" className={button} onClick={() => store.finish('done')}>Finish early</button>}
+          {isTask && <button type="button" className={button} disabled={!loaded} onClick={() => store.finish('done')}>Finish early</button>}
           <button type="button" className={button} onClick={() => store.finish('stop')}>Stop</button>
         </>
       )}

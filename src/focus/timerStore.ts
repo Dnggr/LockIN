@@ -103,7 +103,11 @@ export function createTimerStore(storage: Storage) {
         const state = useTasksStore.getState()
         const task = state.tasks.find((x) => x.id === t.taskId)
         if (!task) return null
-        setTaskDone(state.ctx(), task, true, new Set(state.tasks.map((x) => x.id)))
+        // Ticked done or trashed meanwhile (e.g. on another device): never mark it again, which would
+        // also create a repeating task's next occurrence a second time.
+        if (task.status === 'open' && task.deletedAt === null) {
+          setTaskDone(state.ctx(), task, true, new Set(state.tasks.map((x) => x.id)))
+        }
         return action === 'split' ? { splitFrom: task } : null
       },
 
@@ -111,6 +115,8 @@ export function createTimerStore(storage: Storage) {
         set({ now })
         let t = get().timer
         if (!t || t.kind === 'task') return
+        // Signed out (login screen): a session cannot be written yet, so wait.
+        if (useTasksStore.getState().uid === null) return
         let changed = false
         // A long gap (sleep) may cover the work block and the break: walk both in one tick.
         if (t.kind === 'work' && isUp(t, now)) {
@@ -143,3 +149,12 @@ export function createTimerStore(storage: Storage) {
 }
 
 export const useTimerStore = createTimerStore(localStorage)
+
+/**
+ * The task was ticked done or trashed while its timer runs (F2b): end the timer as Stop does, so the
+ * time is recorded and the task is not marked done a second time.
+ */
+export function endTimerFor(taskId: string): void {
+  const t = useTimerStore.getState().timer
+  if (t?.kind === 'task' && t.taskId === taskId) useTimerStore.getState().finish('stop')
+}

@@ -4,14 +4,15 @@ const mocks = vi.hoisted(() => ({
   recordSession: vi.fn(),
   setTaskDone: vi.fn(),
   tasks: [] as unknown[],
+  uid: 'u1' as string | null,
 }))
 vi.mock('../../src/focus/focusRepo', () => ({ recordSession: mocks.recordSession }))
 vi.mock('../../src/tasks/tasksRepo', () => ({ setTaskDone: mocks.setTaskDone }))
 vi.mock('../../src/tasks/tasksStore', () => ({
-  useTasksStore: { getState: () => ({ tasks: mocks.tasks, ctx: () => ({ ctx: true }) }) },
+  useTasksStore: { getState: () => ({ tasks: mocks.tasks, uid: mocks.uid, ctx: () => ({ ctx: true }) }) },
 }))
 
-import { createTimerStore, TIMER_KEY } from '../../src/focus/timerStore'
+import { createTimerStore, endTimerFor, TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
 import type { Task } from '../../src/tasks/taskModel'
 
 class MemStorage implements Storage {
@@ -24,7 +25,7 @@ class MemStorage implements Storage {
   setItem(k: string, v: string) { this.m.set(k, v) }
 }
 
-const task = { id: 't1', title: 'Write', limitMin: null, estimateMin: 30 } as Task
+const task = { id: 't1', title: 'Write', limitMin: null, estimateMin: 30, status: 'open', deletedAt: null } as Task
 const MIN = 60_000
 
 beforeEach(() => {
@@ -33,6 +34,7 @@ beforeEach(() => {
   mocks.recordSession.mockReset()
   mocks.setTaskDone.mockReset()
   mocks.tasks = [task]
+  mocks.uid = 'u1'
 })
 
 describe('timerStore', () => {
@@ -113,6 +115,48 @@ describe('timerStore', () => {
     expect(s.getState().finish('split')).toBeNull()
     expect(mocks.recordSession).toHaveBeenCalledTimes(1)
     expect(mocks.setTaskDone).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['done', { status: 'done' }],
+    ['trashed', { deletedAt: 5 }],
+  ] as const)("finish('done') on a %s task records the session but does not mark it done again", (_, patch) => {
+    mocks.tasks = [{ ...task, ...patch }]
+    const s = createTimerStore(new MemStorage())
+    s.getState().startTask(task)
+    vi.setSystemTime(1_000_000 + 12 * MIN)
+    s.getState().finish('done')
+    expect(mocks.recordSession).toHaveBeenCalledTimes(1)
+    expect(mocks.setTaskDone).not.toHaveBeenCalled()
+    expect(s.getState().timer).toBeNull()
+  })
+
+  it('endTimerFor stops the timer of that task only, recording it without marking done', () => {
+    const s = useTimerStore
+    s.getState().startTask(task)
+    vi.setSystemTime(1_000_000 + 12 * MIN)
+    endTimerFor('other')
+    expect(s.getState().timer).not.toBeNull()
+    endTimerFor('t1')
+    expect(s.getState().timer).toBeNull()
+    expect(mocks.recordSession).toHaveBeenCalledTimes(1)
+    expect(mocks.setTaskDone).not.toHaveBeenCalled()
+    s.getState().startPomodoro()
+    endTimerFor('t1')
+    expect(s.getState().timer!.kind).toBe('work')
+    s.setState({ timer: null })
+  })
+
+  it('a pomodoro tick before login (no uid) neither records nor moves on', () => {
+    mocks.uid = null
+    const s = createTimerStore(new MemStorage())
+    s.getState().startPomodoro()
+    expect(() => s.getState().tick(1_000_000 + 26 * MIN)).not.toThrow()
+    expect(mocks.recordSession).not.toHaveBeenCalled()
+    expect(s.getState().timer!.kind).toBe('work')
+    mocks.uid = 'u1'
+    s.getState().tick(1_000_000 + 26 * MIN)
+    expect(s.getState().timer!.kind).toBe('break')
   })
 
   it('pomodoro tick past 25 min records a null-task session and starts the break at the work end', () => {

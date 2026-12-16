@@ -6,6 +6,7 @@ import { registerFlush } from '../sync/flushRegistry'
 import { isOnline } from '../sync/index'
 import { addDays, type DateStr } from './dates'
 import { StartButton } from '../focus/StartButton'
+import { endTimerFor } from '../focus/timerStore'
 import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
@@ -58,6 +59,7 @@ const validDate = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2
 /** A date input reports each year prefix while typing (0002-…, 0020-…): only years 2000–2100 count. */
 const fullDate = (d: string): d is DateStr => validDate(d) && d >= '2000' && d < '2101'
 const DATE_MSG = 'Enter a full date.'
+const reminderShown = (ms: number | null) => (ms === null ? '' : toLocalInput(ms))
 
 const blankTask = (deadline: DateStr | null, today: DateStr, title = ''): Task => ({
   id: '', title: title.slice(0, TITLE_MAX), notes: '', priority: 0, deadline, targetDate: deadline ? suggestTarget(today, deadline) : null,
@@ -229,6 +231,20 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   // A new task is a draft (R7): priority and repeat are held here until Save creates it.
   const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt })
 
+  // The reminder as typed (F1). The input reports every segment while a time is typed (editing
+  // 09:00 to 11:45 passes 01:00), so it is saved only on blur or Enter, and only once complete.
+  const [reminderText, setReminderText] = useState(() => reminderShown(seed.reminderAt))
+  const [reminderSeen, setReminderSeen] = useState(seed.reminderAt)
+  // The last value written here or seen stored: Enter then blur writes once.
+  const lastReminder = useRef(seed.reminderAt)
+  const storedReminder = isNew ? extra.reminderAt : task.reminderAt
+  if (storedReminder !== reminderSeen) {
+    // Another device (or a repeat) moved it: show that unless a reminder is being typed here.
+    if (reminderText === reminderShown(reminderSeen)) setReminderText(reminderShown(storedReminder))
+    setReminderSeen(storedReminder)
+    lastReminder.current = storedReminder
+  }
+
   // One pending patch, written once typing stops (spec §6) and flushed on close, delete, unmount,
   // when the page is hidden, and by flushAll (logout, desktop close). Title and notes are written
   // as typed; the R7 draft fields only once the whole draft is valid, and only those the user
@@ -379,6 +395,8 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const onDelete = () => {
     flush.current()
     onLeave?.()
+    // A timer running for this task ends as Stop does (F2b): the time is kept.
+    endTimerFor(task.id)
     trashTask(ctx(), task.id)
     goBack()
   }
@@ -392,17 +410,34 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       title: title.trim(),
       notes,
       priority: extra.priority,
-      reminderAt: extra.reminderAt,
+      // Save clicked straight from the field (no blur): a complete typed reminder counts.
+      reminderAt: fromLocalInput(reminderText) ?? extra.reminderAt,
       repeat: hasDate ? extra.repeat : 'none',
       ...draft,
     })
     navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack, true) })
   }
 
-  const reminderAt = isNew ? extra.reminderAt : task.reminderAt
   const setReminder = (value: number | null) => {
     if (isNew) setExtra((x) => ({ ...x, reminderAt: value }))
     else saveNow({ reminderAt: value })
+  }
+  const clearReminder = () => {
+    setReminderText('')
+    if (lastReminder.current === null) return
+    lastReminder.current = null
+    setReminder(null)
+  }
+  /** Blur or Enter: a full value that differs is saved; '' or a half-typed value is no change. */
+  const commitReminder = () => {
+    const ms = fromLocalInput(reminderText)
+    if (ms === null) {
+      setReminderText(reminderShown(storedReminder))
+      return
+    }
+    if (ms === lastReminder.current) return
+    lastReminder.current = ms
+    setReminder(ms)
   }
 
   // Repeat needs a date both in the draft and (for a saved task) in what a flush would leave stored.
@@ -460,10 +495,12 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
               id={ids.reminder}
               type="datetime-local"
               className={field}
-              value={reminderAt === null ? '' : toLocalInput(reminderAt)}
-              onChange={(e) => setReminder(fromLocalInput(e.target.value))}
+              value={reminderText}
+              onChange={(e) => setReminderText(e.target.value)}
+              onBlur={commitReminder}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitReminder() }}
             />
-            <button type="button" onClick={() => setReminder(null)} className={button}>Clear</button>
+            <button type="button" onClick={clearReminder} className={button}>Clear</button>
           </div>
         </Field>
 

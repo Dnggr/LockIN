@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { StartButton } from '../focus/StartButton'
+import { endTimerFor } from '../focus/timerStore'
 import { usePagesStore } from '../notes/pagesStore'
 import { reminderLabel } from '../reminders/reminderLabel'
 import { addDays, type DateStr } from './dates'
@@ -25,8 +26,12 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
   return t.limitMin === null ? `${t.estimateMin} min` : `${t.estimateMin} → ${t.limitMin} min`
 }
 
-/** Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1). */
+/**
+ * Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1).
+ * Ticking the task a timer runs for ends that timer as Stop does (F2b): the time is kept.
+ */
 export function toggleDone(task: Task, done: boolean): void {
+  if (done) endTimerFor(task.id)
   const { tasks, ctx } = useTasksStore.getState()
   setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
 }

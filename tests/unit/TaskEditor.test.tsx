@@ -16,6 +16,7 @@ vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
   trashTask: vi.fn(),
   restoreTask: vi.fn(),
 }))
+vi.mock('../../src/focus/focusRepo', () => ({ recordSession: vi.fn() }))
 vi.mock('../../src/notes/pagesRepo', () => ({
   listenLocalPages: vi.fn(),
   listenRemoteChanges: vi.fn(),
@@ -29,6 +30,8 @@ import { TasksView } from '../../src/tasks/TasksView'
 import { addDays, todayStr } from '../../src/tasks/dates'
 import { TITLE_MAX, type Task } from '../../src/tasks/taskModel'
 import { flushAll } from '../../src/sync/flushRegistry'
+import { TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
+import { recordSession } from '../../src/focus/focusRepo'
 
 const today = todayStr()
 const task = (patch: Partial<Task> = {}): Task => ({
@@ -67,6 +70,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  act(() => useTimerStore.setState({ timer: null }))
+  localStorage.removeItem(TIMER_KEY)
   vi.useRealTimers()
 })
 
@@ -274,12 +279,70 @@ describe('TaskEditor', () => {
     expect(lastPatch()).toEqual({ priority: 3 })
   })
 
-  it('Remind me saves the local epoch ms on change and Clear writes null', () => {
+  it('Remind me saves once on blur, not while a time is being typed', () => {
     open()
-    fireEvent.change(screen.getByLabelText('Remind me'), { target: { value: '2026-12-17T09:00' } })
+    const input = screen.getByLabelText('Remind me')
+    // Chromium reports each segment as it is typed: 09:00 → 01:00 → 11:45.
+    fireEvent.change(input, { target: { value: '2026-12-17T01:00' } })
+    fireEvent.change(input, { target: { value: '2026-12-17T11:45' } })
+    expect(updateTask).not.toHaveBeenCalled()
+    expect(input).toHaveValue('2026-12-17T11:45')
+    fireEvent.blur(input)
+    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(lastPatch()).toEqual({ reminderAt: new Date(2026, 11, 17, 11, 45).getTime() })
+  })
+
+  it('Remind me saves on Enter, and the blur after it does not save again', () => {
+    open()
+    const input = screen.getByLabelText('Remind me')
+    fireEvent.change(input, { target: { value: '2026-12-17T09:00' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
     expect(lastPatch()).toEqual({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() })
+    fireEvent.blur(input)
+    expect(updateTask).toHaveBeenCalledTimes(1)
+  })
+
+  it('an emptied, unchanged or partial reminder is no change; only Clear removes it', () => {
+    const at = new Date(2026, 11, 17, 9, 30).getTime()
+    open(task({ reminderAt: at }))
+    const input = screen.getByLabelText('Remind me')
+    fireEvent.blur(input)
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.blur(input)
+    fireEvent.change(input, { target: { value: '0002-12-17T09:30' } })
+    fireEvent.blur(input)
+    expect(updateTask).not.toHaveBeenCalled()
+    expect(input).toHaveValue('2026-12-17T09:30')
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(updateTask).toHaveBeenCalledTimes(1)
     expect(lastPatch()).toEqual({ reminderAt: null })
+    expect(input).toHaveValue('')
+  })
+
+  it('Clear without a reminder writes nothing', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(updateTask).not.toHaveBeenCalled()
+  })
+
+  it('a reminder changed on another device shows unless one is being typed', () => {
+    open()
+    const input = screen.getByLabelText('Remind me')
+    act(() => useTasksStore.setState({ tasks: [task({ reminderAt: new Date(2026, 11, 18, 8, 0).getTime() })] }))
+    expect(input).toHaveValue('2026-12-18T08:00')
+    fireEvent.change(input, { target: { value: '2026-12-19T10:00' } })
+    act(() => useTasksStore.setState({ tasks: [task({ reminderAt: new Date(2026, 11, 20, 8, 0).getTime() })] }))
+    expect(input).toHaveValue('2026-12-19T10:00')
+  })
+
+  it('Delete while the task timer runs ends the timer as Stop does (F2b)', async () => {
+    open()
+    act(() => useTimerStore.getState().startTask(task()))
+    await userEvent.click(chip('Delete'))
+    expect(trashTask).toHaveBeenCalledTimes(1)
+    expect(useTimerStore.getState().timer).toBeNull()
+    expect(recordSession).toHaveBeenCalledTimes(1)
+    expect(recordSession).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: 't1' }))
   })
 
   it('shows a stored reminder in local time', () => {
@@ -537,6 +600,18 @@ describe('TaskEditor', () => {
       await userEvent.type(screen.getByLabelText('Title'), '   ')
       await userEvent.click(chip('25 min'))
       expect(saveBtn()).toBeDisabled()
+    })
+
+    it('holds the reminder in the draft and passes it to createTask', async () => {
+      openNew()
+      await userEvent.type(screen.getByLabelText('Title'), 'Plan trip')
+      await userEvent.click(chip('60 min'))
+      const input = screen.getByLabelText('Remind me')
+      fireEvent.change(input, { target: { value: '2026-12-17T09:00' } })
+      fireEvent.blur(input)
+      expect(updateTask).not.toHaveBeenCalled()
+      await userEvent.click(saveBtn())
+      expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() })
     })
 
     it('Cancel creates nothing and leaves the route', async () => {

@@ -14,6 +14,8 @@ vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
 }))
 
 import { FocusBar } from '../../src/focus/FocusBar'
+import { FocusView } from '../../src/focus/FocusView'
+import { toggleDone } from '../../src/tasks/TaskRow'
 import { StartButton } from '../../src/focus/StartButton'
 import { TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -106,6 +108,36 @@ describe('FocusBar', () => {
     expect(screen.queryByRole('region', { name: 'Focus timer' })).toBeNull()
   })
 
+  it('Done, Split the task and Finish early wait until the tasks have loaded', () => {
+    act(() => useTasksStore.setState({ loaded: false, tasks: [] }))
+    show()
+    expect(btn('Finish early')).toBeDisabled()
+    expect(btn('Stop')).toBeEnabled()
+    advance(25 * MIN)
+    expect(btn('Done')).toBeDisabled()
+    expect(btn('Split the task')).toBeDisabled()
+    act(() => useTasksStore.setState({ loaded: true, tasks: [task()] }))
+    expect(btn('Done')).toBeEnabled()
+    expect(btn('Split the task')).toBeEnabled()
+  })
+
+  it('ticking the timed task done ends the timer and records the time once (F2b)', () => {
+    show()
+    advance(10 * MIN)
+    act(() => toggleDone(task(), true))
+    expect(useTimerStore.getState().timer).toBeNull()
+    expect(recordSession).toHaveBeenCalledTimes(1)
+    expect(recordSession).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: 't1', minutes: 10 }))
+    expect(setTaskDone).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('region', { name: 'Focus timer' })).toBeNull()
+  })
+
+  it('ticking another task done leaves the timer running', () => {
+    act(() => toggleDone(task({ id: 't2' }), true))
+    expect(useTimerStore.getState().timer).not.toBeNull()
+    expect(recordSession).not.toHaveBeenCalled()
+  })
+
   it('Split the task opens a part 2 draft with the same deadline', () => {
     show()
     advance(25 * MIN)
@@ -144,5 +176,15 @@ describe('StartButton', () => {
     expect(useTimerStore.getState().timer).toMatchObject({ taskId: 't2', title: 'Other' })
     rerender(<StartButton task={task({ id: 't2', status: 'done' })} />)
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('FocusView', () => {
+  it('Start Pomodoro reads Timer running and is disabled while any timer exists (R5)', () => {
+    render(<FocusView />)
+    expect(screen.getByRole('button', { name: 'Timer running' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Start Pomodoro' })).toBeNull()
+    act(() => useTimerStore.setState({ timer: null }))
+    expect(screen.getByRole('button', { name: 'Start Pomodoro' })).toBeEnabled()
   })
 })
