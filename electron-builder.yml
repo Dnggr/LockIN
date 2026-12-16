@@ -19,3 +19,11 @@ linux:
   maintainer: LockIN <noreply@lockin.app>
 win:
   target: nsis
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+nsis:
+  # Per-user install (no admin prompt), with Start menu and desktop shortcuts.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: LockIN

@@ -68,6 +68,11 @@ projects**.
 | `npm run test:e2e` | Offline browser tests (first run: `npx playwright install chromium`) |
 | `npm run build` | Type-check and production build into `dist/` |
 | `npm run dist:linux` | Linux installers (AppImage and .deb) into `release/` |
+| `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
+| `npm run dist:desktop` | Both of the above |
+
+Bump `version` in `package.json` before each build you install, so the new package
+replaces the old one cleanly (`apt` skips a package with the same version).
 
 ## Install on Linux
 
@@ -79,6 +84,14 @@ sudo apt remove lockin        # uninstall
 Prefer the `.deb`: it runs with Chromium's sandbox. The AppImage depends on
 electron-builder's launcher adding `--no-sandbox` on Ubuntu releases whose AppArmor
 restricts user namespaces.
+
+## Install on Windows
+
+Copy `release/LockIN-Setup-<version>-x64.exe` to the PC and run it. It installs for the
+current user (no admin prompt) and adds Start menu and desktop shortcuts. The first run
+shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
+(the installer is not code-signed). Running a newer installer updates in place; your
+notes stay. Uninstall from Settings → Apps.
 
 ## Known limits
 
