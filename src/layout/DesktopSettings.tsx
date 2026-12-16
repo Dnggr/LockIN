@@ -7,16 +7,17 @@ export function DesktopSettings() {
 
   useEffect(() => {
     let live = true
-    void window.lockin?.getDesktopSettings().then((s) => {
+    window.lockin?.getDesktopSettings().then((s) => {
       if (live) setSettings(s)
-    })
+    }).catch(console.error)
     return () => {
       live = false
     }
   }, [])
 
   const save = (patch: Partial<Settings>) => {
-    void window.lockin?.setDesktopSettings(patch).then(setSettings)
+    // A failed save keeps the previous state, so the box shows what is really set.
+    window.lockin?.setDesktopSettings(patch).then(setSettings).catch(console.error)
   }
 
   return (

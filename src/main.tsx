@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { db } from './firebase/app'
 import { initTheme } from './layout/theme'
-import { installExitFlush } from './notes/autosaver'
+import { flushAppHidden, installExitFlush } from './notes/autosaver'
 import { autosaver } from './notes/autosaverInstance'
 import { flushAll, waitForLocalCommit } from './sync'
 import './index.css'
@@ -15,8 +15,8 @@ window.lockin?.onBeforeClose(async () => {
   flushAll()
   await waitForLocalCommit(db)
 })
-// Closing to the tray hides the window without a visibility change on every desktop: flush anyway.
-window.lockin?.onHidden(() => autosaver.appHidden())
+// Hidden to the tray or minimized: no visibility change fires on the desktop, so flush here.
+window.lockin?.onHidden(() => flushAppHidden(autosaver))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

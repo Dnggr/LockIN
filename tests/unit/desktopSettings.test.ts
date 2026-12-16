@@ -32,6 +32,11 @@ describe('autostart', () => {
       '[Desktop Entry]\nType=Application\nName=LockIN\nExec="/opt/LockIN/lockin" --hidden\nX-GNOME-Autostart-enabled=true\n',
     )
   })
+  it('escapes the path inside the quoted Exec argument (Desktop Entry spec)', () => {
+    expect(autostartEntry('/home/a$b/100%/x"y`z\\w/lockin')).toContain(
+      'Exec="/home/a\\$b/100%%/x\\"y\\`z\\\\w/lockin" --hidden\n',
+    )
+  })
   it('prefers the AppImage path over the executable', () => {
     expect(autostartExec({ APPIMAGE: '/x.AppImage' }, '/e')).toBe('/x.AppImage')
     expect(autostartExec({}, '/e')).toBe('/e')

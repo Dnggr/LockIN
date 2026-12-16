@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { AUTOSAVE_DELAY_MS, createAutosaver, installExitFlush, type Autosaver } from '../../src/notes/autosaver'
-import { flushAll } from '../../src/sync/flushRegistry'
+import { AUTOSAVE_DELAY_MS, createAutosaver, flushAppHidden, installExitFlush, type Autosaver } from '../../src/notes/autosaver'
+import { flushAll, registerFlush } from '../../src/sync/flushRegistry'
 
 describe('autosaver', () => {
   let save: Mock<(id: string, title: string, content: string) => void>
@@ -130,6 +130,20 @@ describe('autosaver', () => {
     a.change('A', 'x'.repeat(1500), 'c')
     a.flush()
     expect(save.mock.calls[0][1]).toHaveLength(1000)
+  })
+
+  it('flushAppHidden (desktop tray/minimize) flushes like a hidden page, plus every registered flush', () => {
+    const other = vi.fn()
+    const unregister = registerFlush(other)
+    try {
+      a.change('A', 't', 'x')
+      flushAppHidden(a)
+      expect(save).toHaveBeenCalledWith('A', 't', 'x')
+      expect(onHistory).toHaveBeenCalledWith('A', 'x')
+      expect(other).toHaveBeenCalledTimes(1)
+    } finally {
+      unregister()
+    }
   })
 
   describe('installExitFlush', () => {

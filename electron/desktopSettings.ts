@@ -18,9 +18,13 @@ export function parseStoredSettings(json: string | null): { keepInTray: boolean 
   }
 }
 
-/** The Linux `~/.config/autostart/lockin.desktop` file (R9). */
+/**
+ * The Linux `~/.config/autostart/lockin.desktop` file (R9). Inside the quoted Exec argument `"`,
+ * backtick, `$` and `\` are backslash-escaped, and `%` is doubled (it starts a field code).
+ */
 export function autostartEntry(exec: string): string {
-  return `[Desktop Entry]\nType=Application\nName=LockIN\nExec="${exec}" --hidden\nX-GNOME-Autostart-enabled=true\n`
+  const quoted = exec.replace(/["`$\\]/g, '\\$&').replace(/%/g, '%%')
+  return `[Desktop Entry]\nType=Application\nName=LockIN\nExec="${quoted}" --hidden\nX-GNOME-Autostart-enabled=true\n`
 }
 
 /** An AppImage runs from a temporary mount, so autostart must launch the AppImage file itself. */

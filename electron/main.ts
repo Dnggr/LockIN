@@ -146,6 +146,11 @@ function setOpenAtLogin(on: boolean): void {
 function createTray(): void {
   try {
     const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'))
+    // No icon file: an invisible tray would leave LockIN unreachable, so close-to-tray stays off.
+    if (icon.isEmpty()) {
+      console.error('Tray icon not found; closing the window quits LockIN')
+      return
+    }
     tray = new Tray(icon.resize({ width: 24, height: 24 }))
     tray.setToolTip('LockIN')
     tray.setContextMenu(
@@ -312,6 +317,8 @@ function createWindow(show = true): void {
     timer = setTimeout(done, CLOSE_TIMEOUT_MS)
     win.webContents.send('app:before-close')
   })
+  // backgroundThrottling is off, so a minimized page stays "visible": flush as when hidden (F4).
+  win.on('minimize', () => win.webContents.send('app:hidden'))
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })

@@ -40,7 +40,7 @@ ipcRenderer.on('app:open-route', (_event, route: string) => {
   if (openRoute) openRoute(route)
   else pendingRoute = route
 })
-// Closed to the tray: the page stays loaded, so flush edits as when the app is hidden.
+// Closed to the tray or minimized: the page stays loaded and "visible", so flush edits as when hidden.
 ipcRenderer.on('app:hidden', () => hidden?.())
 
 ipcRenderer.on('app:before-close', async () => {

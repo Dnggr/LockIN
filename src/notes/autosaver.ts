@@ -1,4 +1,4 @@
-import { registerFlush } from '../sync/flushRegistry'
+import { flushAll, registerFlush } from '../sync/flushRegistry'
 import { MAX_TITLE_LENGTH } from './pageModel'
 
 export const AUTOSAVE_DELAY_MS = 2000
@@ -96,6 +96,16 @@ export function createAutosaver({ save, onHistory }: Deps): Autosaver {
       timers.clear()
     },
   }
+}
+
+/**
+ * Electron hid (tray) or minimized the window. The renderer is never throttled there, so the page
+ * stays "visible" and no visibilitychange fires: flush as a hidden page would (notes and their
+ * history copy, and every registered flush, e.g. an open task's pending patch).
+ */
+export function flushAppHidden(a: Autosaver): void {
+  a.appHidden()
+  flushAll()
 }
 
 export function installExitFlush(a: Autosaver): () => void {
