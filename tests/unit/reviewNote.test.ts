@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../src/notes/pagesRepo', () => ({ createPage: vi.fn(), savePage: vi.fn() }))
+
+import { reviewContent, reviewTitle, saveReview } from '../../src/review/reviewNote'
+import { weekStats } from '../../src/review/reviewModel'
+import { createPage, savePage } from '../../src/notes/pagesRepo'
+import type { Page } from '../../src/notes/pageModel'
+
+const page = (id: string, p: Partial<Page> = {}): Page => ({ id, title: id, content: '', parentId: null, order: 1000, updatedAt: 0, syncedAt: null, deletedAt: null, ...p })
+const stats = weekStats({ date: '2026-12-16', today: '2026-12-16', weekStart: 1, waterGoal: 8, tasks: [], sessions: [], health: [], habits: [] })
+const answers = { well: 'Shipped', notWell: 'Slept late', focus: 'Exam prep' }
+const ctx = { db: {}, uid: 'u', run: vi.fn() } as never
+const title = 'Weekly review — Dec 14–Dec 20'
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(createPage).mockReturnValueOnce('rootId').mockReturnValueOnce('childId')
+})
+
+describe('reviewNote', () => {
+  it('titles the note with the week range', () => {
+    expect(reviewTitle('2026-12-14', '2026-12-20')).toBe(title)
+    expect(reviewTitle('2026-12-28', '2027-01-03')).toBe('Weekly review — Dec 28–Jan 3')
+  })
+
+  it('writes the questions as headings with the answers as paragraphs', () => {
+    const doc = JSON.parse(reviewContent(stats, answers))
+    const flat = JSON.stringify(doc)
+    expect(doc.type).toBe('doc')
+    for (const q of ['What went well?', "What didn't?", 'What is the focus next week?']) expect(flat).toContain(q)
+    for (const a of Object.values(answers)) expect(flat).toContain(a)
+    expect(flat).not.toContain('NaN')
+  })
+
+  it('overwrites an existing week note and creates nothing', () => {
+    const pages = [page('root', { title: 'Weekly reviews' }), page('wk', { title, parentId: 'root' })]
+    expect(saveReview(ctx, pages, stats, answers)).toBe('wk')
+    expect(createPage).not.toHaveBeenCalled()
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][1]).toBe('wk')
+  })
+
+  it('creates the root and the note when neither exists', () => {
+    const pages = [page('trashedRoot', { title: 'Weekly reviews', deletedAt: 5 })]
+    expect(saveReview(ctx, pages, stats, answers)).toBe('childId')
+    expect(createPage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(createPage).mock.calls[0][1]).toMatchObject({ parentId: null, title: 'Weekly reviews' })
+    expect(vi.mocked(createPage).mock.calls[1][1]).toMatchObject({ parentId: 'rootId', title })
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][1]).toBe('childId')
+  })
+})

@@ -89,17 +89,17 @@ describe('AppShell navigation', () => {
     expect(screen.getByLabelText('Quick note')).toBeInTheDocument()
   })
 
-  it('the sidebar reads Today, the notes tree, Tasks, Calendar, Focus, Health, Motivation, Templates, Trash, Settings', () => {
+  it('the sidebar reads Today, the notes tree, Tasks, Calendar, Focus, Health, Motivation, Weekly review, Templates, Trash, Settings', () => {
     usePagesStore.setState({ pages: [page('Work')] })
     show()
     const links = within(screen.getByRole('complementary', { name: 'Sidebar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Today', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Templates', 'Trash', 'Settings'])
+    expect(links).toEqual(['Today', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Templates', 'Trash', 'Settings'])
   })
 
-  it('the phone More screen lists Focus, Health, Motivation, Templates, Trash and Settings', () => {
+  it('the phone More screen lists Focus, Health, Motivation, Weekly review, Templates, Trash and Settings', () => {
     show('/more')
     const links = within(screen.getByRole('main')).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Focus', 'Health', 'Motivation', 'Templates', 'Trash', 'Settings'])
+    expect(links).toEqual(['Focus', 'Health', 'Motivation', 'Weekly review', 'Templates', 'Trash', 'Settings'])
   })
 
   it('the phone More screen links to Focus, and /focus offers a Pomodoro', () => {

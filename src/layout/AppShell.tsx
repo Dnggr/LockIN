@@ -12,6 +12,8 @@ import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
 import { TasksView } from '../tasks/TasksView'
 import { TodayView } from '../today/TodayView'
+import { ReviewView } from '../review/ReviewView'
+import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { TemplatesView } from '../templates/TemplatesView'
 import { SettingsView } from './SettingsView'
 
@@ -77,6 +79,7 @@ function More() {
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
         <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
+        <NavLink to="/review" className={navItem}>Weekly review</NavLink>
         <NavLink to="/templates" className={navItem}>Templates</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
@@ -89,6 +92,7 @@ function More() {
 }
 
 export function AppShell() {
+  useSundayAutoOpen()
   return (
     <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <aside
@@ -107,6 +111,7 @@ export function AppShell() {
           <NavLink to="/focus" className={navItem}>Focus</NavLink>
           <NavLink to="/health" className={navItem}>Health</NavLink>
           <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
+          <NavLink to="/review" className={navItem}>Weekly review</NavLink>
           <NavLink to="/templates" className={navItem}>Templates</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
@@ -129,6 +134,7 @@ export function AppShell() {
             <Route path="/focus" element={<FocusView />} />
             <Route path="/health" element={<HealthView />} />
             <Route path="/motivation" element={<MotivationView />} />
+            <Route path="/review/:date?" element={<ReviewView />} />
             <Route path="/templates" element={<TemplatesView />} />
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />
