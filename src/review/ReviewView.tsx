@@ -99,7 +99,7 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
           <button type="button" className={btn} disabled={!pagesLoaded} onClick={save}>Save as note</button>
         )}
         {saved && (
-          <p aria-live="polite" className="text-sm">
+          <p aria-live="polite" className="fx-toast text-sm">
             <span>Saved to Weekly reviews</span>: <Link className="underline" to={`/page/${saved.id}`}>{saved.title}</Link>
           </p>
         )}

@@ -13,7 +13,7 @@ export function ProgressBar({ name, pct }: { name: string; pct: number }) {
   return (
     <div role="progressbar" aria-label={`${name} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
       className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
-      <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
+      <div className="fx-bar h-full bg-blue-600" style={{ width: `${pct}%` }} />
     </div>
   )
 }

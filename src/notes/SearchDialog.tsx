@@ -70,7 +70,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
+      className="fx-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
@@ -78,7 +78,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
         aria-modal="true"
         aria-label="Search"
         onKeyDown={onKeyDown}
-        className="w-full max-w-lg overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+        className="fx-dialog w-full max-w-lg overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
       >
         <input
           ref={inputRef}

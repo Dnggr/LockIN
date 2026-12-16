@@ -68,3 +68,36 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 html { background: #fff; }
 html.dark { background: #0a0a0a; }
+
+/* Effects. Driven by data-motion on <html>: on = full, reduced = opacity fades <= 120 ms, off = none.
+   Only opacity and transform move (progress bars: width). Nothing here delays input or navigation. */
+@keyframes fx-fade { from { opacity: 0; } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes fx-slide { from { opacity: 0; transform: translateX(16px); } }
+@keyframes fx-scale { from { opacity: 0; transform: scale(0.98); } }
+@keyframes fx-menu { from { opacity: 0; transform: scale(0.96); } }
+@keyframes fx-pop { 50% { transform: scale(1.15); } }
+@keyframes fx-bump { 50% { transform: scale(1.12); } }
+
+[data-motion="on"] .fx-route { animation: fx-rise 160ms ease-out; }
+[data-motion="on"] .fx-panel { animation: fx-fade 180ms ease-out; }
+@media (min-width: 768px) {
+  [data-motion="on"] .fx-panel { animation-name: fx-slide; }
+}
+[data-motion="on"] .fx-dialog { animation: fx-scale 140ms ease-out; }
+[data-motion="on"] .fx-backdrop { animation: fx-fade 140ms ease-out; }
+[data-motion="on"] .fx-menu { animation: fx-menu 120ms ease-out; transform-origin: top right; }
+[data-motion="on"] .fx-toast, [data-motion="on"] .fx-strike { animation: fx-fade 180ms ease-out; }
+[data-motion="on"] .fx-pop { animation: fx-pop 180ms ease-out; }
+[data-motion="on"] .fx-bump { animation: fx-bump 160ms ease-out; }
+[data-motion="on"] .fx-bar { transition: width 300ms ease-out; }
+
+[data-motion="reduced"] :is(.fx-route, .fx-panel, .fx-dialog, .fx-backdrop, .fx-menu, .fx-toast, .fx-strike) {
+  animation: fx-fade 120ms ease-out;
+}
+
+@layer base {
+  /* dnd-kit draggables (aria-roledescription) set their own transform while dragging: leave them alone. */
+  [data-motion="on"] button:not([aria-roledescription]) { transition: transform 120ms ease-out; }
+  [data-motion="on"] button:not(:disabled, [aria-roledescription]):active { transform: scale(0.97); }
+}

@@ -308,7 +308,7 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
             <div className="fixed inset-0 z-40" onClick={onCloseMenu} onContextMenu={(e) => { e.preventDefault(); onCloseMenu() }} />
             <div
               role="menu"
-              className="absolute right-1 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+              className="fx-menu absolute right-1 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
             >
               <button
                 type="button"

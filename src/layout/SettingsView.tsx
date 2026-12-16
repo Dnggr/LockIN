@@ -9,6 +9,7 @@ import { syncTracker } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
 import { estimateRatio, learningMessage } from '../tasks/taskModel'
 import { DesktopSettings } from './DesktopSettings'
+import { getMotion, setMotion, type Motion } from '../ui/motion'
 import { applyTheme, getTheme, type Theme } from './theme'
 
 const field =
@@ -16,6 +17,7 @@ const field =
 
 export function SettingsView() {
   const [theme, setTheme] = useState<Theme>(getTheme)
+  const [motion, setMotionState] = useState<Motion>(getMotion)
   const [device, setDevice] = useState(getDeviceName)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const prefs = usePrefsStore((s) => s.prefs)
@@ -25,6 +27,11 @@ export function SettingsView() {
   const onTheme = (t: Theme) => {
     setTheme(t)
     applyTheme(t)
+  }
+
+  const onMotion = (m: Motion) => {
+    setMotionState(m)
+    setMotion(m)
   }
 
   const onDeviceBlur = () => {
@@ -47,6 +54,14 @@ export function SettingsView() {
           <option value="dark">Dark</option>
           <option value="light">Light</option>
           <option value="system">System</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Animations
+        <select className={field} value={motion} onChange={(e) => onMotion(e.target.value as Motion)}>
+          <option value="on">On</option>
+          <option value="reduced">Reduced</option>
+          <option value="off">Off</option>
         </select>
       </label>
       <label className="block text-sm">

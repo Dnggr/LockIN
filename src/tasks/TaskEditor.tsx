@@ -109,7 +109,7 @@ function MissingTask({ tab, quiet }: { tab: string; quiet: boolean }) {
   return (
     <aside
       aria-label="Missing task"
-      className="w-full shrink-0 border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
+      className="fx-panel w-full shrink-0 border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
     >
       <div className={`flex items-center px-6 py-6 ${final ? 'justify-between' : 'justify-end'}`}>
         {final && <h2 className="text-lg font-semibold">Task not found</h2>}
@@ -448,7 +448,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   return (
     <aside
       aria-label="Task editor"
-      className="w-full shrink-0 overflow-y-auto border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
+      className="fx-panel w-full shrink-0 overflow-y-auto border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
     >
       <div className="space-y-5 px-6 py-6">
         <div className="flex items-center justify-between gap-2">

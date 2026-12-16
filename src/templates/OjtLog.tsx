@@ -190,7 +190,7 @@ export function OjtLog() {
       <div className="space-y-1">
         <div role="progressbar" aria-label="OJT progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
           className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
-          <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
+          <div className="fx-bar h-full bg-blue-600" style={{ width: `${pct}%` }} />
         </div>
         <p className="text-sm text-neutral-500">{pct}% of {log.targetHours} h</p>
       </div>

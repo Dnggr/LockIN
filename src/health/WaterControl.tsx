@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { usePrefsStore } from '../settings/prefsStore'
 import type { DateStr } from '../tasks/dates'
 import { addWater } from './healthRepo'
@@ -10,11 +11,14 @@ const btn =
 export function WaterControl({ date }: { date: DateStr }) {
   const water = useHealthStore((s) => Math.max(0, s.byDate[date]?.water ?? 0))
   const goal = usePrefsStore((s) => s.prefs.waterGoal)
+  const prev = useRef(water)
+  const bump = prev.current !== water
+  useEffect(() => { prev.current = water }, [water])
   const change = (delta: 1 | -1) => addWater(useHealthStore.getState().ctx(), date, delta)
   return (
     <div className="flex items-center gap-3">
       <button type="button" className={`${btn} disabled:opacity-40 disabled:hover:bg-transparent`} aria-label="Remove a glass" disabled={water === 0} onClick={() => change(-1)}>−</button>
-      <span className="min-w-12 text-center text-lg tabular-nums">{water} / {goal}</span>
+      <span key={water} className={`min-w-12 text-center text-lg tabular-nums ${bump ? 'fx-bump' : ''}`}>{water} / {goal}</span>
       <button type="button" className={btn} aria-label="Add a glass" onClick={() => change(1)}>+</button>
     </div>
   )

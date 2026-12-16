@@ -26,12 +26,19 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
   return t.limitMin === null ? `${t.estimateMin} min` : `${t.estimateMin} → ${t.limitMin} min`
 }
 
+/** Ids ticked a moment ago: the row plays its pop once, even if the move to Done remounts it. */
+const justDone = new Map<string, number>()
+const POP_WINDOW_MS = 400
+
 /**
  * Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1).
  * Ticking the task a timer runs for ends that timer as Stop does (F2b): the time is kept.
  */
 export function toggleDone(task: Task, done: boolean): void {
-  if (done) endTimerFor(task.id)
+  if (done) {
+    endTimerFor(task.id)
+    justDone.set(task.id, Date.now())
+  }
   const { tasks, ctx } = useTasksStore.getState()
   setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
 }
@@ -51,6 +58,7 @@ export function NoteLink({ pageId }: { pageId: string }) {
 /** `replaceState`: open the task in place of the current entry (an editor is already open). */
 export function TaskRow({ task, today, href, replaceState }: { task: Task; today: DateStr; href: string; replaceState?: object }) {
   const done = task.status === 'done'
+  const pop = done && Date.now() - (justDone.get(task.id) ?? 0) < POP_WINDOW_MS
   const day = taskDay(task)
   const overdue = isOverdue(task, today)
   const chip = estimateChip(task)
@@ -62,7 +70,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
         aria-label={`Done: ${task.title}`}
         checked={done}
         onChange={(e) => toggleDone(task, e.target.checked)}
-        className="size-4 shrink-0"
+        className={`size-4 shrink-0 ${pop ? 'fx-pop' : ''}`}
       />
       {task.priority > 0 && (
         <span
@@ -74,7 +82,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
         to={href}
         replace={replaceState !== undefined}
         state={replaceState}
-        className={`min-w-0 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${task.title ? '' : 'italic'}`}
+        className={`min-w-0 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${pop ? 'fx-strike' : ''} ${task.title ? '' : 'italic'}`}
       >
         {task.title || 'Untitled'}
       </Link>

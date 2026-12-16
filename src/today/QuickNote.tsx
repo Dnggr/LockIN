@@ -61,7 +61,7 @@ export function QuickNote() {
         className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
       />
       <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
-        {added > 0 ? 'Added to Quick notes' : ''}
+        {added > 0 ? <span className="fx-toast">Added to Quick notes</span> : ''}
       </p>
     </div>
   )

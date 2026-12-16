@@ -105,6 +105,16 @@ function More() {
   )
 }
 
+/**
+ * Fade key: the first path segment, plus `history` for a note's history view. Moving between tasks
+ * (/tasks/:id), pages (/page/:id) or review dates keeps the key, so the page is not remounted
+ * (editor state survives) and the Tasks page does not refade when the open task changes.
+ */
+export function routeFadeKey(pathname: string): string {
+  const [first = '', , third = ''] = pathname.split('/').filter(Boolean)
+  return third ? `${first}/${third}` : first
+}
+
 export function AppShell() {
   useSundayAutoOpen()
   const mainRef = useRef<HTMLElement>(null)
@@ -162,6 +172,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <FocusBar />
         <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
+          <div key={routeFadeKey(pathname)} className="fx-route h-full">
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />
@@ -180,6 +191,7 @@ export function AppShell() {
             <Route path="/more" element={<More />} />
             <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>
+          </div>
         </main>
       </div>
 
