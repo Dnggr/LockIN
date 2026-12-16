@@ -4,6 +4,8 @@ const fa = vi.hoisted(() => ({
   idCb: null as null | ((u: unknown) => void),
   user: null as null | { getIdToken: (force?: boolean) => Promise<string> },
   unsynced: false,
+  log: [] as string[],
+  pendingDebounce: false,
 }))
 vi.mock('../../src/firebase/app', () => ({
   auth: { get currentUser() { return fa.user } },
@@ -16,7 +18,10 @@ const svc = vi.hoisted(() => ({
   signOutKeepingData: vi.fn(async () => {}),
 }))
 vi.mock('../../src/auth/authService', () => svc)
-vi.mock('../../src/sync/index', () => ({ syncTracker: { hasUnsynced: () => fa.unsynced } }))
+vi.mock('../../src/sync/index', () => ({
+  flushAll: () => { fa.log.push('flushAll'); fa.unsynced = fa.unsynced || fa.pendingDebounce },
+  syncTracker: { hasUnsynced: () => { fa.log.push('hasUnsynced'); return fa.unsynced } },
+}))
 
 import {
   authHealth, beginDeliberateSignOut, MARKER_KEY, NOTICE_KEY, peekSignedOutNotice, startAuthWatch,
@@ -35,6 +40,8 @@ describe('startAuthWatch', () => {
     localStorage.clear()
     authHealth.reset()
     fa.unsynced = false
+    fa.pendingDebounce = false
+    fa.log.length = 0
     fa.user = { getIdToken: vi.fn(async () => 'tok') }
     stop = startAuthWatch({ intervalMs: 60_000, reload })
   })
@@ -110,6 +117,41 @@ describe('startAuthWatch', () => {
     await flush()
     expect(svc.signOutKeepingData).toHaveBeenCalledTimes(1)
     expect(svc.signOutAndClear).not.toHaveBeenCalled()
+  })
+
+  it('flushes a debounced edit before deciding, so it is kept', async () => {
+    fa.pendingDebounce = true // an autosave still inside its debounce: unsynced only once flushed
+    fa.user = { getIdToken: vi.fn(async () => { throw permanent() }) }
+    fa.idCb!(fa.user)
+    await flush()
+    expect(fa.log.slice(0, 2)).toEqual(['flushAll', 'hasUnsynced'])
+    expect(svc.signOutKeepingData).toHaveBeenCalledTimes(1)
+    expect(svc.signOutAndClear).not.toHaveBeenCalled()
+  })
+
+  it("a token refresh in another window or a repeat event does not clear a sign-out marker", () => {
+    const u = { uid: 'u1', getIdToken: vi.fn(async () => 'tok') }
+    fa.user = u
+    fa.idCb!(u)
+    localStorage.setItem(MARKER_KEY, String(Date.now()))
+    fa.idCb!(u)
+    expect(localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    fa.idCb!({ ...u, uid: 'u2' })
+    expect(localStorage.getItem(MARKER_KEY)).toBeNull()
+  })
+
+  it('releases the in-flight guard after 30 s even if getIdToken never settles', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000_000)
+    const getIdToken = vi.fn(() => new Promise<string>(() => {}))
+    fa.user = { getIdToken }
+    stop()
+    stop = startAuthWatch({ intervalMs: 10_000, reload })
+    fa.idCb!(fa.user)
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(getIdToken).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(getIdToken.mock.calls.length).toBeGreaterThan(1)
   })
 
   it('keeps the session on a network error', async () => {

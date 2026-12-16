@@ -1,7 +1,7 @@
 import { onIdTokenChanged } from 'firebase/auth'
 import { auth } from '../firebase/app'
 import { setAuthErrorHandler } from '../sync/authErrorHook'
-import { syncTracker } from '../sync/index'
+import { flushAll, syncTracker } from '../sync/index'
 import { signOutAndClear, signOutKeepingData } from './authService'
 
 export const NOTICE_KEY = 'lockin.signedOutNotice'
@@ -9,6 +9,7 @@ export const NOTICE_KEY = 'lockin.signedOutNotice'
 export const MARKER_KEY = 'lockin.signingOut'
 const MARKER_TTL_MS = 30_000
 const MIN_CHECK_GAP_MS = 60_000
+const IN_FLIGHT_MAX_MS = 30_000
 
 /** Token errors that will never fix themselves: the server no longer accepts this login. */
 const PERMANENT = new Set([
@@ -72,7 +73,8 @@ export function startAuthWatch(opts: AuthWatchOptions = {}): () => void {
   const intervalMs = opts.intervalMs ?? 5 * 60_000
   const reload = opts.reload ?? (() => location.reload())
   let hadUser = false
-  let inFlight = false
+  let inFlightSince = 0 // 0 = no check running
+  let lastUid: string | null = null
   let last = 0
 
   function revoke() {
@@ -80,21 +82,25 @@ export function startAuthWatch(opts: AuthWatchOptions = {}): () => void {
     failing = true
     sessionStorage.setItem(NOTICE_KEY, '1')
     emit()
+    // Flush first: an edit still inside its autosave debounce only counts as unsynced once queued.
+    flushAll()
     // Unsynced edits stay on the device for this account; otherwise leave nothing behind.
     void (syncTracker.hasUnsynced() ? signOutKeepingData() : signOutAndClear())
   }
 
   async function check() {
     const user = auth.currentUser
-    if (!user || signingOut || failing || inFlight) return
-    inFlight = true
+    if (!user || signingOut || failing) return
+    // A getIdToken that never settles must not block checks forever.
+    if (inFlightSince !== 0 && Date.now() - inFlightSince < IN_FLIGHT_MAX_MS) return
+    inFlightSince = Date.now()
     last = Date.now()
     try {
       await user.getIdToken(true)
     } catch (err) {
       if (PERMANENT.has((err as { code?: string })?.code ?? '')) revoke()
     } finally {
-      inFlight = false
+      inFlightSince = 0
     }
   }
 
@@ -104,8 +110,12 @@ export function startAuthWatch(opts: AuthWatchOptions = {}): () => void {
 
   const unsub = onIdTokenChanged(auth, (user) => {
     if (user) {
-      localStorage.removeItem(MARKER_KEY)
-      sessionStorage.removeItem(NOTICE_KEY)
+      // Only a new login clears these. A token refresh (any window) must not erase another window's marker.
+      if (!hadUser || user.uid !== lastUid) {
+        localStorage.removeItem(MARKER_KEY)
+        sessionStorage.removeItem(NOTICE_KEY)
+      }
+      lastUid = user.uid
       if (!hadUser) {
         hadUser = true
         void check()

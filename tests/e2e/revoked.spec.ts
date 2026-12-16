@@ -25,11 +25,15 @@ test('a login deleted on the server signs the app out and says why', async ({ br
 
   // Move the clock past the one-minute throttle, then wake the window.
   await page.clock.fastForward('02:00')
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  // The flag lives only in this document, so it disappearing proves the page really reloaded.
+  await page.evaluate(() => {
+    ;(window as unknown as { __beforeReload: boolean }).__beforeReload = true
+    window.dispatchEvent(new Event('focus'))
+  })
 
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
   await expect(page.getByText('You were signed out. Log in again to keep syncing.')).toBeVisible()
   // Still there after the reload that signOutAndClear performs.
-  await page.waitForTimeout(1500)
+  await page.waitForFunction(() => !(window as unknown as { __beforeReload?: boolean }).__beforeReload)
   await expect(page.getByText('You were signed out. Log in again to keep syncing.')).toBeVisible()
 })
