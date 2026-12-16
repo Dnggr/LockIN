@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 import { afterAll, describe, expect, it } from 'vitest'
+import { listenLocalPages, restorePage } from '../../src/notes/pagesRepo'
+import { startCollectionSync } from '../../src/sync/collectionSync'
 import { deleteForever, purgeExpired } from '../../src/trash/purgeRepo'
-import { closeAllDevices, openDevice, uniqueEmail, type Device } from './helpers'
+import { closeAllDevices, memoryStorage, openDevice, uniqueEmail, waitFor, type Device } from './helpers'
 
 afterAll(async () => {
   await closeAllDevices()
@@ -16,7 +18,18 @@ const seed = (d: Device, kind: string, id: string, deletedAt: number | string | 
   setDoc(doc(d.db, 'users', d.uid, kind, id), { title: id, name: id, deletedAt, ...extra })
 const seedVersion = (d: Device, pageId: string, id: string) =>
   setDoc(doc(d.db, 'users', d.uid, 'pages', pageId, 'versions', id), { content: id, savedAt: 1 })
-const exists = async (d: Device, path: string[]) => (await getDoc(doc(d.db, 'users', d.uid, ...(path as [string, ...string[]])))).exists()
+const snapOf = (d: Device, path: string[]) => getDoc(doc(d.db, 'users', d.uid, ...(path as [string, ...string[]])))
+/** Hard-deleted or tombstoned: the content is gone either way. */
+const exists = async (d: Device, path: string[]) => {
+  const s = await snapOf(d, path)
+  return s.exists() && typeof s.get('purgedAt') !== 'number'
+}
+const tombstone = async (d: Device, path: string[]) => {
+  const s = await snapOf(d, path)
+  return s.exists() ? Object.keys(s.data()!).sort() : null
+}
+const live = async (d: Device, kind: string) =>
+  (await getDocs(collection(d.db, 'users', d.uid, kind))).docs.filter((x) => typeof x.get('purgedAt') !== 'number').length
 const count = async (d: Device, kind: string) => (await getDocs(collection(d.db, 'users', d.uid, kind))).size
 
 describe('purgeExpired', () => {
@@ -40,6 +53,7 @@ describe('purgeExpired', () => {
       expect(await exists(d, [kind, 'old'])).toBe(false)
       for (const keep of ['live', 'recent', 'edge']) expect(await exists(d, [kind, keep])).toBe(true)
     }
+    expect(await tombstone(d, ['tasks', 'old'])).toEqual(['purgedAt', 'syncedAt', 'updatedAt'])
     expect(await count(d, 'pages/old/versions')).toBe(0)
     expect(await count(d, 'pages/live/versions')).toBe(2)
     expect(await count(d, 'pages/recent/versions')).toBe(2)
@@ -51,16 +65,16 @@ describe('purgeExpired', () => {
     await seed(d, 'tasks', 'weird', 'yesterday')
     await setDoc(doc(d.db, 'users', d.uid, 'tasks', 'missing'), { title: 'no deletedAt field' })
     expect(await purgeExpired(d.ctx, NOW)).toBe(0)
-    expect(await count(d, 'tasks')).toBe(3)
+    expect(await live(d, 'tasks')).toBe(3)
   })
 
   it('deletes at most 100 documents per run', { timeout: 60000 }, async () => {
     const d = await openDevice(uniqueEmail('purge-cap'), true)
     for (let i = 0; i < 120; i++) await seed(d, 'tasks', `t${i}`, ago(40))
     expect(await purgeExpired(d.ctx, NOW)).toBe(100)
-    expect(await count(d, 'tasks')).toBe(20)
+    expect(await live(d, 'tasks')).toBe(20)
     expect(await purgeExpired(d.ctx, NOW)).toBe(20)
-    expect(await count(d, 'tasks')).toBe(0)
+    expect(await live(d, 'tasks')).toBe(0)
   })
 
   it('counts versions toward the cap and never splits a page from its history', { timeout: 30000 }, async () => {
@@ -73,6 +87,49 @@ describe('purgeExpired', () => {
     expect(await exists(d, ['pages', 'a'])).toBe(false)
     expect(await exists(d, ['pages', 'b'])).toBe(true)
     expect(await count(d, 'pages/b/versions')).toBe(4)
+  })
+})
+
+describe('tombstones', () => {
+  it('a tombstone is never purged twice and a restore cannot revive it', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-tomb'), true)
+    await seed(d, 'pages', 'old', ago(40), { parentId: null, order: 1 })
+    expect(await purgeExpired(d.ctx, NOW)).toBe(1)
+    expect(await purgeExpired(d.ctx, NOW)).toBe(0)
+    // Device B had not seen the tombstone and restores: the merge keeps purgedAt.
+    restorePage(d.ctx, [{ id: 'old', deletedAt: ago(40), parentId: null } as never], 'old')
+    await d.flush()
+    expect(await exists(d, ['pages', 'old'])).toBe(false)
+    const seen: string[][] = []
+    const stop = listenLocalPages(d.ctx, (pages) => seen.push(pages.map((p) => p.id)))
+    await waitFor(() => seen.length > 0, 10000, 'local snapshot')
+    stop()
+    expect(seen.at(-1)).not.toContain('old')
+  })
+
+  it('another device learns of a purge through its delta listener and drops the item', { timeout: 30000 }, async () => {
+    const email = uniqueEmail('purge-two')
+    const a = await openDevice(email, true)
+    const b = await openDevice(email, false)
+    await seed(a, 'tasks', 'old', ago(40), { syncedAt: serverTimestamp() })
+    await seed(a, 'tasks', 'keep', null, { syncedAt: serverTimestamp() })
+    let items: string[] = []
+    const storage = memoryStorage()
+    const start = () =>
+      startCollectionSync<string>({
+        ctx: b.ctx, uid: b.uid, collection: 'tasks',
+        toModel: (s) => s.id, onItems: (i) => { items = i }, onServerSynced: () => {},
+        isOnline: () => true, notifyPending: () => {}, storage,
+      })
+    const first = start()
+    await waitFor(() => items.includes('old') && items.includes('keep'), 10000, 'B sees both')
+    await waitFor(() => Number(storage.getItem(`lockin.cursor.${b.uid}.tasks`)) > 0, 10000, 'cursor advances')
+    first() // B is closed; the purge happens while it is away, and its cursor is past the old doc
+    expect(await purgeExpired(a.ctx, NOW)).toBe(1)
+    const stop = start()
+    await waitFor(() => !items.includes('old'), 10000, 'B drops purged item')
+    expect(items).toEqual(['keep'])
+    stop()
   })
 })
 

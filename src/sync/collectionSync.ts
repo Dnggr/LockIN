@@ -16,7 +16,7 @@ export const REMOTE_RETRY_MS = 5000
 
 const col = (ctx: RepoCtx, name: string) => collection(ctx.db, 'users', ctx.uid, name)
 
-/** Everything in the collection from the on-device cache only, deleted docs included. Never reads from the server. */
+/** Everything in the collection from the on-device cache only, deleted docs included, purged tombstones excluded. Never reads from the server. */
 export function listenLocal<T>(
   ctx: RepoCtx,
   collectionName: string,
@@ -27,7 +27,8 @@ export function listenLocal<T>(
   return onSnapshot(
     col(ctx, collectionName),
     { source: 'cache', includeMetadataChanges: true },
-    (snap) => cb(snap.docs.map(toModel), snap.metadata.hasPendingWrites),
+    // A purged item is a tombstone (purgedAt): kept so other devices learn of the delete, never shown.
+    (snap) => cb(snap.docs.filter((d) => typeof d.get('purgedAt') !== 'number').map(toModel), snap.metadata.hasPendingWrites),
     onError,
   )
 }
