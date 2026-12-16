@@ -41,8 +41,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(listVersions).mockResolvedValue(versions)
   usePagesStore.setState({
-    uid: 'u1', loaded: true,
-    pages: [{ id: 'p1', title: 'Note', content: doc('current text'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null }],
+    uid: 'u1', loaded: true, serverSynced: true,
+    pages: ['p1', 'p2'].map((id) => ({ id, title: 'Note', content: doc('current text'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null })),
   })
 })
 afterEach(() => { autosaver.dispose(); cleanup() })
@@ -103,6 +103,35 @@ describe('VersionHistoryView', () => {
     vi.mocked(listVersions).mockRejectedValue(new Error('offline'))
     renderView()
     expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('unknown note, once loaded and synced: says so, links to notes, shows no list', async () => {
+    usePagesStore.setState({ pages: [] })
+    renderView()
+    expect(await screen.findByText('This note no longer exists.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to notes' }).getAttribute('href')).toBe('/notes')
+    expect(screen.queryByRole('link', { name: 'Back to note' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Saved versions' })).toBeNull()
+  })
+
+  it('does not call a note missing before the store is synced', async () => {
+    usePagesStore.setState({ pages: [], serverSynced: false })
+    renderView()
+    await screen.findByText('newer text')
+    expect(screen.queryByText('This note no longer exists.')).toBeNull()
+  })
+
+  it('restore skips the before-copy when the current text equals the newest copy', async () => {
+    usePagesStore.setState({
+      pages: [{ id: 'p1', title: 'Note', content: doc('newer text'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null }],
+    })
+    renderView()
+    await screen.findByText('newer text')
+    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
+    expect(saveVersion).not.toHaveBeenCalled()
+    expect(savePage).toHaveBeenCalledWith(expect.anything(), 'p1', { content: doc('older text') })
   })
 
   it('opening another note\'s history drops the old list and preview before the new load resolves', async () => {

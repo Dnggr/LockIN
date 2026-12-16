@@ -132,4 +132,31 @@ describe('TemplatesView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(vi.mocked(repo.trashTemplate).mock.calls[0][1]).toBe('t1')
   })
+
+  it('arrow keys move between tabs, wrap, focus, and use roving tabindex', async () => {
+    show()
+    const tabs = () => screen.getAllByRole('tab')
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1])
+    tabs()[0].focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(tabs()[2]).toHaveAttribute('aria-selected', 'true')
+    expect(document.activeElement).toBe(tabs()[2])
+    await userEvent.keyboard('{ArrowRight}')
+    expect(tabs()[0]).toHaveAttribute('aria-selected', 'true')
+    expect(document.activeElement).toBe(tabs()[0])
+    await userEvent.keyboard('{End}')
+    expect(document.activeElement).toBe(tabs()[2])
+    await userEvent.keyboard('{Home}')
+    expect(document.activeElement).toBe(tabs()[0])
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1])
+  })
+
+  it('lists own templates sorted by name, case-insensitive, ties by createdAt, after the built-ins', async () => {
+    const t = (id: string, name: string, createdAt: number) => ({ id, name, createdAt, deletedAt: null }) as never
+    useTemplatesStore.setState({ templates: [t('a', 'zeta', 1), t('b', 'Beta', 5), t('c', 'alpha', 2), t('d', 'beta', 3)] })
+    show()
+    await userEvent.click(screen.getByRole('tab', { name: 'Note templates' }))
+    const names = screen.getAllByRole('listitem').map((li) => li.firstElementChild!.textContent)
+    expect(names.slice(-4)).toEqual(['alpha', 'beta', 'Beta', 'zeta'])
+  })
 })

@@ -40,9 +40,16 @@ function Preview({ content }: { content: string }) {
   return <EditorContent editor={editor} />
 }
 
+function sameDoc(a: string, b: string | undefined): boolean {
+  if (b === undefined) return false
+  if (a === b) return true
+  try { return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)) } catch { return false }
+}
+
 function VersionHistory({ id }: { id: string }) {
   const navigate = useNavigate()
   const title = usePagesStore((s) => s.pages.find((p) => p.id === id)?.title ?? '')
+  const gone = usePagesStore((s) => s.loaded && s.serverSynced && !s.pages.some((p) => p.id === id && p.deletedAt === null))
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
@@ -64,9 +71,19 @@ function VersionHistory({ id }: { id: string }) {
     // Typing not yet saved is the text being replaced: keep it as the copy.
     const before = autosaver.pendingContent(id) ?? pages.find((p) => p.id === id)?.content ?? ''
     autosaver.flush()
-    saveVersion(ctx(), id, before, getDeviceName())
+    if (!sameDoc(before, versions?.[0]?.content)) saveVersion(ctx(), id, before, getDeviceName())
     savePage(ctx(), id, { content: current.content })
     navigate(`/page/${id}`)
+  }
+
+  if (gone) {
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-8">
+        <h1 className="mb-4 text-2xl font-bold">Version history</h1>
+        <p className="mb-4 text-neutral-500">This note no longer exists.</p>
+        <Link to="/notes" className={btn}>Back to notes</Link>
+      </div>
+    )
   }
 
   return (

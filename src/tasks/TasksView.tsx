@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { isOnline } from '../sync/index'
+import { tabKeys } from '../ui/tabKeys'
 import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
 import { TaskRow } from './TaskRow'
 import { createTask } from './tasksRepo'
@@ -47,6 +48,17 @@ export function TasksView() {
   // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
   const final = serverSynced || (tasks.length > 0 && !isOnline())
 
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const selectTab = (tabId: TabId) => setSearch({ tab: tabId }, { replace: inPlace !== undefined, state: inPlace })
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    if (e.target !== e.currentTarget) return
+    const next = tabKeys(e, i, TABS.length)
+    if (next === null) return
+    e.preventDefault()
+    selectTab(TABS[next].id)
+    tabRefs.current[next]?.focus()
+  }
+
   const quickAdd = () => {
     const title = draft.trim()
     if (!title) return
@@ -78,13 +90,16 @@ export function TasksView() {
             {added > 0 && tab !== 'nodate' ? 'Added to No date' : ''}
           </p>
           <div role="tablist" aria-label="Task lists" className="mt-2 flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
-            {TABS.map((t) => (
+            {TABS.map((t, i) => (
               <button
                 key={t.id}
+                ref={(el) => { tabRefs.current[i] = el }}
+                tabIndex={t.id === tab ? 0 : -1}
+                onKeyDown={(e) => onTabKey(e, i)}
                 type="button"
                 role="tab"
                 aria-selected={t.id === tab}
-                onClick={() => setSearch({ tab: t.id }, { replace: inPlace !== undefined, state: inPlace })}
+                onClick={() => selectTab(t.id)}
                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
                   t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
                 }`}

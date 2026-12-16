@@ -35,6 +35,7 @@ afterEach(cleanup)
 
 function seed() {
   usePagesStore.setState({
+    loaded: true, serverSynced: true,
     pages: [
       page('p1', { title: 'Alpha', content: doc('first body'), updatedAt: 1 }),
       page('p2', { title: 'Beta', content: doc('second zebra body'), updatedAt: 2 }),
@@ -141,5 +142,19 @@ describe('SearchDialog', () => {
     fireEvent.keyDown(screen.getByPlaceholderText('Search notes'), { key: 'Enter', isComposing: true })
     expect(screen.getByTestId('where').textContent).toBe('/')
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('shows Loading notes… instead of no results until the store is loaded and synced', async () => {
+    seed()
+    usePagesStore.setState({ loaded: true, serverSynced: false })
+    show()
+    await userEvent.type(screen.getByPlaceholderText('Search notes'), 'nomatchxyz')
+    expect(screen.getByText('Loading notes…')).toBeTruthy()
+    expect(screen.queryByText('No matching notes')).toBeNull()
+    cleanup()
+    usePagesStore.setState({ loaded: true, serverSynced: true })
+    show()
+    await userEvent.type(screen.getByPlaceholderText('Search notes'), 'nomatchxyz')
+    expect(screen.getByText('No matching notes')).toBeTruthy()
   })
 })

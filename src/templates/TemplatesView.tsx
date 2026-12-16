@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDelete } from '../motivation/ConfirmDelete'
 import { usePagesStore } from '../notes/pagesStore'
@@ -7,6 +7,7 @@ import { BUILTIN_NOTE_TEMPLATES, type NoteTemplate } from './noteTemplates'
 import { OjtLog } from './OjtLog'
 import { trashTemplate, useTemplate as createFromTemplate } from './templatesRepo'
 import { useTemplatesStore } from './templatesStore'
+import { tabKeys } from '../ui/tabKeys'
 
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 
@@ -24,7 +25,9 @@ function NoteTemplates() {
   const navigate = useNavigate()
   const templates = useTemplatesStore((s) => s.templates)
   const pages = usePagesStore((s) => s.pages)
-  const own = templates.filter((t) => t.deletedAt == null)
+  const own = templates
+    .filter((t) => t.deletedAt == null)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.createdAt - b.createdAt)
 
   function use(t: NoteTemplate) {
     const roots = pages.filter((p) => p.parentId === null && p.deletedAt === null)
@@ -71,13 +74,25 @@ export function TemplatesView() {
     setTab(id)
     try { localStorage.setItem(TAB_KEY, id) } catch { /* private mode: the choice just isn't remembered */ }
   }
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    if (e.target !== e.currentTarget) return
+    const next = tabKeys(e, i, TABS.length)
+    if (next === null) return
+    e.preventDefault()
+    choose(TABS[next].id)
+    tabRefs.current[next]?.focus()
+  }
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Templates</h1>
       <div role="tablist" aria-label="Templates" className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
-        {TABS.map((t) => (
+        {TABS.map((t, i) => (
           <button
             key={t.id}
+            ref={(el) => { tabRefs.current[i] = el }}
+            tabIndex={t.id === tab ? 0 : -1}
+            onKeyDown={(e) => onTabKey(e, i)}
             type="button"
             role="tab"
             id={`templates-tab-${t.id}`}

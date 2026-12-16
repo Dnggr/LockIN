@@ -7,6 +7,7 @@ const RECENT = 8
 
 export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const pages = usePagesStore((s) => s.pages)
+  const ready = usePagesStore((s) => s.loaded && s.serverSynced)
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
@@ -92,7 +93,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
           className="w-full border-b border-neutral-200 bg-transparent px-4 py-3 text-base outline-none dark:border-neutral-700"
         />
         {hits.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-neutral-500">No matching notes</p>
+          <p className="px-4 py-6 text-center text-sm text-neutral-500">{ready ? 'No matching notes' : 'Loading notes…'}</p>
         ) : (
           <ul id="search-results" role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto p-1">
             {hits.map((hit, i) => (
