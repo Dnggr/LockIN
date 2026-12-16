@@ -279,4 +279,12 @@ describe('useToday', () => {
     await userEvent.keyboard('{Home}')
     expect(document.activeElement).toBe(tabs()[0])
   })
+
+  it('tabs control the panel, which is labelled by the selected tab', () => {
+    show('/tasks')
+    const panel = screen.getByRole('tabpanel')
+    for (const t of screen.getAllByRole('tab')) expect(t).toHaveAttribute('aria-controls', panel.id)
+    expect(panel.id).toBeTruthy()
+    expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { selected: true }).id)
+  })
 })

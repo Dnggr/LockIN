@@ -12,4 +12,12 @@ describe('tabKeys', () => {
     expect(tabKeys(k('End'), 0, 3)).toBe(2)
     expect(tabKeys(k('a'), 0, 3)).toBeNull()
   })
+
+  it('ignores modified keys so browser shortcuts still work', () => {
+    for (const m of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+        expect(tabKeys({ key, [m]: true }, 0, 3)).toBeNull()
+      }
+    }
+  })
 })

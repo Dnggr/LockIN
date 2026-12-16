@@ -159,4 +159,11 @@ describe('TemplatesView', () => {
     const names = screen.getAllByRole('listitem').map((li) => li.firstElementChild!.textContent)
     expect(names.slice(-4)).toEqual(['alpha', 'beta', 'Beta', 'zeta'])
   })
+
+  it('tabs control the panel', () => {
+    show()
+    const panel = screen.getByRole('tabpanel')
+    for (const t of screen.getAllByRole('tab')) expect(t).toHaveAttribute('aria-controls', panel.id)
+    expect(panel.id).toBeTruthy()
+  })
 })

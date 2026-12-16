@@ -55,13 +55,14 @@ function VersionHistory({ id }: { id: string }) {
   const [asking, setAsking] = useState(false)
 
   useEffect(() => {
+    if (gone) return // nothing to read for a note that no longer exists
     let live = true
     listVersions(usePagesStore.getState().ctx(), id).then(
       (v) => { if (live) { setVersions(v); setSelected(v[0]?.id ?? null) } },
       () => { if (live) setVersions([]) }, // offline with nothing cached
     )
     return () => { live = false }
-  }, [id])
+  }, [id, gone])
 
   const current = versions?.find((v) => v.id === selected) ?? null
 

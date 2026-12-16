@@ -97,6 +97,7 @@ export function TemplatesView() {
             role="tab"
             id={`templates-tab-${t.id}`}
             aria-selected={t.id === tab}
+            aria-controls="templates-panel"
             onClick={() => choose(t.id)}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
               t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
@@ -106,7 +107,7 @@ export function TemplatesView() {
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-labelledby={`templates-tab-${tab}`}>
+      <div role="tabpanel" id="templates-panel" aria-labelledby={`templates-tab-${tab}`}>
         <Section title={current.label}>{current.body()}</Section>
       </div>
     </div>

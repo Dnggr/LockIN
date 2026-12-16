@@ -134,6 +134,34 @@ describe('VersionHistoryView', () => {
     expect(savePage).toHaveBeenCalledWith(expect.anything(), 'p1', { content: doc('older text') })
   })
 
+  it('a trashed note shows the no-longer-exists state and does not load versions', async () => {
+    usePagesStore.setState({
+      pages: [{ id: 'p1', title: 'Note', content: doc('x'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: 5 }],
+    })
+    renderView()
+    expect(await screen.findByText('This note no longer exists.')).toBeTruthy()
+    expect(listVersions).not.toHaveBeenCalled()
+  })
+
+  it('restore skips the before-copy when unsaved typing equals the newest copy', async () => {
+    autosaver.change('p1', 'Note', doc('newer text'))
+    renderView()
+    await screen.findByText('newer text')
+    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
+    expect(saveVersion).not.toHaveBeenCalled()
+    expect(savePage).toHaveBeenCalledWith(expect.anything(), 'p1', { content: doc('older text') })
+  })
+
+  it('restore still saves the before-copy when the current text differs from the newest copy', async () => {
+    renderView()
+    await screen.findByText('newer text')
+    await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
+    expect(saveVersion).toHaveBeenCalledWith(expect.anything(), 'p1', doc('current text'), 'This laptop')
+  })
+
   it('opening another note\'s history drops the old list and preview before the new load resolves', async () => {
     const pending: { resolve: (v: Version[]) => void } = { resolve: () => {} }
     const { container } = render(

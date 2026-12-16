@@ -98,7 +98,9 @@ export function TasksView() {
                 onKeyDown={(e) => onTabKey(e, i)}
                 type="button"
                 role="tab"
+                id={`tasks-tab-${t.id}`}
                 aria-selected={t.id === tab}
+                aria-controls="tasks-panel"
                 onClick={() => selectTab(t.id)}
                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
                   t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
@@ -108,7 +110,7 @@ export function TasksView() {
               </button>
             ))}
           </div>
-          <div role="tabpanel" aria-label={current.label}>
+          <div role="tabpanel" id="tasks-panel" aria-labelledby={`tasks-tab-${tab}`}>
             {list.length === 0 ? (
               final ? <p className="py-6 text-neutral-500">No tasks</p> : null
             ) : (
