@@ -5,6 +5,8 @@ import { restoreHabit } from '../motivation/habitsRepo'
 import { useMotivationStore } from '../motivation/motivationStore'
 import { restoreQuote } from '../motivation/quotesRepo'
 import { useTasksStore } from '../tasks/tasksStore'
+import { restoreTemplate } from '../templates/templatesRepo'
+import { useTemplatesStore } from '../templates/templatesStore'
 import { trashRoots } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
@@ -25,6 +27,7 @@ export function TrashView() {
   const habits = useMotivationStore((s) => s.habits)
   const goals = useMotivationStore((s) => s.goals)
   const quotes = useMotivationStore((s) => s.quotes)
+  const templates = useTemplatesStore((s) => s.templates)
   const trashedMotivation = useMemo(() => {
     const m = useMotivationStore.getState
     const out = [
@@ -32,8 +35,9 @@ export function TrashView() {
       ...goals.map((g) => ({ key: `g${g.id}`, label: g.name, kind: 'Goal', deletedAt: g.deletedAt, restore: () => restoreGoal(m().ctx(), g.id) })),
       ...quotes.map((q) => ({ key: `q${q.id}`, label: q.text, kind: 'Quote', deletedAt: q.deletedAt ?? null, restore: () => restoreQuote(m().ctx(), q.id!) })),
     ]
+    out.push(...templates.map((t) => ({ key: `t${t.id}`, label: t.name, kind: 'Template', deletedAt: t.deletedAt ?? null, restore: () => restoreTemplate(useTemplatesStore.getState().ctx(), t.id!) })))
     return out.filter((x) => x.deletedAt !== null).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
-  }, [habits, goals, quotes])
+  }, [habits, goals, quotes, templates])
 
   const restore = (id: string) => {
     const { pages: all, ctx } = usePagesStore.getState()
@@ -83,7 +87,7 @@ export function TrashView() {
           )}
           {trashedMotivation.length > 0 && (
             <section aria-labelledby="trash-motivation">
-              <h2 id="trash-motivation" className="mb-2 text-sm font-semibold text-neutral-500">Habits, goals and quotes</h2>
+              <h2 id="trash-motivation" className="mb-2 text-sm font-semibold text-neutral-500">Habits, goals, quotes and templates</h2>
               <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {trashedMotivation.map((x) => (
                   <li key={x.key} className="flex items-center justify-between gap-3 py-2">

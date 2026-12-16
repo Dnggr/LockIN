@@ -6,6 +6,7 @@ import { getPlatform } from '../platform'
 import { startReminderSync } from '../reminders/reminderSync'
 import { usePrefsStore } from '../settings/prefsStore'
 import { useTasksStore } from '../tasks/tasksStore'
+import { useTemplatesStore } from '../templates/templatesStore'
 import { useAuthUser } from './authService'
 import { LoginScreen } from './LoginScreen'
 
@@ -34,6 +35,7 @@ function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
       useTasksStore.getState().start(uid),
       useHealthStore.getState().start(uid),
       useMotivationStore.getState().start(uid),
+      useTemplatesStore.getState().start(uid),
       usePrefsStore.getState().start(uid),
     ]
     if (getPlatform() === 'electron') stops.push(startReminderSync())

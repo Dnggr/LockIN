@@ -19,16 +19,29 @@ vi.mock('../../src/motivation/quotesRepo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/motivation/quotesRepo')>()),
   restoreQuote: vi.fn(),
 }))
+vi.mock('../../src/templates/templatesRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/templates/templatesRepo')>()),
+  restoreTemplate: vi.fn(),
+}))
 
 import { TrashView } from '../../src/notes/TrashView'
 import { useMotivationStore } from '../../src/motivation/motivationStore'
 import { restoreGoal } from '../../src/motivation/goalsRepo'
 import { restoreHabit } from '../../src/motivation/habitsRepo'
 import { restoreQuote } from '../../src/motivation/quotesRepo'
+import { restoreTemplate } from '../../src/templates/templatesRepo'
+import { useTemplatesStore } from '../../src/templates/templatesStore'
 
 const d = new Date(2026, 11, 3, 10).getTime()
 beforeEach(() => {
   vi.clearAllMocks()
+  useTemplatesStore.setState({
+    uid: 'u1', loaded: true,
+    templates: [
+      { id: 't1', name: 'Gone template', content: '', createdAt: 0, deletedAt: d },
+      { id: 't2', name: 'Live template', content: '', createdAt: 0, deletedAt: null },
+    ],
+  })
   useMotivationStore.setState({
     uid: 'u1', loaded: true,
     habits: [
@@ -41,10 +54,10 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('TrashView habits, goals and quotes', () => {
+describe('TrashView habits, goals, quotes and templates', () => {
   it('lists trashed items only and restores each kind', async () => {
     render(<TrashView />)
-    const sec = screen.getByRole('region', { name: 'Habits, goals and quotes' })
+    const sec = screen.getByRole('region', { name: 'Habits, goals, quotes and templates' })
     expect(within(sec).queryByText('Live habit')).toBeNull()
     expect(sec).toHaveTextContent(`deleted ${new Date(d).toLocaleDateString()}`)
     const row = (t: string) => within(sec).getByText(t).closest('li')!
@@ -54,10 +67,14 @@ describe('TrashView habits, goals and quotes', () => {
     expect(restoreGoal).toHaveBeenCalledWith(expect.anything(), 'g1')
     await userEvent.click(within(row('Gone quote')).getByRole('button', { name: 'Restore' }))
     expect(restoreQuote).toHaveBeenCalledWith(expect.anything(), 'q1')
+    expect(within(sec).queryByText('Live template')).toBeNull()
+    await userEvent.click(within(row('Gone template')).getByRole('button', { name: 'Restore' }))
+    expect(restoreTemplate).toHaveBeenCalledWith(expect.anything(), 't1')
   })
 
   it('is empty when nothing is trashed', () => {
     useMotivationStore.setState({ habits: [], goals: [], quotes: [] })
+    useTemplatesStore.setState({ templates: [] })
     render(<TrashView />)
     expect(screen.getByText('Trash is empty.')).toBeTruthy()
   })

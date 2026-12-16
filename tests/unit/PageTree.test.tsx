@@ -14,6 +14,10 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenRemoteChanges: vi.fn(),
 }))
 
+vi.mock('../../src/templates/templatesRepo', () => ({ createTemplate: vi.fn(() => 't1'), TEMPLATE_TOO_LARGE: 'Template is too large.' }))
+
+import { createTemplate } from '../../src/templates/templatesRepo'
+import { useTemplatesStore } from '../../src/templates/templatesStore'
 import { createPage, trashPage } from '../../src/notes/pagesRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
@@ -50,6 +54,7 @@ function renderTree(path = '/') {
 beforeEach(() => {
   vi.clearAllMocks()
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: fixture })
+  useTemplatesStore.setState({ uid: 'u1' })
 })
 afterEach(cleanup)
 
@@ -98,6 +103,22 @@ describe('PageTree', () => {
     expect(trashPage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(trashPage).mock.calls[0][1]).toBe(fixture)
     expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('a1')
+  })
+
+  it('Save as template stores the page title and content', async () => {
+    usePagesStore.setState({ pages: [page('a', { title: 'Alpha', content: '{"type":"doc"}' })] })
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
+    expect(createTemplate).toHaveBeenCalledWith(expect.anything(), { name: 'Alpha', content: '{"type":"doc"}' })
+  })
+
+  it('Save as template shows the refusal when the page is too large', async () => {
+    vi.mocked(createTemplate).mockReturnValueOnce('Template is too large.')
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
+    expect(screen.getByText('Template is too large.')).toBeInTheDocument()
   })
 
   it('right-click opens the same menu', async () => {

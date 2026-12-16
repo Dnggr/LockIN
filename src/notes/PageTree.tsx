@@ -19,6 +19,8 @@ import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
 import { createPage, savePage, trashPage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
+import { createTemplate, TEMPLATE_TOO_LARGE } from '../templates/templatesRepo'
+import { useTemplatesStore } from '../templates/templatesStore'
 
 export const pageLabel = (p: Page) => p.title || 'Untitled'
 
@@ -112,6 +114,15 @@ export function PageTree() {
     if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/notes')
   }
 
+  const [notice, setNotice] = useState<string | null>(null)
+  const saveAsTemplate = (id: string) => {
+    setMenu(null)
+    const page = usePagesStore.getState().pages.find((p) => p.id === id)
+    if (!page) return
+    const result = createTemplate(useTemplatesStore.getState().ctx(), { name: pageLabel(page), content: page.content })
+    setNotice(result === TEMPLATE_TOO_LARGE ? TEMPLATE_TOO_LARGE : 'Saved as template')
+  }
+
   const siblingsOf = (parentId: string | null): Page[] | null => {
     if (parentId === null) return tree.map((n) => n.page)
     const find = (nodes: TreeNode[]): TreeNode | null => {
@@ -154,6 +165,7 @@ export function PageTree() {
             onMenu={() => setMenu({ id: node.page.id })}
             onCloseMenu={() => setMenu(null)}
             onTrash={() => moveToTrash(node.page.id)}
+            onSaveTemplate={() => saveAsTemplate(node.page.id)}
           >
             {node.children.length > 0 && !collapsed.has(node.page.id) && renderList(node.children, depth + 1)}
           </Row>
@@ -176,6 +188,9 @@ export function PageTree() {
           +
         </button>
       </div>
+      {notice && (
+        <p role="status" className="px-3 pb-1 text-xs text-neutral-500">{notice}</p>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         {renderList(tree, 0)}
       </DndContext>
@@ -193,6 +208,7 @@ interface RowProps {
   onMenu(): void
   onCloseMenu(): void
   onTrash(): void
+  onSaveTemplate(): void
   children?: ReactNode
 }
 
@@ -201,7 +217,7 @@ const HOVER_ONLY = 'md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 
-function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, children }: RowProps) {
+function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, children }: RowProps) {
   const { page } = node
   const label = pageLabel(page)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -280,6 +296,14 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
                 type="button"
                 role="menuitem"
                 autoFocus
+                onClick={onSaveTemplate}
+                className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Save as template
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 onClick={onTrash}
                 className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-neutral-100 dark:text-red-400 dark:hover:bg-neutral-800"
               >
