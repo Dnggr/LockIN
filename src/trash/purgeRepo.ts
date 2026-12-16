@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, getDocsFromServer, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
 import type { RepoCtx } from '../sync/collectionSync'
 
 export const TRASH_DAYS = 30
@@ -45,8 +45,28 @@ function isExpired(d: QueryDocumentSnapshot, cutoff: number): boolean {
 
 /** A page's history copies, then the page doc itself last, so a failure never leaves history behind a deleted page. */
 async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
-  const versions = await getDocs(collection(ctx.db, 'users', ctx.uid, 'pages', id, 'versions'))
+  const versions = await getDocsFromServer(collection(ctx.db, 'users', ctx.uid, 'pages', id, 'versions'))
   return [...versions.docs.map((d) => ({ ref: d.ref, tombstone: false })), { ref: doc(ctx.db, 'users', ctx.uid, 'pages', id), tombstone: true }]
+}
+
+/**
+ * A purged OJT log takes its entries with it, so none lives on as an orphan. The rules only let a tombstone
+ * replace a trashed doc, so live entries are first trashed with the log's deletedAt (a failure here leaves
+ * them trashed, and the normal purge takes them later). Returns the entries' tombstones, then call remove().
+ */
+async function logEntryRefs(ctx: RepoCtx, logId: string): Promise<DocumentReference[]> {
+  const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
+  return snap.docs.map((d) => d.ref)
+}
+
+async function trashLiveEntries(ctx: RepoCtx, logId: string, deletedAt: number): Promise<void> {
+  const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
+  const live = snap.docs.filter((d) => typeof d.get('deletedAt') !== 'number')
+  for (let i = 0; i < live.length; i += 400) {
+    const batch = writeBatch(ctx.db)
+    for (const d of live.slice(i, i + 400)) batch.set(d.ref, { deletedAt, updatedAt: Date.now(), syncedAt: serverTimestamp() }, { merge: true })
+    await batch.commit()
+  }
 }
 
 /**
@@ -58,12 +78,16 @@ export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): 
   let deleted = 0
   for (const kind of PURGE_COLLECTIONS) {
     if (deleted >= cap) break
-    const snap = await getDocs(query(col(ctx, kind), where('deletedAt', '<', cutoff)))
+    const snap = await getDocsFromServer(query(col(ctx, kind), where('deletedAt', '<', cutoff)))
     for (const d of snap.docs) {
       // Re-checked on the data: the query alone must never be the only guard for a permanent delete.
       if (!isExpired(d, cutoff)) continue
-      const refs = kind === 'pages' ? await pageRefs(ctx, d.id) : [{ ref: d.ref, tombstone: true }]
+      const refs =
+        kind === 'pages' ? await pageRefs(ctx, d.id)
+        : kind === 'hoursLogs' ? [...(await logEntryRefs(ctx, d.id)).map((ref) => ({ ref, tombstone: true })), { ref: d.ref, tombstone: true }]
+        : [{ ref: d.ref, tombstone: true }]
       if (deleted + refs.length > cap) continue
+      if (kind === 'hoursLogs') await trashLiveEntries(ctx, d.id, d.get('deletedAt') as number)
       await remove(ctx, refs, now)
       deleted += refs.length
       if (deleted >= cap) break

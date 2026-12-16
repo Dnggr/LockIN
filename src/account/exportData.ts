@@ -4,7 +4,6 @@ import type { Page } from '../notes/pageModel'
 import type { RepoCtx } from '../sync/collectionSync'
 import { notePaths, toMarkdown } from './markdown'
 
-/** Every collection under users/{uid}. `pages` also carries its `versions` subcollection. */
 /** Runs `fn` over `items` ten at a time, results in order. */
 export async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>, size = 10): Promise<R[]> {
   const out: R[] = []
@@ -12,6 +11,7 @@ export async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>, si
   return out
 }
 
+/** Every collection under users/{uid}. `pages` also carries its `versions` subcollection. */
 export const EXPORT_COLLECTIONS = [
   'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
 ] as const
@@ -38,11 +38,26 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
   for (const kind of EXPORT_COLLECTIONS) data[kind] = await readAll(ctx, kind)
   await inChunks(data.pages, async (page) => void (page.versions = await readAll(ctx, 'pages', page.id as string, 'versions')))
 
-  const pages = data.pages as unknown as Page[]
+  // An entry whose log is gone (purged) is an orphan, not data.
+  const logIds = new Set(data.hoursLogs.map((l) => l.id))
+  data.hoursEntries = data.hoursEntries.filter((e) => typeof e.logId === 'string' && logIds.has(e.logId))
+
+  // Fields coerced as the app's own reader does: one malformed page must not fail the whole export.
+  const pages: Page[] = data.pages.map((d) => ({
+    id: d.id as string,
+    title: typeof d.title === 'string' ? d.title : '',
+    content: typeof d.content === 'string' ? d.content : '',
+    parentId: typeof d.parentId === 'string' ? d.parentId : null,
+    order: typeof d.order === 'number' ? d.order : 0,
+    updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
+    syncedAt: null,
+    deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,
+  }))
+  const tasksDone = new Map<string, boolean>()
+  for (const t of data.tasks) if (typeof t.deletedAt !== 'number') tasksDone.set(t.id as string, t.status === 'done')
   const files: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(data, null, 2)) }
   for (const [id, path] of notePaths(pages)) {
-    const page = pages.find((p) => p.id === id)
-    files[path] = strToU8(toMarkdown(typeof page?.content === 'string' ? page.content : ''))
+    files[path] = strToU8(toMarkdown(pages.find((p) => p.id === id)?.content ?? '', tasksDone))
   }
   return zipSync(files)
 }

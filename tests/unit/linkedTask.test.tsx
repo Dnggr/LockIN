@@ -64,9 +64,9 @@ const taskItems = () => {
 }
 const ctrlShiftT = () => fireEvent.keyDown(pm(), { key: 'T', code: 'KeyT', keyCode: 84, ctrlKey: true, shiftKey: true })
 
-async function open(content: string, tasks: Task[] = []) {
+async function open(content: string, tasks: Task[] = [], serverSynced = false) {
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page(content)] })
-  useTasksStore.setState({ uid: 'u1', loaded: true, tasks })
+  useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced, tasks })
   render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
   await act(async () => {}) // node views render after a microtask
 }
@@ -236,6 +236,26 @@ describe('Linked checkbox', () => {
     expect(taskItems()[0].attrs?.checked).toBe(true)
     vi.advanceTimersByTime(5000)
     expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a purged task (store loaded and server answered): a plain box from its own attr, enabled, no link', async () => {
+    await open(docOf(linkedItem('Send email', 'gone', true)), [], true)
+    const box = screen.getByRole('checkbox') as HTMLInputElement
+    expect(box.checked).toBe(true)
+    expect(box.disabled).toBe(false)
+    expect(box.title).toBe('')
+    expect(screen.queryByRole('link', { name: '→ Task' })).toBeNull()
+    act(() => { fireEvent.click(box) })
+    expect(setTaskDone).not.toHaveBeenCalled()
+    expect(taskItems()[0].attrs?.checked).toBe(false)
+  })
+
+  it('an absent task while the store has not loaded stays missing', async () => {
+    usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page(docOf(linkedItem('Send email', 'gone', true)))] })
+    useTasksStore.setState({ uid: 'u1', loaded: false, serverSynced: true, tasks: [] })
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    await act(async () => {})
+    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
   })
 
   it('clicking when the stored attr already matches the new state does not write the note', async () => {

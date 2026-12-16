@@ -37,3 +37,21 @@ it('exports every collection, versions, and live notes as Markdown; skips tombst
   expect(data.settings[0].weekStart).toBe(1)
   for (const k of ['focusSessions', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries']) expect(data[k]).toEqual([])
 })
+
+it('survives a malformed page, shows linked tasks\' done state, and skips entries of a purged log', { timeout: 30000 }, async () => {
+  const d = await openDevice(uniqueEmail('export2'), true)
+  const at = (...p: string[]) => doc(d.db, 'users', d.uid, ...(p as [string, ...string[]]))
+  const linked = JSON.stringify({ type: 'doc', content: [{ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false, taskId: 't1' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Call' }] }] }] }] })
+  await setDoc(at('pages', 'bad'), { title: 42, content: linked, parentId: 7, order: 'x', updatedAt: 1, deletedAt: null })
+  await setDoc(at('tasks', 't1'), { title: 'Call', status: 'done', updatedAt: 1, deletedAt: null })
+  await setDoc(at('hoursLogs', 'l1'), { name: 'OJT', targetHours: 10, createdAt: 1, deletedAt: null })
+  await setDoc(at('hoursLogs', 'l2'), { purgedAt: 9, updatedAt: 9 })
+  await setDoc(at('hoursEntries', 'e1'), { logId: 'l1', date: '2026-12-16' })
+  await setDoc(at('hoursEntries', 'e2'), { logId: 'l2', date: '2026-12-16' })
+  await setDoc(at('hoursEntries', 'e3'), { logId: 'never-existed', date: '2026-12-16' })
+
+  const files = unzipSync(await buildExport(d.ctx))
+  expect(strFromU8(files['notes/Untitled.md'])).toBe('- [x] Call\n')
+  const data = JSON.parse(strFromU8(files['data.json']))
+  expect(data.hoursEntries.map((e: { id: string }) => e.id)).toEqual(['e1'])
+})

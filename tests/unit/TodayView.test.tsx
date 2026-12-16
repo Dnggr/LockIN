@@ -241,4 +241,23 @@ describe('TodayView OJT row', () => {
     show()
     expect(within(screen.getByRole('region', { name: 'Goals' })).queryByText('OJT')).toBeNull()
   })
+
+  it('labels the row OJT whatever the log is named', () => {
+    useHoursStore.setState({ logs: [{ id: 'l1', name: 'Hospital rotation', targetHours: 486, createdAt: 1, deletedAt: null }] })
+    show()
+    const goals = within(screen.getByRole('region', { name: 'Goals' }))
+    expect(goals.getByText('OJT')).toBeTruthy()
+    expect(goals.queryByText('Hospital rotation')).toBeNull()
+  })
+
+  it('does not flash "No goals yet." while the hours store has not loaded', () => {
+    useMotivationStore.setState({ goals: [] })
+    useHoursStore.setState({ loaded: false, serverSynced: false })
+    show()
+    expect(screen.queryByText('No goals yet.')).toBeNull()
+    cleanup()
+    useHoursStore.setState({ loaded: true, serverSynced: true })
+    show()
+    expect(screen.getByText('No goals yet.')).toBeTruthy()
+  })
 })

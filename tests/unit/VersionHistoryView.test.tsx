@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({ syncTracker: { run: vi.fn(), notifyPending: vi.fn() } }))
@@ -104,4 +104,30 @@ describe('VersionHistoryView', () => {
     renderView()
     expect(await screen.findByText(text)).toBeTruthy()
   })
+
+  it('opening another note\'s history drops the old list and preview before the new load resolves', async () => {
+    const pending: { resolve: (v: Version[]) => void } = { resolve: () => {} }
+    const { container } = render(
+      <MemoryRouter initialEntries={['/page/p1/history']}>
+        <Routes>
+          <Route path="/page/:id/history" element={<VersionHistoryView />} />
+        </Routes>
+        <GoTo to="/page/p2/history" />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('newer text')).toBeTruthy()
+    vi.mocked(listVersions).mockReturnValueOnce(new Promise<Version[]>((r) => { pending.resolve = r }))
+    await userEvent.click(screen.getByRole('button', { name: 'go' }))
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('newer text')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Restore this version' })).toBeNull()
+    expect(container.textContent).not.toContain('Laptop')
+    pending.resolve([{ id: 'x', content: doc('b text'), savedAt: at(8, 0), deviceName: 'Tablet' }])
+    expect(await screen.findByText('b text')).toBeTruthy()
+  })
 })
+
+function GoTo({ to }: { to: string }) {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(to)}>go</button>
+}

@@ -121,6 +121,26 @@ describe('purge guards', () => {
   })
 })
 
+describe('purging an OJT log', () => {
+  it('takes its entries too, live or trashed, counted against the cap, and leaves other logs alone', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-log'), true)
+    await seed(d, 'hoursLogs', 'old', ago(40))
+    await seed(d, 'hoursLogs', 'live', null)
+    await setDoc(doc(d.db, 'users', d.uid, 'hoursEntries', 'e-live'), { logId: 'old', deletedAt: null })
+    await seed(d, 'hoursEntries', 'e-trashed', ago(35), { logId: 'old' })
+    await setDoc(doc(d.db, 'users', d.uid, 'hoursEntries', 'e-other'), { logId: 'live', deletedAt: null })
+
+    const n = await purgeExpired(d.ctx, NOW)
+
+    expect(n).toBe(3)
+    expect(await exists(d, ['hoursLogs', 'old'])).toBe(false)
+    expect(await exists(d, ['hoursEntries', 'e-live'])).toBe(false)
+    expect(await exists(d, ['hoursEntries', 'e-trashed'])).toBe(false)
+    expect(await exists(d, ['hoursEntries', 'e-other'])).toBe(true)
+    expect(await exists(d, ['hoursLogs', 'live'])).toBe(true)
+  })
+})
+
 describe('tombstones', () => {
   it('a tombstone is never purged twice and a restore cannot revive it', { timeout: 30000 }, async () => {
     const d = await openDevice(uniqueEmail('purge-tomb'), true)

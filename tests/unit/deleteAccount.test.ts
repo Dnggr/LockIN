@@ -142,8 +142,14 @@ describe('deleteAccount', () => {
     expect(order).toEqual(['prepare'])
   })
 
+  it('deleteUser failing with anything but requires-recent-login returns failed and does not sign out', async () => {
+    const d = mk({ deleteUser: vi.fn(async () => { throw Object.assign(new Error('boom'), { code: 'auth/network-request-failed' }) }) })
+    expect(await deleteAccount(d)).toBe('failed')
+    expect(d.signOut).not.toHaveBeenCalled()
+  })
+
   it('deleteUser failing returns relogin and does not sign out', async () => {
-    const d = mk({ deleteUser: vi.fn(async () => { throw new Error('auth/requires-recent-login') }) })
+    const d = mk({ deleteUser: vi.fn(async () => { throw Object.assign(new Error('x'), { code: 'auth/requires-recent-login' }) }) })
     expect(await deleteAccount(d)).toBe('relogin')
     expect(d.signOut).not.toHaveBeenCalled()
   })

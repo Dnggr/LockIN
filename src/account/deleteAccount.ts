@@ -81,8 +81,10 @@ export async function deleteAccount(deps: DeleteDeps): Promise<'done' | 'offline
 
   try {
     await deps.deleteUser()
-  } catch {
-    return 'relogin'
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code === 'auth/requires-recent-login') return 'relogin'
+    console.error('Delete user failed', err)
+    return 'failed'
   }
   await deps.signOut()
   return 'done'

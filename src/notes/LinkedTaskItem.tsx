@@ -1,5 +1,6 @@
 import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { Link } from 'react-router'
+import { isOnline } from '../sync/index'
 import { toggleDone } from '../tasks/TaskRow'
 import { useTasksStore } from '../tasks/tasksStore'
 
@@ -8,7 +9,7 @@ type LinkState = 'none' | 'missing' | 'trashed' | 'open' | 'done'
 /**
  * A task item. Linked to a task that is in the store and not trashed: the box shows the task's status.
  * Unlinked or task trashed (R3): a plain box using its own attr. Linked but the task is not in the
- * store (not downloaded yet): shows its own attr, disabled, so a tick is not lost on the wrong record.
+ * store: once the store has loaded it was purged, so a plain box; before that (not downloaded yet): shows its own attr, disabled, so a tick is not lost on the wrong record.
  */
 export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeViewProps) {
   const taskId = (node.attrs.taskId as string | null) ?? null
@@ -16,7 +17,8 @@ export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeView
   const state = useTasksStore((s): LinkState => {
     if (taskId === null) return 'none'
     const t = s.tasks.find((x) => x.id === taskId)
-    if (!t) return 'missing'
+    // Absent once the store has loaded (a purged task): unlinked. Before that it may just not be downloaded.
+    if (!t) return s.loaded && (s.serverSynced || !isOnline()) ? 'none' : 'missing'
     return t.deletedAt !== null ? 'trashed' : t.status
   })
   const fromTask = state === 'open' || state === 'done'

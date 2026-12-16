@@ -40,8 +40,7 @@ function Preview({ content }: { content: string }) {
   return <EditorContent editor={editor} />
 }
 
-export function VersionHistoryView() {
-  const { id = '' } = useParams()
+function VersionHistory({ id }: { id: string }) {
   const navigate = useNavigate()
   const title = usePagesStore((s) => s.pages.find((p) => p.id === id)?.title ?? '')
   const [versions, setVersions] = useState<Version[] | null>(null)
@@ -117,4 +116,10 @@ export function VersionHistoryView() {
       )}
     </div>
   )
+}
+
+/** Keyed by id: opening another note's history starts from clean state, so Restore cannot use a stale list. */
+export function VersionHistoryView() {
+  const { id = '' } = useParams()
+  return <VersionHistory key={id} id={id} />
 }

@@ -4,7 +4,7 @@ interface Mark { type: string; attrs?: { href?: string } }
 interface Node {
   type?: string
   text?: string
-  attrs?: { level?: number; language?: string | null; checked?: boolean; start?: number }
+  attrs?: { level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
   marks?: Mark[]
   content?: Node[]
 }
@@ -31,6 +31,10 @@ function inline(n: Node): string {
 
 const indent = (text: string, pad: string, skipFirst = false) =>
   text.split('\n').map((l, i) => (l === '' || (skipFirst && i === 0) ? l : pad + l)).join('\n')
+
+/** Done state of the tasks being exported, by id: a linked item shows its task's state, as the editor does. */
+let taskDone: ReadonlyMap<string, boolean> = new Map()
+const isChecked = (n: Node): boolean => (n.attrs?.taskId ? taskDone.get(n.attrs.taskId) : undefined) ?? Boolean(n.attrs?.checked)
 
 const LISTS = new Set(['bulletList', 'orderedList', 'taskList'])
 
@@ -68,9 +72,9 @@ function block(n: Node): string {
       return (n.content ?? []).map((i, idx) => item(i, `${start + idx}. `)).join('\n')
     }
     case 'taskList':
-      return (n.content ?? []).map((i) => item(i, i.attrs?.checked ? '- [x] ' : '- [ ] ', 2)).join('\n')
+      return (n.content ?? []).map((i) => item(i, isChecked(i) ? '- [x] ' : '- [ ] ', 2)).join('\n')
     case 'taskItem': // stray item outside a taskList
-      return item(n, n.attrs?.checked ? '- [x] ' : '- [ ] ', 2)
+      return item(n, isChecked(n) ? '- [x] ' : '- [ ] ', 2)
     case 'blockquote':
       return blocks(n.content ?? [], '\n\n')
         .split('\n')
@@ -92,8 +96,8 @@ function blocks(nodes: Node[], sep: string): string {
   return nodes.map(block).join(sep)
 }
 
-/** TipTap JSON to Markdown. Anything that is not a TipTap doc gives ''. */
-export function toMarkdown(content: string): string {
+/** TipTap JSON to Markdown. Anything that is not a TipTap doc gives ''. `tasksDone` maps live task ids to done. */
+export function toMarkdown(content: string, tasksDone: ReadonlyMap<string, boolean> = new Map()): string {
   let doc: Node
   try {
     doc = JSON.parse(content)
@@ -101,7 +105,13 @@ export function toMarkdown(content: string): string {
     return ''
   }
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return ''
-  const out = blocks(doc.content, '\n\n')
+  taskDone = tasksDone
+  let out: string
+  try {
+    out = blocks(doc.content, '\n\n')
+  } finally {
+    taskDone = new Map()
+  }
   return out ? out + '\n' : ''
 }
 

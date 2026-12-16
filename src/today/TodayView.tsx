@@ -12,7 +12,7 @@ import type { DateStr } from '../tasks/dates'
 import { TaskRow } from '../tasks/TaskRow'
 import { bucket } from '../tasks/taskModel'
 import { useTasksStore } from '../tasks/tasksStore'
-import { useHoursStore } from '../templates/hoursStore'
+import { useHoursReady, useHoursStore } from '../templates/hoursStore'
 import { logSummary } from '../templates/ojtModel'
 import { useToday } from '../tasks/useToday'
 import { QuickNote } from './QuickNote'
@@ -72,10 +72,10 @@ function OjtRow({ today }: { today: DateStr }) {
   return (
     <div className="space-y-1 py-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate font-medium">{log.name}</span>
+        <span className="min-w-0 truncate font-medium">OJT</span>
         <span className="tabular-nums text-sm">{`${total.toFixed(2)} / ${log.targetHours} h`}</span>
       </div>
-      <ProgressBar name={log.name} pct={Math.min(100, Math.floor((total / log.targetHours) * 100))} />
+      <ProgressBar name="OJT" pct={Math.min(100, Math.floor((total / log.targetHours) * 100))} />
     </div>
   )
 }
@@ -84,6 +84,7 @@ function OjtRow({ today }: { today: DateStr }) {
 export function TodayView() {
   const today = useToday()
   const hasOjt = useHoursStore((s) => s.logs.some((l) => l.deletedAt === null))
+  const hoursReady = useHoursReady()
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-6 py-8 md:max-w-5xl">
       <h1 className="text-2xl font-bold">{todayHeading(today)}</h1>
@@ -110,7 +111,7 @@ export function TodayView() {
         </Section>
 
         <Section name="Goals" to="/motivation">
-          <GoalList compact hideEmpty={hasOjt} />
+          <GoalList compact hideEmpty={hasOjt || !hoursReady} />
           <OjtRow today={today} />
         </Section>
       </div>

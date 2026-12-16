@@ -144,3 +144,18 @@ describe('notePaths', () => {
     expect(m.get('d')).toBe('notes/Untitled (3).md')
   })
 })
+
+describe('linked task items', () => {
+  const task = (taskId: string | null, checked: boolean, text: string) => ({
+    type: 'taskList',
+    content: [{ type: 'taskItem', attrs: { checked, taskId }, content: [p(t(text))] }],
+  })
+  it('uses the linked task\'s done state over the note\'s own attr', () => {
+    const c = doc(task('a', false, 'done elsewhere'), task('b', true, 'reopened'), task(null, true, 'plain'), task('gone', true, 'purged'))
+    const done = new Map([['a', true], ['b', false]])
+    expect(toMarkdown(c, done)).toBe('- [x] done elsewhere\n\n- [ ] reopened\n\n- [x] plain\n\n- [x] purged\n')
+  })
+  it('without a task map the attr is used', () => {
+    expect(toMarkdown(doc(task('a', true, 'x')))).toBe('- [x] x\n')
+  })
+})
