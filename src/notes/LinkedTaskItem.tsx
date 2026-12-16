@@ -52,7 +52,7 @@ export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeView
       <NodeViewContent className={`min-w-0 flex-1 ${checked ? 'text-neutral-500 line-through' : ''}`} />
       {fromTask && (
         <span contentEditable={false} suppressContentEditableWarning className="select-none">
-          <Link to={`/tasks/${taskId}`} className="text-xs whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400">
+          <Link to={`/tasks/${taskId}`} data-task-link className="text-xs whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400">
             → Task
           </Link>
         </span>

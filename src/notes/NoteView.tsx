@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { Link } from 'react-router'
 import { autosaver } from './autosaverInstance'
@@ -82,12 +83,16 @@ function OpenNote({ pageId }: { pageId: string }) {
           value={title}
           onChange={(e) => onTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
             const t = e.currentTarget
             const atEnd = t.selectionStart === t.value.length && t.selectionEnd === t.value.length
             if (e.key === 'Enter' || (e.key === 'ArrowDown' && atEnd)) {
               e.preventDefault()
-              editorRef.current?.chain().focus('start').run()
+              // Synchronous: TipTap's focus() defers, and the next keystroke would still land in the title.
+              const view = editorRef.current?.view
+              if (!view) return
+              view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)))
+              view.focus()
             }
           }}
         />

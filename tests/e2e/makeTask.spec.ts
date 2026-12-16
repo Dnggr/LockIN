@@ -50,3 +50,15 @@ test('Enter in the title moves typing into the body, and the toolbar formats it'
   await expect(editor(page).locator('h2')).toHaveText('body')
   await expect(page.getByRole('button', { name: 'Heading' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('typing right after Enter in the title goes to the body', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  const page = await openDevice(ctx, await createUser('titlefast'), 'A')
+  await newPage(page)
+  const title = page.getByRole('textbox', { name: 'Title', exact: true })
+  await title.fill('Meeting notes')
+  await title.press('Enter')
+  await page.keyboard.type('# Agenda')
+  await expect(title).toHaveValue('Meeting notes')
+  await expect(editor(page).locator('h1')).toHaveText('Agenda')
+})

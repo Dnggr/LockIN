@@ -27,6 +27,7 @@
 .prose-lockin ul ul, .prose-lockin ol ul { list-style: circle; }
 .prose-lockin li > p { margin: 0.2em 0; }
 .prose-lockin ul[data-type="taskList"] { list-style: none; padding: 0; }
+.prose-lockin ul[data-type="taskList"] ul[data-type="taskList"] { padding-left: 1.5em; }
 .prose-lockin ul[data-type="taskList"] p { margin: 0; }
 .prose-lockin blockquote {
   margin: 0.75em 0;
@@ -50,7 +51,7 @@
   overflow-x: auto;
 }
 .prose-lockin pre code { background: none; padding: 0; font-size: inherit; }
-.prose-lockin a { color: var(--pl-link); text-decoration: underline; }
+.prose-lockin a:not([data-task-link]) { color: var(--pl-link); text-decoration: underline; }
 .prose-lockin hr { border: 0; border-top: 1px solid var(--pl-border); margin: 1.25em 0; }
 .prose-lockin strong { font-weight: 700; }
 .prose-lockin em { font-style: italic; }
@@ -61,5 +62,5 @@
   height: 0;
   pointer-events: none;
 }
-.toolbar-scroll { scrollbar-width: none; }
+.toolbar-scroll { scrollbar-width: none; padding-block: 3px; }
 .toolbar-scroll::-webkit-scrollbar { display: none; }

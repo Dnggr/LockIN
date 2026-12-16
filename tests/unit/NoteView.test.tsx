@@ -42,7 +42,7 @@ const editor = () => (document.querySelector('.ProseMirror') as HTMLElement & { 
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page()] })
 })
 afterEach(() => {
@@ -255,7 +255,6 @@ describe('NoteView history link', () => {
     const title = screen.getByDisplayValue('Hello')
     title.focus()
     fireEvent.keyDown(title, { key: 'Enter' })
-    act(() => { vi.advanceTimersByTime(50) }) // TipTap focuses on a timer
     expect(editor().isFocused).toBe(true)
     expect(editor().state.selection.from).toBe(1)
     expect((title as HTMLInputElement).value).toBe('Hello')
@@ -269,11 +268,9 @@ describe('NoteView history link', () => {
     expect(document.activeElement).toBe(title)
     title.setSelectionRange(1, 1)
     fireEvent.keyDown(title, { key: 'ArrowDown' })
-    act(() => { vi.advanceTimersByTime(50) })
     expect(document.activeElement).toBe(title)
     title.setSelectionRange(5, 5)
     fireEvent.keyDown(title, { key: 'ArrowDown' })
-    act(() => { vi.advanceTimersByTime(50) })
     expect(document.activeElement).toBe(document.querySelector('.ProseMirror'))
   })
 
