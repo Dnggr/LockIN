@@ -1,10 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, net, Notification, powerMonitor, protocol, shell } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { isAppUrl, resolveAppFile } from './appUrls'
 import { googleSignIn } from './googleAuth'
+import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
 
 const APP_ORIGIN = 'app://lockin/'
 const CLOSE_TIMEOUT_MS = 3000
@@ -22,6 +24,8 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null
 
+if (process.platform === 'win32') app.setAppUserModelId('com.lockin.app')
+
 // One instance only: two owners of the IndexedDB cache would break persistentSingleTabManager
 // (forceOwnership is only safe because of this lock).
 if (!app.requestSingleInstanceLock()) {
@@ -29,17 +33,13 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     // Can fire before the first window exists; wait for ready, then focus or create (never two).
-    void app.whenReady().then(() => {
-      if (!mainWindow) return createWindow()
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    })
+    void app.whenReady().then(showWindow)
   })
   app.whenReady().then(() => {
     serveDist()
     registerIpc()
     createWindow()
+    startReminders()
   })
   app.on('window-all-closed', () => app.quit())
 }
@@ -64,6 +64,79 @@ function registerIpc(): void {
     event.returnValue = hostname()
   })
   ipcMain.handle('auth:google', () => googleSignIn(GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET))
+  ipcMain.on('reminders:set', (event, items: unknown) => {
+    if (event.sender !== mainWindow?.webContents || !Array.isArray(items)) return
+    reminders = items.filter(isScheduleItem)
+    checkReminders()
+  })
+  ipcMain.on('reminders:test', (event) => {
+    if (event.sender === mainWindow?.webContents) showNotification('LockIN', 'Reminders are working.')
+  })
+}
+
+/** Shows, restores and focuses the window, creating it if needed (never two). */
+function showWindow(): void {
+  if (!mainWindow) return createWindow()
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+// Reminders (R7): the renderer pushes the list, main checks it on an interval (never throttled,
+// survives sleep) and shows the notifications. `fired` marks each id once per device, on disk.
+let reminders: ScheduleItem[] = []
+let fired: Record<string, number> = {}
+// Shown notifications are kept referenced, or their click handler can be garbage collected.
+const shownNotifications = new Set<Notification>()
+
+function firedFile(): string {
+  return path.join(app.getPath('userData'), 'reminders-fired.json')
+}
+
+function startReminders(): void {
+  try {
+    fired = pruneFired(JSON.parse(readFileSync(firedFile(), 'utf8')) as Record<string, number>, Date.now())
+  } catch {
+    fired = {}
+  }
+  setInterval(checkReminders, CHECK_EVERY_MS)
+  powerMonitor.on('resume', checkReminders)
+}
+
+function checkReminders(): void {
+  const now = Date.now()
+  const due = dueNow(reminders, fired, now)
+  if (due.length === 0) return
+  // Mark fired (and save) before showing, so a crash or relaunch never shows one twice.
+  for (const item of due) fired[item.id] = now
+  fired = pruneFired(fired, now)
+  try {
+    writeFileSync(firedFile(), JSON.stringify(fired))
+  } catch (err) {
+    console.error('Could not save fired reminders', err)
+  }
+  for (const item of due) showNotification(item.title, lateBody(item, now), item.route)
+}
+
+function showNotification(title: string, body: string, route?: string): void {
+  if (!Notification.isSupported()) return
+  const n = new Notification({ title, body })
+  shownNotifications.add(n)
+  n.on('click', () => {
+    shownNotifications.delete(n)
+    showWindow()
+    if (route) mainWindow?.webContents.send('app:open-route', route)
+  })
+  n.on('close', () => shownNotifications.delete(n))
+  n.show()
+}
+
+function isScheduleItem(x: unknown): x is ScheduleItem {
+  const i = x as ScheduleItem
+  return (
+    typeof i === 'object' && i !== null && typeof i.id === 'string' && typeof i.at === 'number' &&
+    typeof i.title === 'string' && typeof i.body === 'string' && typeof i.route === 'string'
+  )
 }
 
 function openInBrowser(url: string): void {
@@ -81,6 +154,8 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Keeps the renderer's timers running while hidden in the tray.
+      backgroundThrottling: false,
     },
   })
   mainWindow = win
@@ -89,6 +164,11 @@ function createWindow(): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
     openInBrowser(url)
     return { action: 'deny' }
+  })
+  // A reload (logout, account switch) drops the old account's schedule before the login screen
+  // shows (Review Focus 4). Hash route changes are same-document and keep it.
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) reminders = []
   })
   win.webContents.on('will-navigate', (event, url) => {
     if (isAppUrl(url, devServerUrl)) return

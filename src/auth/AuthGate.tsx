@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { usePagesStore } from '../notes/pagesStore'
+import { getPlatform } from '../platform'
+import { startReminderSync } from '../reminders/reminderSync'
 import { usePrefsStore } from '../settings/prefsStore'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useAuthUser } from './authService'
@@ -18,7 +20,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Starts the pages, tasks and prefs stores for the signed-in user. Children render only once start() has run,
+ * Starts the pages, tasks and prefs stores (and, on Electron, reminder sync) for the signed-in user. Children render only once start() has run,
  * so the sync badge never paints `Synced` before writes queued by an earlier session are known.
  * Until the first cache snapshot the tree is simply empty.
  */
@@ -30,6 +32,7 @@ function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
       useTasksStore.getState().start(uid),
       usePrefsStore.getState().start(uid),
     ]
+    if (getPlatform() === 'electron') stops.push(startReminderSync())
     setStarted(true)
     return () => stops.forEach((stop) => stop())
   }, [uid])

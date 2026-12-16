@@ -2,10 +2,22 @@ import { Capacitor } from '@capacitor/core'
 
 export type Platform = 'electron' | 'android' | 'web'
 
+/** Mirrors ScheduleItem in electron/reminderSchedule.ts. */
+export interface ScheduleItem {
+  id: string
+  at: number
+  title: string
+  body: string
+  route: string
+}
+
 export interface DesktopBridge {
   hostname: string
   googleSignIn(): Promise<{ idToken: string }>
   onBeforeClose(cb: () => Promise<void>): void
+  setReminders(items: ScheduleItem[]): void
+  testNotification(): void
+  onOpenRoute(cb: (route: string) => void): void
 }
 
 declare global {

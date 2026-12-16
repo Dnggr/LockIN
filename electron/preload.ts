@@ -1,14 +1,29 @@
 // Sandboxed preload: it may only import 'electron' (no Node modules, no relative imports).
 import { contextBridge, ipcRenderer } from 'electron'
 
+/** Mirrors ScheduleItem in src/platform.ts. */
+interface ScheduleItem {
+  id: string
+  at: number
+  title: string
+  body: string
+  route: string
+}
+
 /** Mirrors DesktopBridge in src/platform.ts. */
 interface DesktopBridge {
   hostname: string
   googleSignIn(): Promise<{ idToken: string }>
   onBeforeClose(cb: () => Promise<void>): void
+  setReminders(items: ScheduleItem[]): void
+  testNotification(): void
+  onOpenRoute(cb: (route: string) => void): void
 }
 
 let beforeClose: (() => Promise<void>) | null = null
+let openRoute: ((route: string) => void) | null = null
+
+ipcRenderer.on('app:open-route', (_event, route: string) => openRoute?.(route))
 
 ipcRenderer.on('app:before-close', async () => {
   try {
@@ -33,6 +48,15 @@ const bridge: DesktopBridge = {
   },
   onBeforeClose(cb) {
     beforeClose = cb
+  },
+  setReminders(items) {
+    ipcRenderer.send('reminders:set', items)
+  },
+  testNotification() {
+    ipcRenderer.send('reminders:test')
+  },
+  onOpenRoute(cb) {
+    openRoute = cb
   },
 }
 

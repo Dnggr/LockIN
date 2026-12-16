@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
-import { getDeviceName, setDeviceName } from '../platform'
+import { getDeviceName, getPlatform, setDeviceName } from '../platform'
 import type { Prefs } from '../settings/prefsRepo'
 import { usePrefsStore } from '../settings/prefsStore'
 import { syncTracker } from '../sync/index'
@@ -76,6 +76,15 @@ export function SettingsView() {
         <input className={field} value={device} onChange={(e) => setDevice(e.target.value)} onBlur={onDeviceBlur} />
         <span className="mt-1 block text-xs text-neutral-500">Shown on the history copies saved from this device.</span>
       </label>
+      {getPlatform() === 'electron' && (
+        <button
+          type="button"
+          onClick={() => window.lockin?.testNotification()}
+          className="block rounded border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+        >
+          Test reminder
+        </button>
+      )}
       <button
         type="button"
         onClick={logOut}
