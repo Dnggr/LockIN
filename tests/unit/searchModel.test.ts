@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainText, searchPages } from '../../src/notes/searchModel'
+import { plainText, searchCacheSize, searchPages } from '../../src/notes/searchModel'
 import type { Page } from '../../src/notes/pageModel'
 
 const doc = (...paras: string[]) =>
@@ -71,5 +71,10 @@ describe('searchPages', () => {
   })
   it('returns nothing for an empty query', () => {
     expect(searchPages([page('a')], '   ')).toEqual([])
+  })
+  it('drops cached text of notes that are no longer in the list', () => {
+    searchPages([page('c1', { content: doc('x') }), page('c2', { content: doc('y') })], 'x')
+    searchPages([page('c1', { content: doc('x') })], 'x')
+    expect(searchCacheSize()).toBe(1)
   })
 })

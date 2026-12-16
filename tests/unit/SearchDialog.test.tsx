@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { useState } from 'react'
@@ -104,5 +104,42 @@ describe('SearchDialog', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'opener' }))
+  })
+
+  it('scrolls the active option into view on ArrowDown', async () => {
+    seed()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const user = userEvent.setup()
+    show()
+    scroll.mockClear()
+    await user.keyboard('{ArrowDown}')
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scroll.mock.contexts.at(-1)).toBe(document.getElementById('search-opt-p1'))
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  it('exposes the active option to assistive tech', async () => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    const input = screen.getByPlaceholderText('Search notes')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    expect(input.getAttribute('aria-controls')).toBe('search-results')
+    expect(input.getAttribute('aria-activedescendant')).toBe('search-opt-p2')
+    await user.keyboard('{ArrowDown}')
+    expect(input.getAttribute('aria-activedescendant')).toBe('search-opt-p1')
+    await user.type(input, 'qqqq')
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    expect(input.hasAttribute('aria-controls')).toBe(false)
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+  })
+
+  it('Enter while an IME is composing does not open a note', () => {
+    seed()
+    show()
+    fireEvent.keyDown(screen.getByPlaceholderText('Search notes'), { key: 'Enter', isComposing: true })
+    expect(screen.getByTestId('where').textContent).toBe('/')
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 })

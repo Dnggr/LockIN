@@ -62,7 +62,11 @@ function snippetAt(body: Entry, foldedIndex: number): string {
   return `${from > 0 ? '…' : ''}${piece}${to < text.length ? '…' : ''}`
 }
 
+export const searchCacheSize = () => cache.size
+
 export function searchPages(pages: Page[], query: string, limit = 30): SearchHit[] {
+  const live = new Set(pages.map((p) => p.id))
+  for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
   const words = fold(query).text.split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
   const titleHits: Array<{ page: Page; snippet: string }> = []

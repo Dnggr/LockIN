@@ -114,7 +114,7 @@ export function AppShell() {
   useEffect(() => {
     // Capture phase on window, so it also fires while the editor has focus.
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault()
         e.stopPropagation()
         setSearchOpen(true)

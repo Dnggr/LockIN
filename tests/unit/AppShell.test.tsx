@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
@@ -192,6 +192,12 @@ describe('AppShell search', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
     await user.click(sidebar.getByRole('button', { name: /^Search/ }))
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+  })
+
+  it('Ctrl+K also matches by physical key', async () => {
+    show('/today')
+    fireEvent.keyDown(window, { key: 'ˆ', code: 'KeyK', metaKey: true })
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
   })
 })

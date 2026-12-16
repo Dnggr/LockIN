@@ -35,6 +35,14 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
       .map((p) => ({ id: p.id, title: p.title, snippet: '', titleMatch: true }))
   }, [open, pages, query])
 
+  const active = Math.min(selected, Math.max(hits.length - 1, 0))
+  const activeId = hits[active] ? `search-opt-${hits[active].id}` : undefined
+  useEffect(() => {
+    if (!activeId) return
+    const el = document.getElementById(activeId)
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
+  }, [activeId])
+
   if (!open) return null
 
   const choose = (hit: SearchHit | undefined) => {
@@ -42,8 +50,6 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
     onClose()
     navigate(`/page/${hit.id}`)
   }
-  const active = Math.min(selected, Math.max(hits.length - 1, 0))
-
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -55,6 +61,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
       e.preventDefault()
       setSelected(Math.max(active - 1, 0))
     } else if (e.key === 'Enter') {
+      if (e.nativeEvent.isComposing) return
       e.preventDefault()
       choose(hits[active])
     }
@@ -79,8 +86,9 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
           placeholder="Search notes"
           aria-label="Search notes"
           role="combobox"
-          aria-expanded="true"
-          aria-controls="search-results"
+          aria-expanded={hits.length > 0}
+          aria-controls={hits.length > 0 ? 'search-results' : undefined}
+          aria-activedescendant={activeId}
           className="w-full border-b border-neutral-200 bg-transparent px-4 py-3 text-base outline-none dark:border-neutral-700"
         />
         {hits.length === 0 ? (
@@ -90,6 +98,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose(): void
             {hits.map((hit, i) => (
               <li
                 key={hit.id}
+                id={`search-opt-${hit.id}`}
                 role="option"
                 aria-selected={i === active}
                 onMouseMove={() => setSelected(i)}
