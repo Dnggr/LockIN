@@ -71,6 +71,7 @@ projects**.
 | `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
 | `npm run dist:desktop` | Both of the above |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
+| `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |
 
 Bump `version` in `package.json` before each build you install, so the new package
 replaces the old one cleanly (`apt` skips a package with the same version).
