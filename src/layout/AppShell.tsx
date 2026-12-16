@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
+import { HealthView } from '../health/HealthView'
 import { NoteView } from '../notes/NoteView'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { usePagesStore } from '../notes/pagesStore'
@@ -70,6 +71,7 @@ function More() {
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
         <NavLink to="/focus" className={navItem}>Focus</NavLink>
+        <NavLink to="/health" className={navItem}>Health</NavLink>
         <NavLink to="/trash" className={navItem}>Trash</NavLink>
         <NavLink to="/settings" className={navItem}>Settings</NavLink>
       </nav>
@@ -94,6 +96,7 @@ export function AppShell() {
           <NavLink to="/tasks" className={navItem}>Tasks</NavLink>
           <NavLink to="/calendar" className={navItem}>Calendar</NavLink>
           <NavLink to="/focus" className={navItem}>Focus</NavLink>
+          <NavLink to="/health" className={navItem}>Health</NavLink>
           <NavLink to="/trash" className={navItem}>Trash</NavLink>
           <NavLink to="/settings" className={navItem}>Settings</NavLink>
         </nav>
@@ -111,6 +114,7 @@ export function AppShell() {
             <Route path="/tasks/:id?" element={<TasksView />} />
             <Route path="/calendar" element={<CalendarView />} />
             <Route path="/focus" element={<FocusView />} />
+            <Route path="/health" element={<HealthView />} />
             <Route path="/trash" element={<TrashView />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/more" element={<More />} />
