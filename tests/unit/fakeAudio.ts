@@ -11,6 +11,8 @@ class Param {
   }
   setValueAtTime(v: number, t: number) { this.sets.push([v, t]); this.value = v; return this }
   linearRampToValueAtTime(v: number, t: number) { this.ramps.push([v, t]); this.owner.ramps.push([v, t]); return this }
+  targets: [number, number, number][] = []
+  setTargetAtTime(v: number, t: number, k: number) { this.targets.push([v, t, k]); this.value = v; return this }
   cancelScheduledValues() { return this }
 }
 

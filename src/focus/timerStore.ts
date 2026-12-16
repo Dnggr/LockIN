@@ -17,6 +17,9 @@ import {
   type TimerState,
 } from './timerModel'
 
+/** Hidden tabs tick about once a minute, so an end up to 90 s old still counts as fresh. */
+const STALE_MS = 90_000
+
 export const TIMER_KEY = 'lockin.timer'
 
 export interface TimerStore {
@@ -120,7 +123,7 @@ export function createTimerStore(storage: Storage) {
         let t = get().timer
         // A period that ends fresh (not found already over after a reload or a long sleep) is announced once.
         const ended = (m: TimerState) => {
-          if (now - (endsAt(m) ?? now) < 5000) set({ endSeq: get().endSeq + 1 })
+          if (now - (endsAt(m) ?? now) < STALE_MS) set({ endSeq: get().endSeq + 1 })
         }
         if (t && t.kind === 'task' && t.runningSince !== null && isUp(t, now)) {
           const key = `${t.startedAt}:${t.limitMs}`

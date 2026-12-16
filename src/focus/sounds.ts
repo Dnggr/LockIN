@@ -56,6 +56,7 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
   let master: GainNode | null = null
   let volume = DEFAULT_PREFS.volume
   let session: Session | null = null
+  const fading = new Set<Session>() // replaced by another sound, still fading out
   const buffers = new Map<'white' | 'brown', AudioBuffer>()
   const listeners = new Set<() => void>()
   const notify = () => listeners.forEach((l) => l())
@@ -109,11 +110,24 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
       s.fade.disconnect()
     } catch { /* ignore */ }
     if (session === s) session = null
+    fading.delete(s)
+  }
+
+  function fadeOut(s: Session, ms: number) {
+    if (s.stopTimer !== null || !ctx) return
+    const t = ctx.currentTime
+    s.fade.gain.cancelScheduledValues(t)
+    s.fade.gain.setValueAtTime(s.fade.gain.value, t)
+    s.fade.gain.linearRampToValueAtTime(0, t + ms / 1000)
+    if (s.droplets !== null) clearTimeout(s.droplets)
+    s.droplets = null
+    s.stopTimer = setTimeout(() => drop(s), ms + 30)
   }
 
   function plink(c: AudioContext, s: Session) {
     s.droplets = setTimeout(() => {
-      if (session !== s || !ctx || ctx.state !== 'running') return plink(c, s)
+      if (session !== s) return
+      if (!ctx || ctx.state !== 'running') return plink(c, s)
       const t = c.currentTime
       const osc = c.createOscillator()
       const g = c.createGain()
@@ -154,7 +168,7 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
     },
     setVolume(v: number): void {
       volume = v
-      if (master) master.gain.value = gainFor(v)
+      if (master && ctx) master.gain.setTargetAtTime(gainFor(v), ctx.currentTime, 0.03)
     },
     active(): SoundKind {
       return session && session.stopTimer === null ? session.kind : 'off'
@@ -165,7 +179,12 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
       // No context yet means no click yet: creating one now would only log an autoplay warning.
       const c = ctx
       if (!c || !master) return
-      if (session && session.kind !== kind) drop(session)
+      if (session && session.kind !== kind) {
+        // Crossfade: the old sound leaves over a short ramp while the new one fades in.
+        fading.add(session)
+        fadeOut(session, 150)
+        session = null
+      }
       if (session) {
         // Was fading out: bring it back.
         if (session.stopTimer === null) return
@@ -176,6 +195,7 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
         g.cancelScheduledValues(t)
         g.setValueAtTime(g.value, t)
         g.linearRampToValueAtTime(1, t + FADE_MS / 1000)
+        if (session.kind === 'rain') plink(c, session)
         return
       }
       const fade = c.createGain()
@@ -209,15 +229,7 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
     },
     /** Fades out, then stops and frees the sources. */
     stop(): void {
-      const s = session
-      if (!s || s.stopTimer !== null || !ctx) return
-      const t = ctx.currentTime
-      s.fade.gain.cancelScheduledValues(t)
-      s.fade.gain.setValueAtTime(s.fade.gain.value, t)
-      s.fade.gain.linearRampToValueAtTime(0, t + FADE_MS / 1000)
-      if (s.droplets !== null) clearTimeout(s.droplets)
-      s.droplets = null
-      s.stopTimer = setTimeout(() => drop(s), FADE_MS)
+      if (session) fadeOut(session, FADE_MS)
     },
     /** Two soft sine notes. Only when the context is running (a suspended one would play it later, unasked). */
     chime(vol: number): void {
@@ -246,6 +258,7 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
     /** Frees everything, including the context. */
     dispose(): void {
       if (session) drop(session)
+      fading.forEach(drop)
       const c = ctx
       ctx = null
       master = null
@@ -324,7 +337,8 @@ export function startFocusSound(
     const want = !!t && t.kind !== 'break' && t.runningSince !== null && !isUp(t, Math.max(now, t.runningSince)) && prefs.sound !== 'off' && !muted
     if (want) engine.play(prefs.sound)
     else engine.stop()
-    const needsResume = want && engine.state() !== 'running'
+    // Also for chime-only users: the chime stays silent until a click.
+    const needsResume = !!t && !muted && (prefs.sound !== 'off' || prefs.chime) && engine.state() !== 'running'
     if (sound.getState().needsResume !== needsResume) sound.setState({ needsResume })
   }
   const onTimer = () => {

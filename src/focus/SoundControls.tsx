@@ -3,20 +3,18 @@ import { SOUND_LABELS, unlockSound, useSoundStore, type SoundKind } from './soun
 const BTN =
   'rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 
-/** Shown when the browser has the audio suspended (after a reload): one click brings it back. */
-export function ResumeSoundButton() {
-  const needsResume = useSoundStore((s) => s.needsResume)
-  if (!needsResume) return null
-  return (
-    <button type="button" className={BTN} onClick={unlockSound}>
-      Click to resume sound
-    </button>
-  )
-}
-
 /** The speaker in the focus bar. Mute lasts for this session only. */
 export function MuteButton() {
   const muted = useSoundStore((s) => s.muted)
+  const needsResume = useSoundStore((s) => s.needsResume)
+  // After a reload the browser keeps audio suspended: the speaker turns into a one-click resume.
+  if (needsResume) {
+    return (
+      <button type="button" aria-label="Resume sound" onClick={unlockSound} className={BTN + ' text-xs'}>
+        Resume sound
+      </button>
+    )
+  }
   return (
     <button
       type="button"

@@ -118,7 +118,7 @@ describe('focus sound', () => {
     const fade = ctx().of('gain').find((g) => g.rec.ramps.length)!
     expect(fade.rec.ramps.at(-1)).toEqual([0, 0.4])
     expect(live(ctx())).toHaveLength(1)
-    vi.advanceTimersByTime(400)
+    vi.advanceTimersByTime(430)
     expect(live(ctx())).toHaveLength(0)
     timer.getState().resume()
     expect(live(ctx())).toHaveLength(1)
@@ -139,7 +139,7 @@ describe('focus sound', () => {
     const { timer, ctx } = setup()
     timer.getState().startPomodoro()
     timer.getState().finish('stop')
-    vi.advanceTimersByTime(400)
+    vi.advanceTimersByTime(430)
     expect(live(ctx())).toHaveLength(0)
     expect(sources(ctx())[0].rec.disconnected).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
@@ -149,6 +149,7 @@ describe('focus sound', () => {
     const { timer, store, ctx } = setup()
     timer.getState().startPomodoro()
     store.getState().setSound('brown')
+    vi.advanceTimersByTime(200)
     expect(live(ctx())).toHaveLength(1)
     expect(sources(ctx())).toHaveLength(2)
     const master = ctx().of('gain')[0]
@@ -167,7 +168,7 @@ describe('focus sound', () => {
     vi.advanceTimersByTime(3000)
     expect(ctx().of('osc').length).toBeGreaterThan(0)
     timer.getState().finish('stop')
-    vi.advanceTimersByTime(400)
+    vi.advanceTimersByTime(430)
     const before = ctx().of('osc').length
     vi.advanceTimersByTime(5000)
     expect(ctx().of('osc').length).toBe(before)
@@ -178,7 +179,7 @@ describe('focus sound', () => {
     const { timer, store, ctx } = setup()
     timer.getState().startPomodoro()
     store.getState().toggleMute()
-    vi.advanceTimersByTime(400)
+    vi.advanceTimersByTime(430)
     expect(live(ctx())).toHaveLength(0)
     store.getState().toggleMute()
     expect(live(ctx())).toHaveLength(1)
@@ -192,6 +193,71 @@ describe('focus sound', () => {
     expect(c.closed).toBe(true)
     expect(live(c)).toHaveLength(0)
     expect(vi.getTimerCount()).toBeLessThanOrEqual(1) // the timer store's own 1 s tick
+  })
+})
+
+describe('fix round 1', () => {
+  it('a quick pause then resume keeps the rain droplets going', () => {
+    const { timer, ctx } = setup('rain')
+    timer.getState().startPomodoro()
+    timer.getState().pause()
+    vi.advanceTimersByTime(100)
+    timer.getState().resume()
+    const before = ctx().of('osc').length
+    vi.advanceTimersByTime(4000)
+    expect(ctx().of('osc').length).toBeGreaterThan(before)
+  })
+
+  it('switching sound crossfades: old fades over ~150 ms, then is freed; new fades in', () => {
+    const { timer, store, ctx } = setup('white')
+    timer.getState().startPomodoro()
+    store.getState().setSound('brown')
+    const [oldSrc, newSrc] = sources(ctx())
+    expect(oldSrc.rec.stopped).toHaveLength(0)
+    const fades = ctx().of('gain').filter((g) => g.rec.ramps.length)
+    expect(fades[0].rec.ramps.at(-1)).toEqual([0, 0.15])
+    expect(fades[1].rec.ramps[0]).toEqual([1, 0.4])
+    vi.advanceTimersByTime(200)
+    expect(oldSrc.rec.stopped).toHaveLength(1)
+    expect(newSrc.rec.stopped).toHaveLength(0)
+  })
+
+  it('a fade-out frees after the fade plus a margin, and nothing leaks', () => {
+    const { timer, ctx } = setup('white')
+    timer.getState().startPomodoro()
+    timer.getState().finish('stop')
+    vi.advanceTimersByTime(400)
+    expect(sources(ctx())[0].rec.stopped).toHaveLength(0)
+    vi.advanceTimersByTime(30)
+    expect(sources(ctx())[0].rec.stopped).toHaveLength(1)
+  })
+
+  it('volume changes are smoothed with setTargetAtTime', () => {
+    const { timer, store, ctx } = setup('white')
+    timer.getState().startPomodoro()
+    store.getState().setVolume(80)
+    expect(ctx().of('gain')[0].gain.targets.at(-1)![2]).toBe(0.03)
+  })
+
+  it('chime-only users are asked to resume after a reload', () => {
+    FakeAudioContext.initial = 'suspended'
+    const { timer, store } = setup('off', false)
+    timer.getState().startPomodoro()
+    expect(store.getState().needsResume).toBe(true)
+    store.getState().setChime(false)
+    expect(store.getState().needsResume).toBe(false)
+  })
+
+  it('a period that ended less than 90 s before the app woke still chimes once', () => {
+    const storage = new MemStorage()
+    createTimerStore(storage).getState().startTask(task)
+    vi.setSystemTime(1_000_000 + 5 * MIN + 60_000)
+    const reloaded = createTimerStore(storage)
+    const engine = createSoundEngine(() => new FakeAudioContext() as unknown as AudioContext)
+    startFocusSound(reloaded, createSoundStore(new MemStorage()), engine)
+    engine.unlock()
+    vi.advanceTimersByTime(3000)
+    expect(FakeAudioContext.last!.of('osc').filter((o) => o.frequency.value === 880)).toHaveLength(1)
   })
 })
 

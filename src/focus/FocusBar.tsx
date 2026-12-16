@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router'
 import { useTasksStore } from '../tasks/tasksStore'
 import { isUp, remainingMs } from './timerModel'
 import { useTimerStore } from './timerStore'
-import { MuteButton, ResumeSoundButton } from './SoundControls'
+import { MuteButton } from './SoundControls'
 import { unlockSound } from './sounds'
 
 /** `mm:ss`, or `h:mm:ss` from one hour. Never below 0:00. */
@@ -51,8 +51,7 @@ export function FocusBar() {
       aria-label="Focus timer"
       className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-sm dark:border-neutral-800 dark:bg-neutral-900"
     >
-      <span className="min-w-0 flex-1 basis-full truncate font-medium sm:basis-0">{timer.title}</span>
-      <ResumeSoundButton />
+      <span className="min-w-24 flex-1 truncate font-medium">{timer.title}</span>
       <MuteButton />
       {up ? (
         <>
