@@ -1,6 +1,5 @@
 import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { Link } from 'react-router'
-import { isOnline } from '../sync/index'
 import { toggleDone } from '../tasks/TaskRow'
 import { useTasksStore } from '../tasks/tasksStore'
 
@@ -18,7 +17,7 @@ export function LinkedTaskItem({ node, editor, updateAttributes }: ReactNodeView
     if (taskId === null) return 'none'
     const t = s.tasks.find((x) => x.id === taskId)
     // Absent once the store has loaded (a purged task): unlinked. Before that it may just not be downloaded.
-    if (!t) return s.loaded && (s.serverSynced || !isOnline()) ? 'none' : 'missing'
+    if (!t) return s.loaded && s.serverSynced ? 'none' : 'missing'
     return t.deletedAt !== null ? 'trashed' : t.status
   })
   const fromTask = state === 'open' || state === 'done'

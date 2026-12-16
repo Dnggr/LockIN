@@ -258,6 +258,20 @@ describe('Linked checkbox', () => {
     expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
   })
 
+  it('an absent task offline before any sync stays missing (a tick could be lost when it arrives)', async () => {
+    const sync = await import('../../src/sync/index')
+    vi.mocked(sync.isOnline).mockReturnValue(false)
+    try {
+      usePagesStore.setState({ uid: 'u1', loaded: true, pages: [page(docOf(linkedItem('Send email', 'gone', true)))] })
+      useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: false, tasks: [] })
+      render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+      await act(async () => {})
+      expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    } finally {
+      vi.mocked(sync.isOnline).mockReturnValue(true)
+    }
+  })
+
   it('clicking when the stored attr already matches the new state does not write the note', async () => {
     // Done elsewhere, then unticked here: the line's own attr is already false.
     await open(docOf(linkedItem('Send email', 't1', false)), [task('t1', { status: 'done' })])
