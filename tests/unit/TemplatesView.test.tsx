@@ -51,6 +51,16 @@ describe('TemplatesView', () => {
     expect(screen.queryByRole('heading', { name: 'Note templates' })).toBeNull()
   })
 
+  it('has a tabpanel labelled by the selected tab, and tabs that do not wrap', async () => {
+    show()
+    const panel = screen.getByRole('tabpanel')
+    expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'OJT hours log' }).id)
+    await userEvent.click(screen.getByRole('tab', { name: 'Email drafts' }))
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'Email drafts' }).id)
+    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto')
+    for (const t of screen.getAllByRole('tab')) expect(t).toHaveClass('whitespace-nowrap')
+  })
+
   it('remembers the selected tab in localStorage', async () => {
     show()
     await userEvent.click(screen.getByRole('tab', { name: 'Note templates' }))

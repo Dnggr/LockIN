@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Route, Routes, useParams } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
 import { FocusView } from '../focus/FocusView'
@@ -93,6 +94,9 @@ function More() {
 
 export function AppShell() {
   useSundayAutoOpen()
+  const mainRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
   return (
     <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <aside
@@ -123,7 +127,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <FocusBar />
-        <main className="min-h-0 flex-1 overflow-y-auto pb-14 md:pb-0">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto pb-14 md:pb-0">
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />

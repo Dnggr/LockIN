@@ -82,6 +82,12 @@ afterEach(() => {
 })
 
 describe('TasksView tabs', () => {
+  it('does not wrap on a phone', () => {
+    render(<MemoryRouter initialEntries={['/tasks']}><Routes><Route path="/tasks/:id?" element={<TasksView />} /></Routes></MemoryRouter>)
+    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto')
+    for (const t of screen.getAllByRole('tab')) expect(t).toHaveClass('whitespace-nowrap')
+  })
+
   it('buckets tasks into Today, Upcoming, No date and Done with counts', async () => {
     show()
     expect(tab(/^Today 2$/)).toHaveAttribute('aria-selected', 'true')

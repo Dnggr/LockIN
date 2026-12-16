@@ -61,6 +61,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('AppShell scroll', () => {
+  it('resets the main pane scroll on a path change', async () => {
+    const { container } = show('/today')
+    const main = container.querySelector('main') as HTMLElement
+    main.scrollTop = 300
+    await userEvent.click(screen.getAllByRole('link', { name: 'Focus' })[0])
+    expect(main.scrollTop).toBe(0)
+  })
+})
+
 describe('AppShell notes home', () => {
   it('shows no empty state before the first server snapshot', () => {
     show('/notes')

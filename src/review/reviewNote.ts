@@ -61,25 +61,43 @@ export function reviewContent(stats: WeekStats, a: ReviewAnswers): string {
 }
 
 const QUESTIONS: [keyof ReviewAnswers, string][] = [['well', 'What went well?'], ['notWell', "What didn't?"], ['focus', 'What is the focus next week?']]
-const textOf = (n: Node): string => n.text ?? (n.content ?? []).map(textOf).join('')
+const isNode = (n: unknown): n is Node => typeof n === 'object' && n !== null
+const kids = (n: Node): Node[] => (Array.isArray(n.content) ? n.content.filter(isNode) : [])
+const textOf = (n: Node): string =>
+  n.type === 'hardBreak' ? '\n' : typeof n.text === 'string' ? n.text : kids(n).map(textOf).join('')
+
+/** One block as plain text lines; lists become `- ` / `1. ` lines, nested items indented two spaces. */
+function blockLines(n: Node, depth = 0): string[] {
+  const pad = '  '.repeat(depth)
+  if (n.type === 'bulletList' || n.type === 'orderedList' || n.type === 'taskList') {
+    return kids(n).flatMap((item, i) => {
+      const mark = n.type === 'orderedList' ? `${i + 1}. ` : n.type === 'taskList' ? (item.attrs?.checked ? '- [x] ' : '- [ ] ') : '- '
+      const parts = kids(item)
+      const first = parts.find((c) => !/List$/.test(c.type))
+      const nested = parts.filter((c) => /List$/.test(c.type)).flatMap((c) => blockLines(c, depth + 1))
+      return [pad + mark + (first ? textOf(first) : ''), ...nested]
+    })
+  }
+  return [textOf(n)]
+}
 
 /** Reads the three answers back out of a saved review note; null when it is not a review note. */
 export function parseAnswers(content: string): ReviewAnswers | null {
   let doc: Node
   try { doc = JSON.parse(content) as Node } catch { return null }
-  const nodes = Array.isArray(doc?.content) ? doc.content : []
+  const nodes = isNode(doc) ? kids(doc) : []
   const out: ReviewAnswers = { well: '', notWell: '', focus: '' }
   let found = false
   let key: keyof ReviewAnswers | null = null
   let lines: string[] = []
-  const flush = () => { if (key) out[key] = lines.join('\n') }
+  const flush = () => { if (key) out[key] = lines.join('\n').trimEnd() }
   for (const n of nodes) {
     if (n.type === 'heading') {
       flush()
       key = QUESTIONS.find(([, q]) => q === textOf(n))?.[0] ?? null
       lines = []
       if (key) found = true
-    } else if (key && n.type === 'paragraph') lines.push(textOf(n))
+    } else if (key) lines.push(...blockLines(n))
   }
   flush()
   return found ? out : null

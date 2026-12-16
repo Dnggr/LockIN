@@ -74,15 +74,16 @@ export function TemplatesView() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Templates</h1>
-      <div role="tablist" aria-label="Templates" className="flex gap-1 border-b border-neutral-200 dark:border-neutral-800">
+      <div role="tablist" aria-label="Templates" className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
+            id={`templates-tab-${t.id}`}
             aria-selected={t.id === tab}
             onClick={() => choose(t.id)}
-            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
               t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
             }`}
           >
@@ -90,7 +91,9 @@ export function TemplatesView() {
           </button>
         ))}
       </div>
-      <Section title={current.label}>{current.body()}</Section>
+      <div role="tabpanel" aria-labelledby={`templates-tab-${tab}`}>
+        <Section title={current.label}>{current.body()}</Section>
+      </div>
     </div>
   )
 }

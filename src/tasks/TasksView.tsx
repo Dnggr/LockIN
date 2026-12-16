@@ -77,7 +77,7 @@ export function TasksView() {
           <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
             {added > 0 && tab !== 'nodate' ? 'Added to No date' : ''}
           </p>
-          <div role="tablist" aria-label="Task lists" className="mt-2 flex gap-1 border-b border-neutral-200 dark:border-neutral-800">
+          <div role="tablist" aria-label="Task lists" className="mt-2 flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -85,7 +85,7 @@ export function TasksView() {
                 role="tab"
                 aria-selected={t.id === tab}
                 onClick={() => setSearch({ tab: t.id }, { replace: inPlace !== undefined, state: inPlace })}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
+                className={`-mb-px whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
                   t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
                 }`}
               >

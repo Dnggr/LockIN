@@ -74,4 +74,34 @@ describe('reviewNote', () => {
     expect(parseAnswers('')).toBeNull()
     expect(parseAnswers(JSON.stringify({ type: 'doc', content: [] }))).toBeNull()
   })
+
+  const T = (text: string) => ({ type: 'text', text })
+  const P = (...c: unknown[]) => ({ type: 'paragraph', content: c })
+  const H = (t: string) => ({ type: 'heading', attrs: { level: 2 }, content: [T(t)] })
+  const li = (...c: unknown[]) => ({ type: 'listItem', content: c })
+  const docOf = (...c: unknown[]) => JSON.stringify({ type: 'doc', content: c })
+
+  it('parseAnswers keeps lists, hard breaks, tasks and quotes; ignores trailing empties', () => {
+    const doc = docOf(
+      H('What went well?'), P(T('ok')), { type: 'paragraph' },
+      H("What didn't?"),
+      P(T('late'), { type: 'hardBreak' }, T('tired')),
+      { type: 'bulletList', content: [li(P(T('a')), { type: 'bulletList', content: [li(P(T('a1')))] }), li(P(T('b')))] },
+      { type: 'orderedList', content: [li(P(T('x'))), li(P(T('y')))] },
+      { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [P(T('t1'))] }, { type: 'taskItem', attrs: { checked: true }, content: [P(T('t2'))] }] },
+      { type: 'blockquote', content: [P(T('quote'))] },
+      { type: 'codeBlock', content: [T('code')] },
+      { type: 'paragraph' },
+    )
+    expect(parseAnswers(doc)).toEqual({
+      well: 'ok',
+      notWell: 'late\ntired\n- a\n  - a1\n- b\n1. x\n2. y\n- [ ] t1\n- [x] t2\nquote\ncode',
+      focus: '',
+    })
+  })
+
+  it('parseAnswers never throws on malformed nodes', () => {
+    expect(() => parseAnswers(JSON.stringify({ type: 'doc', content: [null, 5, { type: 'heading' }] }))).not.toThrow()
+    expect(() => parseAnswers(docOf(H('What went well?'), null, 5, { type: 'paragraph', content: 'x' }, { type: 'bulletList', content: [null] }))).not.toThrow()
+  })
 })
