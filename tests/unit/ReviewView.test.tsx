@@ -14,7 +14,7 @@ import { useHealthStore } from '../../src/health/healthStore'
 import { useMotivationStore } from '../../src/motivation/motivationStore'
 import { useFocusStore } from '../../src/focus/focusStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
-import { savePage } from '../../src/notes/pagesRepo'
+import { createPage, savePage } from '../../src/notes/pagesRepo'
 
 const show = (path = '/review') =>
   render(
@@ -26,6 +26,7 @@ const show = (path = '/review') =>
   )
 
 beforeEach(() => {
+  vi.clearAllMocks()
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(2026, 11, 16, 12))
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: true })
@@ -59,5 +60,64 @@ describe('ReviewView', () => {
     expect(screen.getByText('Saved to Weekly reviews')).toBeInTheDocument()
     expect(savePage).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: /Weekly review — Dec 14–Dec 20/ })).toHaveAttribute('href', '/page/new')
+  })
+
+  it('changing the week clears the answers and Save targets that week', async () => {
+    show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.type(screen.getByLabelText('What went well?'), 'Lots')
+    await user.click(screen.getByRole('button', { name: 'Previous week' }))
+    expect(screen.getByLabelText('What went well?')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Save as note' }))
+    expect(screen.getByRole('link', { name: /Weekly review — Dec 7–Dec 13/ })).toBeInTheDocument()
+  })
+
+  const existing = () => [
+    { id: 'r', title: 'Weekly reviews', content: '', parentId: null, order: 1000, updatedAt: 0, syncedAt: null, deletedAt: null },
+    { id: 'w', title: 'Weekly review — Dec 14–Dec 20', content: '', parentId: 'r', order: 1000, updatedAt: 0, syncedAt: null, deletedAt: null },
+  ]
+
+  it('an existing week note asks before replacing; Cancel writes nothing', async () => {
+    usePagesStore.setState({ pages: existing() })
+    show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: 'Save as note' }))
+    expect(screen.getByText('Replace the saved review for this week?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText('Replace the saved review for this week?')).toBeNull()
+    expect(savePage).not.toHaveBeenCalled()
+    expect(createPage).not.toHaveBeenCalled()
+  })
+
+  it('Replace overwrites the existing week note', async () => {
+    usePagesStore.setState({ pages: existing() })
+    show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: 'Save as note' }))
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    expect(savePage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(savePage).mock.calls[0][1]).toBe('w')
+  })
+
+  it('no existing note saves without a confirm', async () => {
+    show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: 'Save as note' }))
+    expect(screen.queryByText('Replace the saved review for this week?')).toBeNull()
+    expect(savePage).toHaveBeenCalled()
+  })
+
+  it('a malformed or impossible date falls back to today', () => {
+    show('/review/garbage')
+    expect(screen.getByText('Dec 14–Dec 20')).toBeInTheDocument()
+    cleanup()
+    show('/review/2026-02-31')
+    expect(screen.getByText('Dec 14–Dec 20')).toBeInTheDocument()
+  })
+
+  it('Save as note is disabled until pages are loaded', () => {
+    usePagesStore.setState({ loaded: false })
+    show()
+    expect(screen.getByRole('button', { name: 'Save as note' })).toBeDisabled()
   })
 })

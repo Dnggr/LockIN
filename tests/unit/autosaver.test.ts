@@ -83,6 +83,14 @@ describe('autosaver', () => {
     expect(onHistory).toHaveBeenCalledTimes(2)
   })
 
+  it('pendingContent returns unsaved content only', () => {
+    expect(a.pendingContent('A')).toBeUndefined()
+    a.change('A', 't', 'new')
+    expect(a.pendingContent('A')).toBe('new')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    expect(a.pendingContent('A')).toBeUndefined()
+  })
+
   it('isDirty is true after change and false after the save', () => {
     expect(a.isDirty('A')).toBe(false)
     a.change('A', 't', 'x')

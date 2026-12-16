@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
@@ -20,6 +20,7 @@ import { createTemplate } from '../../src/templates/templatesRepo'
 import { useTemplatesStore } from '../../src/templates/templatesStore'
 import { createPage, trashPage } from '../../src/notes/pagesRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
+import { autosaver } from '../../src/notes/autosaverInstance'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
 import type { Page } from '../../src/notes/pageModel'
 
@@ -111,6 +112,29 @@ describe('PageTree', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
     expect(createTemplate).toHaveBeenCalledWith(expect.anything(), { name: 'Alpha', content: '{"type":"doc"}' })
+  })
+
+  it('Save as template uses the autosaver pending content when newer', async () => {
+    usePagesStore.setState({ pages: [page('a', { title: 'Alpha', content: 'old' })] })
+    autosaver.change('a', 'Alpha', 'newer')
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
+    autosaver.dispose()
+    expect(createTemplate).toHaveBeenCalledWith(expect.anything(), { name: 'Alpha', content: 'newer' })
+  })
+
+  it('the template notice clears after 2 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderTree()
+      await user.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+      await user.click(screen.getByRole('menuitem', { name: 'Save as template' }))
+      expect(screen.getByText('Saved as template')).toBeInTheDocument()
+      await act(async () => { vi.advanceTimersByTime(2100) })
+      expect(screen.queryByText('Saved as template')).toBeNull()
+    } finally { vi.useRealTimers() }
   })
 
   it('Save as template shows the refusal when the page is too large', async () => {

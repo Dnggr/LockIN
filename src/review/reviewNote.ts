@@ -60,6 +60,13 @@ export function reviewContent(stats: WeekStats, a: ReviewAnswers): string {
   return docString(nodes)
 }
 
+/** The week's saved note: exact title under the live root `Weekly reviews`, or null. */
+export function findReviewNote(pages: Page[], stats: WeekStats): Page | null {
+  const title = reviewTitle(stats.start, stats.end)
+  const root = buildTree(pages).find((n) => n.page.title === REVIEWS_ROOT_TITLE)
+  return root?.children.find((n) => n.page.title === title)?.page ?? null
+}
+
 /** R7: one note per week, found by exact title under the live root `Weekly reviews`; overwritten, else created. Returns the page id. */
 export function saveReview(ctx: RepoCtx, pages: Page[], stats: WeekStats, answers: ReviewAnswers): string {
   const title = reviewTitle(stats.start, stats.end)

@@ -19,6 +19,7 @@ import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
 import { createPage, savePage, trashPage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
+import { autosaver } from './autosaverInstance'
 import { createTemplate, TEMPLATE_TOO_LARGE } from '../templates/templatesRepo'
 import { useTemplatesStore } from '../templates/templatesStore'
 
@@ -115,11 +116,16 @@ export function PageTree() {
   }
 
   const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 2000)
+    return () => clearTimeout(t)
+  }, [notice])
   const saveAsTemplate = (id: string) => {
     setMenu(null)
     const page = usePagesStore.getState().pages.find((p) => p.id === id)
     if (!page) return
-    const result = createTemplate(useTemplatesStore.getState().ctx(), { name: pageLabel(page), content: page.content })
+    const result = createTemplate(useTemplatesStore.getState().ctx(), { name: pageLabel(page), content: autosaver.pendingContent(id) ?? page.content })
     setNotice(result === TEMPLATE_TOO_LARGE ? TEMPLATE_TOO_LARGE : 'Saved as template')
   }
 

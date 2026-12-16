@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/notes/pagesRepo', () => ({ createPage: vi.fn(), savePage: vi.fn() }))
 
-import { reviewContent, reviewTitle, saveReview } from '../../src/review/reviewNote'
+import { findReviewNote, reviewContent, reviewTitle, saveReview } from '../../src/review/reviewNote'
 import { weekStats } from '../../src/review/reviewModel'
 import { createPage, savePage } from '../../src/notes/pagesRepo'
 import type { Page } from '../../src/notes/pageModel'
@@ -49,5 +49,12 @@ describe('reviewNote', () => {
     expect(vi.mocked(createPage).mock.calls[1][1]).toMatchObject({ parentId: 'rootId', title })
     expect(savePage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(savePage).mock.calls[0][1]).toBe('childId')
+  })
+
+  it('findReviewNote finds the live week note, or null', () => {
+    const pages = [page('r', { title: 'Weekly reviews' }), page('w', { title, parentId: 'r' })]
+    expect(findReviewNote(pages, stats)?.id).toBe('w')
+    expect(findReviewNote([], stats)).toBeNull()
+    expect(findReviewNote([page('r', { title: 'Weekly reviews', deletedAt: 5 }), page('w', { title, parentId: 'r' })], stats)).toBeNull()
   })
 })

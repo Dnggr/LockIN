@@ -17,6 +17,8 @@ export interface Autosaver {
   checkpoint(pageId: string): void
   /** Flush everything and write a history copy for every edited page. */
   appHidden(): void
+  /** The unsaved content for this page, if any. */
+  pendingContent(pageId: string): string | undefined
   /** Unsaved local edits exist for this page. */
   isDirty(pageId: string): boolean
   /** Clear timers. Does not save. */
@@ -90,6 +92,7 @@ export function createAutosaver({ save, onHistory }: Deps): Autosaver {
       for (const id of [...pending.keys()]) flushPage(id)
       for (const id of [...edited]) copyPage(id)
     },
+    pendingContent: (id) => pending.get(id)?.content,
     isDirty: (id) => pending.has(id),
     dispose() {
       for (const t of timers.values()) clearTimeout(t)

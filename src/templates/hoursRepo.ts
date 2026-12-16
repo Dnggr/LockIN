@@ -28,7 +28,7 @@ export function toEntry(snap: QueryDocumentSnapshot): HoursEntry {
     date: typeof d.date === 'string' ? d.date : '',
     timeIn: time(d.timeIn),
     timeOut: time(d.timeOut),
-    breakMin: typeof d.breakMin === 'number' ? d.breakMin : 0,
+    breakMin: typeof d.breakMin === 'number' && Number.isInteger(d.breakMin) && d.breakMin >= 0 && d.breakMin <= 600 ? d.breakMin : 0,
     work: typeof d.work === 'string' ? d.work : '',
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : 0,
     deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,

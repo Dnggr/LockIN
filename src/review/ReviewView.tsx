@@ -8,8 +8,9 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { addDays } from '../tasks/dates'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
-import { weekStats } from './reviewModel'
-import { rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
+import { weekStats, type WeekStats } from './reviewModel'
+import type { DateStr } from '../tasks/dates'
+import { findReviewNote, rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
 
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800'
 const area = 'mt-1 block min-h-20 w-full rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
@@ -23,26 +24,45 @@ function List({ title, items }: { title: string; items: string[] }) {
   )
 }
 
+const validDate = (d: string | undefined): d is string => {
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false
+  const [y, m, day] = d.split('-').map(Number)
+  const t = new Date(y, m - 1, day)
+  return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === day
+}
+
+/** Keyed on the week start, so the answers, the saved link and the confirm reset when the week changes. */
 export function ReviewView() {
   const { date } = useParams()
-  const navigate = useNavigate()
   const today = useToday()
   const prefs = usePrefsStore((s) => s.prefs)
   const tasks = useTasksStore((s) => s.tasks)
   const sessions = useFocusStore((s) => s.sessions)
   const health = useHealthStore((s) => s.days)
   const habits = useMotivationStore((s) => s.habits)
+  const stats = weekStats({ date: validDate(date) ? date : today, today, weekStart: prefs.weekStart, waterGoal: prefs.waterGoal, tasks, sessions, health, habits })
+  return <ReviewBody key={stats.start} stats={stats} today={today} />
+}
+
+function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
+  const navigate = useNavigate()
+  const pagesLoaded = usePagesStore((s) => s.loaded)
   const [answers, setAnswers] = useState<ReviewAnswers>({ well: '', notWell: '', focus: '' })
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
+  const [confirming, setConfirming] = useState(false)
 
-  const stats = weekStats({ date: date ?? today, today, weekStart: prefs.weekStart, waterGoal: prefs.waterGoal, tasks, sessions, health, habits })
   const lines = statLines(stats)
-  const go = (d: string) => { setSaved(null); navigate(`/review/${d}`) }
+  const go = (d: string) => navigate(`/review/${d}`)
   const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => { setSaved(null); setAnswers({ ...answers, [k]: e.target.value }) }
 
-  const save = () => {
+  const write = () => {
+    setConfirming(false)
     const { pages, ctx } = usePagesStore.getState()
     setSaved({ id: saveReview(ctx(), pages, stats, answers), title: reviewTitle(stats.start, stats.end) })
+  }
+  const save = () => {
+    if (findReviewNote(usePagesStore.getState().pages, stats)) setConfirming(true)
+    else write()
   }
 
   return (
@@ -60,7 +80,15 @@ export function ReviewView() {
       <label className="block text-sm">What didn&apos;t?<textarea className={area} value={answers.notWell} onChange={set('notWell')} /></label>
       <label className="block text-sm">What is the focus next week?<textarea className={area} value={answers.focus} onChange={set('focus')} /></label>
       <div className="flex items-center gap-3">
-        <button type="button" className={btn} onClick={save}>Save as note</button>
+        {confirming ? (
+          <span className="flex items-center gap-2 text-sm">
+            <span>Replace the saved review for this week?</span>
+            <button type="button" className={`${btn} text-red-600`} onClick={write}>Replace</button>
+            <button type="button" className={btn} onClick={() => setConfirming(false)}>Cancel</button>
+          </span>
+        ) : (
+          <button type="button" className={btn} disabled={!pagesLoaded} onClick={save}>Save as note</button>
+        )}
         {saved && (
           <p aria-live="polite" className="text-sm">
             <span>Saved to Weekly reviews</span>: <Link className="underline" to={`/page/${saved.id}`}>{saved.title}</Link>

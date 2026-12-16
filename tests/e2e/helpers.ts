@@ -37,6 +37,10 @@ export async function createUser(prefix = 'e2e'): Promise<TestUser> {
 /** A fresh browser context (own IndexedDB) = one device. Logs in through the real LoginScreen. */
 export async function openDevice(ctx: BrowserContext, user: TestUser, name: string): Promise<Page> {
   await ctx.addInitScript(() => {
+    // Keep the Sunday review auto-open from firing, so the suite does not depend on the weekday.
+    const n = new Date()
+    const p2 = (v: number) => String(v).padStart(2, '0')
+    localStorage.setItem('lockin.review.autoOpened', `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`)
     window.__badgeLog = []
     new MutationObserver(() => {
       const el = document.querySelector('[aria-label="Sidebar"] [aria-label="Sync status"] [role="status"]')

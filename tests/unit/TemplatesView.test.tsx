@@ -61,6 +61,17 @@ describe('TemplatesView', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
 
+  it('a failed clipboard write shows Copy failed for 2 s', async () => {
+    show()
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.reject(new Error('no'))) }, configurable: true })
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument()
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    await user.click(screen.getByRole('button', { name: 'Copy failed' }))
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument()
+  })
+
   it('Use on Meeting notes creates a page and opens it', async () => {
     show()
     const section = screen.getByRole('region', { name: 'Note templates' })

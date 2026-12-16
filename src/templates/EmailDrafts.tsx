@@ -9,7 +9,7 @@ export function EmailDrafts() {
   const [values, setValues] = useState<Record<string, string>>({})
   // The textarea is editable; changing a blank or the draft rebuilds it from the draft.
   const [edited, setEdited] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null)
   const draft = EMAIL_DRAFTS[index]
   const names = blanks(`${draft.subject}\n${draft.body}`)
   const generated = fill(`Subject: ${draft.subject}\n\n${draft.body}`, values)
@@ -17,12 +17,16 @@ export function EmailDrafts() {
 
   useEffect(() => {
     if (!copied) return
-    const t = setTimeout(() => setCopied(false), 2000)
+    const t = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(t)
   }, [copied])
 
   function copy() {
-    void navigator.clipboard.writeText(text).then(() => setCopied(true))
+    try {
+      void navigator.clipboard.writeText(text).then(() => setCopied('ok'), () => setCopied('failed'))
+    } catch {
+      setCopied('failed')
+    }
   }
 
   return (
@@ -53,7 +57,7 @@ export function EmailDrafts() {
         ))}
       </div>
       <textarea aria-label="Preview" rows={14} className={`${field} font-mono`} value={text} onChange={(e) => setEdited(e.target.value)} />
-      <button type="button" onClick={copy} className={btn}>{copied ? 'Copied' : 'Copy'}</button>
+      <button type="button" onClick={copy} className={btn}>{copied === 'ok' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}</button>
     </div>
   )
 }
