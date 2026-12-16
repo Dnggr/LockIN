@@ -6,6 +6,7 @@ import { registerFlush } from '../sync/flushRegistry'
 import { isOnline } from '../sync/index'
 import { addDays, type DateStr } from './dates'
 import { StartButton } from '../focus/StartButton'
+import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
@@ -134,7 +135,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const learning = learningMessage(ratio)
   const uid = useId()
   const ids = {
-    title: `${uid}-title`, notes: `${uid}-notes`, priority: `${uid}-priority`, deadline: `${uid}-deadline`,
+    title: `${uid}-title`, reminder: `${uid}-reminder`, notes: `${uid}-notes`, priority: `${uid}-priority`, deadline: `${uid}-deadline`,
     target: `${uid}-target`, custom: `${uid}-custom`, limit: `${uid}-limit`, repeat: `${uid}-repeat`,
   }
 
@@ -226,7 +227,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
 
   const ctx = () => useTasksStore.getState().ctx()
   // A new task is a draft (R7): priority and repeat are held here until Save creates it.
-  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat })
+  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt })
 
   // One pending patch, written once typing stops (spec §6) and flushed on close, delete, unmount,
   // when the page is hidden, and by flushAll (logout, desktop close). Title and notes are written
@@ -391,10 +392,17 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       title: title.trim(),
       notes,
       priority: extra.priority,
+      reminderAt: extra.reminderAt,
       repeat: hasDate ? extra.repeat : 'none',
       ...draft,
     })
     navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack, true) })
+  }
+
+  const reminderAt = isNew ? extra.reminderAt : task.reminderAt
+  const setReminder = (value: number | null) => {
+    if (isNew) setExtra((x) => ({ ...x, reminderAt: value }))
+    else saveNow({ reminderAt: value })
   }
 
   // Repeat needs a date both in the draft and (for a saved task) in what a flush would leave stored.
@@ -444,6 +452,19 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           >
             {PRIORITY_NAMES.map((name, i) => <option key={name} value={i}>{name}</option>)}
           </select>
+        </Field>
+
+        <Field label="Remind me" id={ids.reminder}>
+          <div className="flex gap-2">
+            <input
+              id={ids.reminder}
+              type="datetime-local"
+              className={field}
+              value={reminderAt === null ? '' : toLocalInput(reminderAt)}
+              onChange={(e) => setReminder(fromLocalInput(e.target.value))}
+            />
+            <button type="button" onClick={() => setReminder(null)} className={button}>Clear</button>
+          </div>
         </Field>
 
         <Field label="Deadline" id={ids.deadline} note={<Err msg={dateError.deadline ? DATE_MSG : null} />}>

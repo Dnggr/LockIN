@@ -274,6 +274,19 @@ describe('TaskEditor', () => {
     expect(lastPatch()).toEqual({ priority: 3 })
   })
 
+  it('Remind me saves the local epoch ms on change and Clear writes null', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Remind me'), { target: { value: '2026-12-17T09:00' } })
+    expect(lastPatch()).toEqual({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(lastPatch()).toEqual({ reminderAt: null })
+  })
+
+  it('shows a stored reminder in local time', () => {
+    open(task({ reminderAt: new Date(2026, 11, 17, 9, 30).getTime() }))
+    expect(screen.getByLabelText('Remind me')).toHaveValue('2026-12-17T09:30')
+  })
+
   it('an empty title is never saved', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     open()

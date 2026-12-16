@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { StartButton } from '../focus/StartButton'
 import { usePagesStore } from '../notes/pagesStore'
+import { reminderLabel } from '../reminders/reminderLabel'
 import { addDays, type DateStr } from './dates'
 import { setTaskDone } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
@@ -81,6 +82,11 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
       {day !== null && (
         <span className={`shrink-0 text-xs ${overdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>
           {overdue ? 'Overdue' : dayLabel(day, today)}
+        </span>
+      )}
+      {!done && task.reminderAt !== null && (
+        <span className="shrink-0 text-xs text-neutral-500">
+          <span aria-hidden="true">🔔</span> {reminderLabel(task.reminderAt, Date.now())}
         </span>
       )}
       <StartButton task={task} />
