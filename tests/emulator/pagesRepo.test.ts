@@ -38,6 +38,25 @@ describe('pagesRepo', () => {
     expect(data.syncedAt).not.toBeNull()
   })
 
+  it('pinned is written by savePage, read as false when absent, and survives trash and restore', async () => {
+    const d = await openDevice(uniqueEmail('pin'), true)
+    await setDoc(pageRef(d, 'old'), { updatedAt: 5 }) // a page from before pins
+    const id = createPage(d.ctx, { parentId: null, order: 1000, title: 'Pin me' })
+    savePage(d.ctx, id, { pinned: true })
+    await d.flush()
+    expect((await getDoc(pageRef(d, id))).data()).toMatchObject({ pinned: true, title: 'Pin me' })
+    const local = localPages(d.ctx)
+    await waitFor(() => local.state.pages.length === 2, 10000, 'both pages listed')
+    expect(local.state.pages.find((p) => p.id === 'old')?.pinned).toBe(false)
+    expect(local.state.pages.find((p) => p.id === id)?.pinned).toBe(true)
+    trashPage(d.ctx, local.state.pages, id)
+    await d.flush()
+    restorePage(d.ctx, local.state.pages, id)
+    await d.flush()
+    expect((await getDoc(pageRef(d, id))).data()).toMatchObject({ pinned: true, deletedAt: null })
+    local.unsub()
+  })
+
   it('local listener receives pages fetched only by the delta listener', { timeout: 20000 }, async () => {
     const email = uniqueEmail('split')
     const d1 = await openDevice(email, true)
@@ -61,7 +80,7 @@ describe('pagesRepo', () => {
     const local = localPages(d.ctx)
     await waitFor(() => local.state.pages.length === 2, 5000, 'two pages')
     const partial = local.state.pages.find((p) => p.id === 'partial')!
-    expect(partial).toEqual({ id: 'partial', title: '', content: '', parentId: null, order: 0, updatedAt: 5, syncedAt: null, deletedAt: null })
+    expect(partial).toEqual({ id: 'partial', title: '', content: '', parentId: null, order: 0, updatedAt: 5, syncedAt: null, deletedAt: null, pinned: false })
     expect(local.state.pages.find((p) => p.id === id)!.deletedAt).toEqual(expect.any(Number))
     local.unsub()
   })

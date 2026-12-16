@@ -17,4 +17,9 @@ export const tasks = (items: string[]): Node => ({
   type: 'taskList',
   content: items.map((i) => ({ type: 'taskItem', attrs: { checked: false }, content: [paragraph(i)] })),
 })
+/** A paragraph of text and note links: strings are text, `{ link: id }` is a noteLink. */
+export const richParagraph = (parts: Array<string | { link: string }>): Node => ({
+  type: 'paragraph',
+  content: parts.flatMap((p): Node[] => (typeof p === 'string' ? text(p) : [{ type: 'noteLink', attrs: { pageId: p.link } }])),
+})
 export const docString = (nodes: Node[]): string => JSON.stringify({ type: 'doc', content: nodes })

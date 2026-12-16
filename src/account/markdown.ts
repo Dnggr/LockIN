@@ -4,13 +4,14 @@ interface Mark { type: string; attrs?: { href?: string } }
 interface Node {
   type?: string
   text?: string
-  attrs?: { level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
+  attrs?: { pageId?: string | null; level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
   marks?: Mark[]
   content?: Node[]
 }
 
 function inline(n: Node): string {
   if (n.type === 'hardBreak') return '  \n'
+  if (n.type === 'noteLink') return `[[${linkTitle(n.attrs?.pageId)}]]`
   if (n.type !== 'text') return (n.content ?? []).map(inline).join('')
   const raw = n.text ?? ''
   if (!n.marks?.length) return raw
@@ -35,6 +36,10 @@ const indent = (text: string, pad: string, skipFirst = false) =>
 /** Done state of the tasks being exported, by id: a linked item shows its task's state, as the editor does. */
 let taskDone: ReadonlyMap<string, boolean> = new Map()
 const isChecked = (n: Node): boolean => (n.attrs?.taskId ? taskDone.get(n.attrs.taskId) : undefined) ?? Boolean(n.attrs?.checked)
+
+/** Title of the note a link points at, or null when it cannot be found: set for the length of one export. */
+let noteTitle: (id: string) => string | null = () => null
+const linkTitle = (id: string | null | undefined): string => (id ? noteTitle(id) : null) ?? 'Missing note'
 
 const LISTS = new Set(['bulletList', 'orderedList', 'taskList'])
 
@@ -96,8 +101,12 @@ function blocks(nodes: Node[], sep: string): string {
   return nodes.map(block).join(sep)
 }
 
-/** TipTap JSON to Markdown. Anything that is not a TipTap doc gives ''. `tasksDone` maps live task ids to done. */
-export function toMarkdown(content: string, tasksDone: ReadonlyMap<string, boolean> = new Map()): string {
+/** TipTap JSON to Markdown. Anything that is not a TipTap doc gives ''. `tasksDone` maps live task ids to done; `titleOf` gives a live note's title for `[[Title]]` links (null: `[[Missing note]]`). */
+export function toMarkdown(
+  content: string,
+  tasksDone: ReadonlyMap<string, boolean> = new Map(),
+  titleOf: (id: string) => string | null = () => null,
+): string {
   let doc: Node
   try {
     doc = JSON.parse(content)
@@ -106,11 +115,13 @@ export function toMarkdown(content: string, tasksDone: ReadonlyMap<string, boole
   }
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return ''
   taskDone = tasksDone
+  noteTitle = titleOf
   let out: string
   try {
     out = blocks(doc.content, '\n\n')
   } finally {
     taskDone = new Map()
+    noteTitle = () => null
   }
   return out ? out + '\n' : ''
 }

@@ -1,12 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { Link } from 'react-router'
+import { backlinksTo } from './backlinks'
 import { autosaver } from './autosaverInstance'
 import { NoteEditor } from './NoteEditor'
 import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
+
+function Backlinks({ pageId }: { pageId: string }) {
+  const pages = usePagesStore((s) => s.pages)
+  const links = useMemo(() => backlinksTo(pages, pageId), [pages, pageId])
+  if (links.length === 0) return null
+  return (
+    <section aria-labelledby="backlinks-h" className="mt-10 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+      <h2 id="backlinks-h" className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">Linked from</h2>
+      <ul className="space-y-1 text-sm">
+        {links.map((p) => (
+          <li key={p.id}>
+            <Link to={`/page/${p.id}`} className={`rounded text-blue-700 hover:underline dark:text-blue-300 ${p.title ? '' : 'italic'}`}>
+              {p.title || 'Untitled'}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export function NoteView({ pageId }: { pageId: string }) {
   const exists = usePagesStore((s) => s.pages.some((p) => p.id === pageId))
@@ -104,6 +125,7 @@ function OpenNote({ pageId }: { pageId: string }) {
         </Link>
       </div>
       <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} editorRef={editorRef} />
+      <Backlinks pageId={pageId} />
     </div>
   )
 }

@@ -55,6 +55,14 @@ describe('VersionHistoryView', () => {
     expect(items.map((b) => b.textContent)).toEqual(['Laptop · Dec 16, 3:05 PM', 'Phone · Dec 16, 9:30 AM'])
   })
 
+  it('a saved version with a note link shows the current title of its target', async () => {
+    const link = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'see ' }, { type: 'noteLink', attrs: { pageId: 'p2' } }] }] })
+    vi.mocked(listVersions).mockResolvedValue([{ id: 'v3', content: link, savedAt: at(16, 0), deviceName: 'Laptop' }])
+    usePagesStore.setState({ pages: ['p1', 'p2'].map((id) => ({ id, title: id === 'p2' ? 'Target now' : 'Note', content: doc('x'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null })) })
+    renderView()
+    expect(await screen.findByRole('link', { name: 'Target now' })).toBeTruthy()
+  })
+
   it('selecting an entry shows its text', async () => {
     renderView()
     expect(await screen.findByText('newer text')).toBeTruthy()

@@ -52,12 +52,19 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     syncedAt: null,
     deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,
+    pinned: d.pinned === true,
   }))
   const tasksDone = new Map<string, boolean>()
   for (const t of data.tasks) if (typeof t.deletedAt !== 'number') tasksDone.set(t.id as string, t.status === 'done')
   const files: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(data, null, 2)) }
+  const byId = new Map(pages.map((p) => [p.id, p]))
+  // A link to a note that is trashed or gone has no title to write.
+  const titleOf = (id: string) => {
+    const p = byId.get(id)
+    return p && p.deletedAt === null ? p.title || 'Untitled' : null
+  }
   for (const [id, path] of notePaths(pages)) {
-    files[path] = strToU8(toMarkdown(pages.find((p) => p.id === id)?.content ?? '', tasksDone))
+    files[path] = strToU8(toMarkdown(byId.get(id)?.content ?? '', tasksDone, titleOf))
   }
   return zipYielding(files)
 }

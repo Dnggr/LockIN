@@ -9,6 +9,8 @@ export interface Page {
   updatedAt: number
   syncedAt: Timestamp | null
   deletedAt: number | null
+  /** Shown in the Pinned section above Notes. Always set when read from the repo (false when absent); optional only so plain page objects need not carry it. */
+  pinned?: boolean
 }
 
 export interface TreeNode {

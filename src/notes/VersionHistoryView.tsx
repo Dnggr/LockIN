@@ -1,11 +1,9 @@
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { TaskList } from '@tiptap/extension-task-list'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getDeviceName } from '../platform'
 import { autosaver } from './autosaverInstance'
-import { LinkedTask } from './linkedTask'
+import { noteExtensions } from './noteExtensions'
 import { parseContent } from './NoteEditor'
 import { savePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
@@ -26,11 +24,7 @@ const label = (v: Version) => `${v.deviceName || 'Unknown device'} · ${formatSa
 function Preview({ content }: { content: string }) {
   const editor = useEditor({
     editable: false,
-    extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
-      TaskList,
-      LinkedTask.configure({ nested: true, createTask: () => null }),
-    ],
+    extensions: noteExtensions({ createTask: () => null }),
     content: parseContent(content),
     editorProps: { attributes: { class: 'prose-lockin outline-none' } },
   })

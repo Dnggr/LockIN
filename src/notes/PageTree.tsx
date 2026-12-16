@@ -131,6 +131,15 @@ export function PageTree() {
     setNotice(result === TEMPLATE_TOO_LARGE ? TEMPLATE_TOO_LARGE : 'Saved as template')
   }
 
+  const setPinned = (id: string, pinned: boolean) => {
+    setMenu(null)
+    savePage(usePagesStore.getState().ctx(), id, { pinned })
+  }
+  const pinned = useMemo(
+    () => pages.filter((p) => p.pinned && p.deletedAt === null).sort((a, b) => a.title.localeCompare(b.title)),
+    [pages],
+  )
+
   const siblingsOf = (parentId: string | null): Page[] | null => {
     if (parentId === null) return tree.map((n) => n.page)
     const find = (nodes: TreeNode[]): TreeNode | null => {
@@ -174,6 +183,7 @@ export function PageTree() {
             onCloseMenu={() => setMenu(null)}
             onTrash={() => moveToTrash(node.page.id)}
             onSaveTemplate={() => saveAsTemplate(node.page.id)}
+            onPin={() => setPinned(node.page.id, !node.page.pinned)}
             onHistory={() => { setMenu(null); navigate(`/page/${node.page.id}/history`) }}
           >
             {node.children.length > 0 && !collapsed.has(node.page.id) && renderList(node.children, depth + 1)}
@@ -185,6 +195,31 @@ export function PageTree() {
 
   return (
     <div className="text-sm">
+      {pinned.length > 0 && (
+        <section aria-labelledby="pinned-h" className="pb-1">
+          <h2 id="pinned-h" className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">Pinned</h2>
+          <ul aria-label="Pinned notes">
+            {pinned.map((p) => (
+              <li key={p.id} className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800">
+                <NavLink
+                  to={`/page/${p.id}`}
+                  title={pageLabel(p)}
+                  className={({ isActive }) =>
+                    `min-w-0 flex-1 truncate rounded px-3 py-1 ${
+                      isActive ? 'font-medium text-neutral-900 dark:text-white' : 'text-neutral-700 dark:text-neutral-300'
+                    } ${p.title ? '' : 'italic text-neutral-500'}`
+                  }
+                >
+                  {pageLabel(p)}
+                </NavLink>
+                <button type="button" aria-label={`Unpin ${pageLabel(p)}`} title="Unpin" onClick={() => setPinned(p.id, false)} className={`${ICON_BTN} text-xs hoverable:opacity-0 hoverable:group-hover:opacity-100 hoverable:focus-visible:opacity-100`}>
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="flex items-center justify-between px-3 py-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Notes</h2>
         <button
@@ -221,6 +256,7 @@ interface RowProps {
   onCloseMenu(): void
   onTrash(): void
   onSaveTemplate(): void
+  onPin(): void
   onHistory(): void
   children?: ReactNode
 }
@@ -232,7 +268,7 @@ const ACTIONS =
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 
-function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, onHistory, children }: RowProps) {
+function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, onPin, onHistory, children }: RowProps) {
   const { page } = node
   const label = pageLabel(page)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -314,6 +350,14 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
                 type="button"
                 role="menuitem"
                 autoFocus
+                onClick={onPin}
+                className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                {page.pinned ? 'Unpin' : 'Pin to top'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 onClick={onSaveTemplate}
                 className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >

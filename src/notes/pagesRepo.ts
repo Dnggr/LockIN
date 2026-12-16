@@ -15,7 +15,7 @@ import { descendantIds, MAX_TITLE_LENGTH, type Page } from './pageModel'
 
 export type { RepoCtx }
 
-type PagePatch = Partial<Pick<Page, 'title' | 'content' | 'parentId' | 'order'>>
+type PagePatch = Partial<Pick<Page, 'title' | 'content' | 'parentId' | 'order' | 'pinned'>>
 
 const pagesCol = (ctx: RepoCtx) => collection(ctx.db, 'users', ctx.uid, 'pages')
 const pageRef = (ctx: RepoCtx, id: string) => doc(ctx.db, 'users', ctx.uid, 'pages', id)
@@ -101,6 +101,7 @@ function toPage(snap: QueryDocumentSnapshot): Page {
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     syncedAt: d.syncedAt instanceof Timestamp ? d.syncedAt : null,
     deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,
+    pinned: d.pinned === true,
   }
 }
 

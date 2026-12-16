@@ -1,0 +1,131 @@
+import { mergeAttributes, Node } from '@tiptap/core'
+import { ReactNodeViewRenderer } from '@tiptap/react'
+import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
+import { PluginKey } from '@tiptap/pm/state'
+import type { Page } from './pageModel'
+import { NoteLinkView } from './NoteLinkView'
+
+export const MISSING_NOTE = 'Missing note'
+export const MAX_SUGGESTIONS = 8
+
+/** A note a link can point at. */
+export interface LinkTarget { id: string; title: string }
+
+export interface SuggestState {
+  items: LinkTarget[]
+  /** Inserts the link for a target in place of the typed `[[query`. */
+  pick: (item: LinkTarget) => void
+  /** Caret box in viewport coordinates, or null when it cannot be measured. */
+  rect: DOMRect | null
+}
+
+export interface NoteLinkOptions {
+  /** The note being edited: it is left out of the list. */
+  currentPageId: string | null
+  /** Reads the live pages when the list is built. */
+  getPages: () => Page[]
+  /** Called as the suggestion opens, updates and closes (null). Absent: no `[[` suggestion (read-only views). */
+  onSuggest: ((state: SuggestState | null) => void) | null
+  /** Asked first for each key while the list is open. Returns true when it used the key. */
+  onSuggestKey: ((event: KeyboardEvent) => boolean) | null
+}
+
+/** Live pages that can be linked to, best matches first: title starts with the query, then contains it, max 8. */
+export function linkCandidates(pages: Page[], query: string, currentId: string | null): LinkTarget[] {
+  const q = query.trim().toLowerCase()
+  const starts: Page[] = []
+  const has: Page[] = []
+  const rest: Page[] = []
+  for (const p of pages) {
+    if (p.deletedAt !== null || p.id === currentId) continue
+    const t = p.title.toLowerCase()
+    if (q === '') rest.push(p)
+    else if (t.startsWith(q)) starts.push(p)
+    else if (t.includes(q)) has.push(p)
+  }
+  const recent = (a: Page, b: Page) => b.updatedAt - a.updatedAt
+  return [...starts.sort(recent), ...has.sort(recent), ...rest.sort(recent)]
+    .slice(0, MAX_SUGGESTIONS)
+    .map((p) => ({ id: p.id, title: p.title }))
+}
+
+/**
+ * Inline link to another note. Only `{ pageId }` is stored: the title is looked up when drawn, so a
+ * rename never leaves old text behind.
+ */
+export const NoteLink = Node.create<NoteLinkOptions>({
+  name: 'noteLink',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addOptions() {
+    return { currentPageId: null, getPages: () => [], onSuggest: null, onSuggestKey: null }
+  },
+
+  addAttributes() {
+    return {
+      pageId: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-page-id'),
+        renderHTML: (attrs: Record<string, unknown>) => (attrs.pageId ? { 'data-page-id': attrs.pageId } : {}),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'span[data-note-link]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['span', mergeAttributes({ 'data-note-link': '' }, HTMLAttributes)]
+  },
+
+  renderText({ node }) {
+    return `[[${String(node.attrs.pageId)}]]`
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(NoteLinkView, { as: 'span', className: 'inline' })
+  },
+
+  addProseMirrorPlugins() {
+    const { onSuggest, onSuggestKey } = this.options
+    if (!onSuggest) return []
+    return [
+      Suggestion<LinkTarget, LinkTarget>({
+        editor: this.editor,
+        pluginKey: new PluginKey('noteLinkSuggestion'),
+        char: '[[',
+        allowSpaces: true,
+        // Not inside code: a code block, or text carrying the code mark.
+        allow: ({ state, range }) => {
+          const $from = state.doc.resolve(range.from)
+          if ($from.parent.type.spec.code) return false
+          return !$from.marks().some((m) => m.type.name === 'code')
+        },
+        items: ({ query }) => linkCandidates(this.options.getPages(), query, this.options.currentPageId),
+        command: ({ editor, range, props }) => {
+          const after = editor.state.doc.resolve(range.to).nodeAfter
+          const space = after?.isText && after.text?.startsWith(' ') ? [] : [{ type: 'text', text: ' ' }]
+          editor
+            .chain()
+            .focus()
+            .insertContentAt(range, [{ type: this.name, attrs: { pageId: props.id } }, ...space])
+            .run()
+        },
+        render: () => {
+          const push = (p: SuggestionProps<LinkTarget, LinkTarget>) =>
+            onSuggest({ items: p.items, pick: p.command, rect: p.clientRect?.() ?? null })
+          return {
+            onStart: push,
+            onUpdate: push,
+            onKeyDown: ({ event }: SuggestionKeyDownProps) => onSuggestKey?.(event) ?? false,
+            onExit: () => onSuggest(null),
+          }
+        },
+      }),
+    ]
+  },
+})

@@ -1,12 +1,13 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { EditorContent, Extension, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react'
-import { Placeholder } from '@tiptap/extensions'
-import StarterKit from '@tiptap/starter-kit'
-import { TaskList } from '@tiptap/extension-task-list'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
-import { LinkedTask, MAKE_TASK } from './linkedTask'
+import { MAKE_TASK } from './linkedTask'
+import { noteExtensions } from './noteExtensions'
+import { NoteLinkSuggest } from './NoteLinkSuggest'
+import type { SuggestState } from './noteLink'
+import { usePagesStore } from './pagesStore'
 import { contentBytes, NOTE_LIMIT_BYTES } from './pageModel'
 
 type SizeState = 'ok' | 'near' | 'full'
@@ -91,16 +92,23 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
+  // The `[[` list: the editor reports it, the list component owns the highlighted row and the keys.
+  const [suggest, setSuggest] = useState<SuggestState | null>(null)
+  const suggestKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
+
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
-      TaskList,
-      Placeholder.configure({ placeholder: 'Start writing…' }),
-      LinkedTask.configure({
-        nested: true,
+      ...noteExtensions({
+        placeholder: 'Start writing…',
         // Not awaited: the id is known at once and the write is queued. No user (store stopped): no task.
         createTask: (title) =>
           useTasksStore.getState().uid === null ? null : createTask(useTasksStore.getState().ctx(), { title, pageId }),
+        link: {
+          currentPageId: pageId,
+          getPages: () => usePagesStore.getState().pages,
+          onSuggest: (s) => setSuggest(s),
+          onSuggestKey: (e) => suggestKeyRef.current(e),
+        },
       }),
       sizeGuard({ isFull: () => fullRef.current, onRejected: () => setRejected(true) }),
     ],
@@ -186,6 +194,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
         ))}
       </div>
       <EditorContent editor={editor} />
+      <NoteLinkSuggest state={suggest} keyHandlerRef={suggestKeyRef} />
     </div>
   )
 }
