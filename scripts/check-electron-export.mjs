@@ -1,9 +1,10 @@
 // Drives the Electron app (built in e2e mode, against the emulators) through Settings → Export my data
 // and checks the download really lands as a non-empty zip. Run via: npm run check:export
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, statSync, readFileSync } from 'node:fs'
+import { mkdtempSync, statSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { strFromU8, unzipSync } from 'fflate'
 
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo'
 const email = `export-${Date.now()}@example.com`
@@ -28,7 +29,10 @@ try {
   await win.getByRole('button', { name: 'Log in' }).click()
   await win.getByRole('button', { name: 'New page' }).click()
   await win.getByRole('textbox', { name: 'Title', exact: true }).fill('Export me')
-  await win.waitForTimeout(1500)
+  // A note over 160 KB, so the export deflates it in fflate's worker.
+  await win.locator('.ProseMirror').click()
+  await win.keyboard.insertText('x'.repeat(210_000))
+  await win.waitForTimeout(4000)
   await win.goto('app://lockin/index.html#/settings')
   await win.getByRole('button', { name: 'Export my data' }).click()
   let state
@@ -40,7 +44,12 @@ try {
   const size = statSync(out).size
   const magic = readFileSync(out).subarray(0, 2).toString()
   if (size < 100 || magic !== 'PK') throw new Error(`bad zip: ${size} bytes, magic ${magic}`)
-  console.log(`PASS: export saved a ${size}-byte zip from the Electron app`)
+  const files = unzipSync(new Uint8Array(readFileSync(out)))
+  const note = Object.entries(files).find(([name]) => name.endsWith('.md'))
+  const len = note ? strFromU8(note[1]).length : 0
+  if (len <= 200_000) throw new Error(`note markdown too short: ${len} chars in ${Object.keys(files).join(', ')}`)
+  console.log(`PASS: export saved a ${size}-byte zip (note of ${len} chars) from the Electron app`)
 } finally {
   await app.close()
+  rmSync(home, { recursive: true, force: true })
 }

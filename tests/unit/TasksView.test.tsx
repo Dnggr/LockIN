@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({
@@ -278,6 +278,29 @@ describe('useToday', () => {
     expect(document.activeElement).toBe(tabs()[3])
     await userEvent.keyboard('{Home}')
     expect(document.activeElement).toBe(tabs()[0])
+  })
+
+  it('arrow-key tab moves replace the history entry; clicks push one', async () => {
+    function Back() { const n = useNavigate(); return <button onClick={() => n(-1)}>back</button> }
+    render(
+      <MemoryRouter initialEntries={['/prev', '/tasks']} initialIndex={1}>
+        <Routes>
+          <Route path="/tasks/:id?" element={<TasksView />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Where /><Back />
+      </MemoryRouter>,
+    )
+    const tabs = () => screen.getAllByRole('tab')
+    tabs()[0].focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks?tab=nodate')
+    await userEvent.click(screen.getByText('back'))
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/prev$/)
+    cleanup()
+    show('/tasks')
+    await userEvent.click(tab(/^Upcoming/))
+    expect(screen.getByTestId('where')).toHaveTextContent('/tasks?tab=upcoming')
   })
 
   it('tabs control the panel, which is labelled by the selected tab', () => {

@@ -49,13 +49,15 @@ export function TasksView() {
   const final = serverSynced || (tasks.length > 0 && !isOnline())
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const selectTab = (tabId: TabId) => setSearch({ tab: tabId }, { replace: inPlace !== undefined, state: inPlace })
+  // Keyboard moves replace the entry (arrowing through tabs must not stack history); clicks push as before.
+  const selectTab = (tabId: TabId, keyboard = false) =>
+    setSearch({ tab: tabId }, keyboard ? { replace: true, state: replaceState(canGoBack) } : { replace: inPlace !== undefined, state: inPlace })
   const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
     if (e.target !== e.currentTarget) return
     const next = tabKeys(e, i, TABS.length)
     if (next === null) return
     e.preventDefault()
-    selectTab(TABS[next].id)
+    selectTab(TABS[next].id, true)
     tabRefs.current[next]?.focus()
   }
 

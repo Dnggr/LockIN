@@ -1,4 +1,4 @@
-import { strToU8, zip } from 'fflate'
+import { AsyncZipDeflate, strToU8, Zip, ZipDeflate } from 'fflate'
 import { collection, getDocs, Timestamp, type DocumentData } from 'firebase/firestore'
 import type { Page } from '../notes/pageModel'
 import type { RepoCtx } from '../sync/collectionSync'
@@ -59,6 +59,39 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
   for (const [id, path] of notePaths(pages)) {
     files[path] = strToU8(toMarkdown(pages.find((p) => p.id === id)?.content ?? '', tasksDone))
   }
-  // Async (worker threads in the browser): a big account must not freeze the window.
-  return new Promise((resolve, reject) => zip(files, (err, out) => (err ? reject(err) : resolve(out))))
+  return zipYielding(files)
+}
+
+/** Files at or above this size deflate in a worker; fflate's own async `zip` does so only from 160 KB. */
+const WORKER_BYTES = 160_000
+/** Small files deflate on the main thread, so hand the event loop back every this many of them. */
+const YIELD_EVERY = 10
+
+/**
+ * Zips with the streaming API so the window can paint between files: small files deflate on the main thread
+ * (at most YIELD_EVERY between yields), large ones in a worker.
+ */
+function zipYielding(files: Record<string, Uint8Array>): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = []
+    const zip = new Zip((err, chunk, final) => {
+      if (err) return reject(err)
+      chunks.push(chunk)
+      if (!final) return
+      const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0))
+      let at = 0
+      for (const c of chunks) { out.set(c, at); at += c.length }
+      resolve(out)
+    })
+    void (async () => {
+      let n = 0
+      for (const [name, data] of Object.entries(files)) {
+        const file = data.length >= WORKER_BYTES ? new AsyncZipDeflate(name) : new ZipDeflate(name)
+        zip.add(file)
+        file.push(data, true)
+        if (++n % YIELD_EVERY === 0) await new Promise((r) => setTimeout(r, 0))
+      }
+      zip.end()
+    })().catch(reject)
+  })
 }
