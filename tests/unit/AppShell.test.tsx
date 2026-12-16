@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: false })
   useTasksStore.setState({ uid: 'u1', loaded: true, tasks: [], serverSynced: true })
-  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1 } })
+  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
 })
 afterEach(cleanup)
 

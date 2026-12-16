@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 16, 12) })
   useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: [] })
-  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1 } })
+  usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } })
 })
 afterEach(() => {
   cleanup()
@@ -85,7 +85,7 @@ describe('CalendarView', () => {
   })
 
   it('weekStart 0 starts the month grid and the week on Sunday', () => {
-    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 0 } })
+    usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 0, waterGoal: 8 } })
     renderCal('/calendar?view=week&d=2026-12-16')
     const days = [...document.querySelectorAll('[data-day]')].map((e) => e.getAttribute('data-day'))
     expect(days).toEqual(['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'])

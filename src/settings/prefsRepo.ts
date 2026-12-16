@@ -1,16 +1,17 @@
 import { doc, onSnapshot, serverTimestamp, setDoc, type DocumentData, type Unsubscribe } from 'firebase/firestore'
 import type { RepoCtx } from '../sync/collectionSync'
 
-export interface Prefs { parkinsonPct: 50 | 75 | 100; weekStart: 0 | 1 }
+export interface Prefs { parkinsonPct: 50 | 75 | 100; weekStart: 0 | 1; waterGoal: number }
 
-export const DEFAULT_PREFS: Prefs = { parkinsonPct: 75, weekStart: 1 }
+export const DEFAULT_PREFS: Prefs = { parkinsonPct: 75, weekStart: 1, waterGoal: 8 }
 
 const prefsRef = (ctx: RepoCtx) => doc(ctx.db, 'users', ctx.uid, 'settings', 'prefs')
 
-function coerce(d: DocumentData): Prefs {
+export function coerce(d: DocumentData): Prefs {
   return {
     parkinsonPct: d.parkinsonPct === 50 || d.parkinsonPct === 100 ? d.parkinsonPct : DEFAULT_PREFS.parkinsonPct,
     weekStart: d.weekStart === 0 ? 0 : DEFAULT_PREFS.weekStart,
+    waterGoal: Number.isInteger(d.waterGoal) && d.waterGoal >= 1 && d.waterGoal <= 30 ? d.waterGoal : DEFAULT_PREFS.waterGoal,
   }
 }
 
