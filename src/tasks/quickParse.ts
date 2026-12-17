@@ -19,6 +19,8 @@ const PAST = /^(last|past)\b|\bago$/i
 // I1: durations ("30 minutes", "for 2 hours"), filler ("the day") and weekday ranges ("Mon-Fri") are words.
 const DURATION = /^(for\s+)?\d+(\.\d+)?\s*(min|mins|minutes?|h|hr|hrs|hours?)$/i
 const FILLER = /^(the|a|an|this|each|every)?\s*(day|week|month|year|night)$/i
+// Q-2: "<n> day trip" is a length, not "in n days"; the reading needs "in" or "from now", which the match then includes.
+const SPAN = /^(for\s+)?\d+(\.\d+)?\s*(day|week|month|year)s?$/i
 const WEEKDAY_RANGE = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?\s*(-|–|to)\s*(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?$/i
 
 const none = (text: string): QuickParse => ({ title: text, date: null, time: null, matched: null })
@@ -32,18 +34,20 @@ const pad = (n: number) => String(n).padStart(2, '0')
  * "Call at 5" does parse: a lone time means the next 5:00 (forwardDate), as "Call mom at 9" does.
  */
 export function quickParse(text: string, now: Date): QuickParse {
+  // Q-2: "every ..." is a repeat. A one-off silently replacing it is worse than no date, so leave it alone.
+  if (/\bevery\b/i.test(text)) return none(text)
   const hits = chrono.en.casual.parse(text, now, { forwardDate: true })
   const hit = hits[hits.length - 1]
   if (!hit) return none(text)
   const matched = hit.text
   const word = matched.trim()
-  if (MONTHS.test(word) || WEEKDAY_ABBR.test(word) || PAST.test(word) || DURATION.test(word) || FILLER.test(word) || WEEKDAY_RANGE.test(word)) return none(text)
+  if (MONTHS.test(word) || WEEKDAY_ABBR.test(word) || PAST.test(word) || DURATION.test(word) || FILLER.test(word) || WEEKDAY_RANGE.test(word) || SPAN.test(word)) return none(text)
   const s = hit.start
   const hasTime = s.isCertain('hour')
   if (!hasTime && !s.isCertain('day') && !s.isCertain('weekday') && !s.isCertain('month')) return none(text)
   const before = text.slice(0, hit.index)
   const after = text.slice(hit.index + matched.length)
-  const title = `${before} ${after}`.replace(/\s+/g, ' ').trim().replace(/\s+(at|on|by)$/i, '').trim()
+  const title = `${before} ${after}`.replace(/\s+/g, ' ').trim().replace(/(\s+(for|due|until|before|by|on|at))+$/i, '').trim()
   if (title === '') return none(text)
   let d = s.date()
   // P7-9: a bare hour 1-7 (no am/pm, no colon) means PM; 8-12 stay as written.

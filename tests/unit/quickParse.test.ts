@@ -20,6 +20,12 @@ describe('quickParse', () => {
     ['Call tomorrow at 5pm', 'Call', '2026-12-17', '17:00'],
     ['Call fri 3pm', 'Call', '2026-12-18', '15:00'],
     ['Pay friday rent', 'Pay rent', '2026-12-18', null],
+    ['Prepare slides for Jan 5', 'Prepare slides', '2027-01-05', null],
+    ['Book flight for March 3', 'Book flight', '2027-03-03', null],
+    ['Report due friday', 'Report', '2026-12-18', null],
+    ['Finish until friday', 'Finish', '2026-12-18', null],
+    ['Submit before dec 20', 'Submit', '2026-12-20', null],
+    ['Submit due on dec 20', 'Submit', '2026-12-20', null],
   ])('%s', (input, title, date, time) => {
     const r = p(input)
     expect({ title: r.title, date: r.date, time: r.time }).toEqual({ title, date, time })
@@ -44,6 +50,10 @@ describe('quickParse', () => {
     'Walk 30 minutes',
     'Read for 2 hours',
     'Plan the day',
+    'Standup every monday 9am',
+    'Gym every day at 7',
+    'Plan 3 day trip',
+    'Pack for 2 week holiday',
     'Mon-Fri standup notes',
     'study 4-5 hours',
     '',
