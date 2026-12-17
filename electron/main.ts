@@ -350,6 +350,16 @@ function createWindow(show = true): void {
     timer = setTimeout(done, CLOSE_TIMEOUT_MS)
     win.webContents.send('app:before-close')
   })
+  // Windows logoff/shutdown: never hide to tray or hold the close (that blocks the session end);
+  // ask the renderer to flush pending edits right away, since the process may be killed soon after.
+  win.on('query-session-end', () => {
+    quitting = true
+    if (!win.isDestroyed()) win.webContents.send('app:hidden')
+  })
+  win.on('session-end', () => {
+    quitting = true
+    if (!win.isDestroyed()) win.webContents.send('app:hidden')
+  })
   // backgroundThrottling is off, so a minimized page stays "visible": flush as when hidden (F4).
   win.on('minimize', () => win.webContents.send('app:hidden'))
   win.on('closed', () => {
