@@ -133,6 +133,18 @@ describe('tasksRepo', () => {
     fresh.unsub()
   })
 
+  it('a deliberate trash or restore drops an Undo marker', async () => {
+    const d = await openDevice(uniqueEmail('tmark'), true)
+    const id = createTask(d.ctx, { title: 'M' })
+    trashUndoneNext(d.ctx, id)
+    restoreTask(d.ctx, id)
+    await d.flush()
+    expect((await getDoc(taskRef(d, id))).data()).toMatchObject({ deletedAt: null, undoTrashed: false })
+    trashTask(d.ctx, id)
+    await d.flush()
+    expect((await getDoc(taskRef(d, id))).get('undoTrashed')).toBe(false)
+  })
+
   it('trash and restore round trip', async () => {
     const d = await openDevice(uniqueEmail('ttrash'), true)
     const id = createTask(d.ctx, { title: 'T' })

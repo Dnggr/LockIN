@@ -91,7 +91,8 @@ export function setTaskDone(ctx: RepoCtx, task: Task, done: boolean, existingIds
 
 function setDeletedAt(ctx: RepoCtx, id: string, deletedAt: number | null): void {
   const ref = taskRef(ctx, id)
-  const data = { deletedAt, ...stamp() }
+  // A deliberate trash or restore is never an Undo's: drop the marker so it can't hide or revive this task later.
+  const data = { deletedAt, undoTrashed: false, ...stamp() }
   ctx.run(() => setDoc(ref, data, { merge: true }))
 }
 
@@ -130,7 +131,8 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     syncedAt: d.syncedAt instanceof Timestamp ? d.syncedAt : null,
     deletedAt: num(d.deletedAt),
-    ...(d.undoTrashed === true ? { undoTrashed: true } : {}),
+    // The marker only means something on a trashed doc.
+    ...(d.undoTrashed === true && num(d.deletedAt) !== null ? { undoTrashed: true } : {}),
   }
 }
 
