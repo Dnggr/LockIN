@@ -80,7 +80,7 @@ replaces the old one cleanly (`apt` skips a package with the same version).
 ## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-1.1.0-amd64.deb
+sudo apt install ./release/LockIN-1.1.1-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
 
@@ -106,6 +106,12 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.1.1
+
+Polish: the task tick animation no longer jumps and stays on its own tab; "No tasks" shows
+when you are offline with none; links in a version-history preview no longer leave the
+preview; rain sound stops cleanly while paused; the Stats target label keeps clear of the line.
 
 ## What's new in 1.1.0
 
