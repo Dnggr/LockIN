@@ -42,11 +42,14 @@ describe('focus sound controls', () => {
     expect(screen.getByRole('button', { name: 'Mute sound' })).toBeInTheDocument()
   })
 
-  it('shows Resume sound in place of the speaker when the audio is suspended', () => {
+  it('the speaker becomes Resume sound when the audio is suspended, and keeps its size (I5)', () => {
     act(() => useTimerStore.getState().startPomodoro())
-    act(() => useSoundStore.setState({ needsResume: true }))
     render(<MemoryRouter><FocusBar /></MemoryRouter>)
-    expect(screen.getByRole('button', { name: 'Resume sound' })).toHaveTextContent('Resume sound')
+    const before = screen.getByRole('button', { name: 'Mute sound' }).className
+    act(() => useSoundStore.setState({ needsResume: true }))
+    const resume = screen.getByRole('button', { name: 'Resume sound' })
+    expect(resume).toHaveTextContent('')
+    expect(resume.className).toBe(before)
     expect(screen.queryByRole('button', { name: 'Mute sound' })).toBeNull()
   })
 })

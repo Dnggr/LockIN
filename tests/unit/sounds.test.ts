@@ -363,7 +363,10 @@ describe('autoplay', () => {
     const { timer, ctx } = setup('white', false)
     timer.getState().startPomodoro()
     expect(FakeAudioContext.last).toBeNull()
+    // I5: a pointerdown must not resume (the bar re-laid out under the finger and the tap was lost).
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(FakeAudioContext.last?.resumed ?? 0).toBe(0)
+    document.body.dispatchEvent(new Event('click', { bubbles: true }))
     expect(ctx().resumed).toBe(1)
   })
 

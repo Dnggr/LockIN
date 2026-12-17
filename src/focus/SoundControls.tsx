@@ -1,36 +1,34 @@
 import { SOUND_LABELS, unlockSound, useSoundStore, type SoundKind } from './sounds'
 
-const BTN =
-  'rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
+const ICON_BTN =
+  'relative rounded border border-neutral-300 p-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 
-/** The speaker in the focus bar. Mute lasts for this session only. */
+/**
+ * The speaker in the focus bar. Mute lasts for this session only.
+ * It is one size in every state (I5): the bar must not re-lay-out under a tap.
+ */
 export function MuteButton() {
   const muted = useSoundStore((s) => s.muted)
   const needsResume = useSoundStore((s) => s.needsResume)
-  // After a reload the browser keeps audio suspended: the speaker turns into a one-click resume.
-  if (needsResume) {
-    return (
-      <button type="button" aria-label="Resume sound" onClick={unlockSound} className={BTN + ' text-xs'}>
-        Resume sound
-      </button>
-    )
-  }
+  // After a reload the browser keeps audio suspended: the speaker carries a dot and one click resumes it.
+  const label = needsResume ? 'Resume sound' : muted ? 'Unmute sound' : 'Mute sound'
   return (
     <button
       type="button"
-      aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-      aria-pressed={muted}
-      title={muted ? 'Unmute sound' : 'Mute sound'}
+      aria-label={label}
+      aria-pressed={needsResume ? undefined : muted}
+      title={label}
       onClick={() => {
         unlockSound()
-        useSoundStore.getState().toggleMute()
+        if (!needsResume) useSoundStore.getState().toggleMute()
       }}
-      className="rounded border border-neutral-300 p-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+      className={ICON_BTN}
     >
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M11 5 6 9H3v6h3l5 4z" />
-        {muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+        {muted && !needsResume ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
       </svg>
+      {needsResume && <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-2 rounded-full bg-amber-500" />}
     </button>
   )
 }

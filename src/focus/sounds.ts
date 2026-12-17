@@ -361,16 +361,17 @@ export function startFocusSound(
   }
   const offs = [timer.subscribe(onTimer), sound.subscribe(sync), engine.subscribe(sync)]
   // The first click or key press anywhere is a gesture: it lets a sound resume after a reload.
+  // A click, not a pointerdown (I5): resuming on pointerdown re-laid the bar out under the finger and the tap was lost.
   const gesture = () => {
     const { prefs } = sound.getState()
     if (timer.getState().timer && (prefs.sound !== 'off' || prefs.chime) && engine.state() !== 'running') engine.unlock()
   }
-  document.addEventListener('pointerdown', gesture, true)
+  document.addEventListener('click', gesture, true)
   document.addEventListener('keydown', gesture, true)
   sync()
   return () => {
     offs.forEach((o) => o())
-    document.removeEventListener('pointerdown', gesture, true)
+    document.removeEventListener('click', gesture, true)
     document.removeEventListener('keydown', gesture, true)
     engine.dispose()
     sound.setState({ needsResume: false })

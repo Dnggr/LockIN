@@ -8,10 +8,11 @@ export const startButton =
 /** Starts a task timer. R5: one timer at a time, so it reads "Timer running" while any exists. */
 export function StartButton({ task }: { task: Task }) {
   const running = useTimerStore((s) => s.timer !== null)
+  const paused = useTimerStore((s) => s.timer !== null && s.timer.runningSince === null)
   if (task.status === 'done') return null
   return (
     <button type="button" disabled={running} onClick={() => { unlockSound(); useTimerStore.getState().startTask(task) }} className={startButton}>
-      {running ? 'Timer running' : 'Start'}
+      {running ? (paused ? 'Timer paused' : 'Timer running') : 'Start'}
     </button>
   )
 }

@@ -170,6 +170,12 @@ describe('StartButton', () => {
     expect(screen.getByRole('button', { name: 'Timer running' })).toBeDisabled()
   })
 
+  it('reads Timer paused while the timer is paused (M4)', () => {
+    act(() => useTimerStore.getState().pause())
+    render(<StartButton task={task({ id: 't2' })} />)
+    expect(screen.getByRole('button', { name: 'Timer paused' })).toBeDisabled()
+  })
+
   it('starts the task, and is hidden for a done task', () => {
     act(() => useTimerStore.setState({ timer: null }))
     const { rerender } = render(<StartButton task={task({ id: 't2', title: 'Other' })} />)
@@ -181,6 +187,7 @@ describe('StartButton', () => {
 })
 
 describe('FocusView summary', () => {
+  beforeEach(() => { act(() => useTimerStore.setState({ timer: null })) })
   const session = (id: string, startedAt: number, minutes: number) => ({ id, taskId: null, startedAt, endedAt: startedAt + minutes * MIN, minutes })
   it('shows no summary text until the sessions have loaded', () => {
     useFocusStore.setState({ loaded: false, serverSynced: false, sessions: [] })
@@ -211,19 +218,22 @@ describe('FocusView summary', () => {
 })
 
 describe('FocusView', () => {
-  it('has no Timer running button; the controls sit beside the clock and use the timer actions', () => {
+  it('shows the clock only: the controls live in the bar, so there is no second set (M4)', () => {
     render(<FocusView />)
+    const running = screen.getByLabelText('Running timer')
+    expect(within(running).queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Timer running' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Start Pomodoro' })).toBeNull()
-    const running = screen.getByLabelText('Running timer')
-    fireEvent.click(within(running).getByRole('button', { name: 'Pause' }))
-    expect(useTimerStore.getState().timer!.runningSince).toBeNull()
-    fireEvent.click(within(running).getByRole('button', { name: 'Resume' }))
-    expect(useTimerStore.getState().timer!.runningSince).not.toBeNull()
-    fireEvent.click(within(running).getByRole('button', { name: '+10 min' }))
-    expect(within(running).queryByRole('button', { name: '+10 min' })).toBeNull()
-    fireEvent.click(within(running).getByRole('button', { name: 'Stop' }))
-    expect(useTimerStore.getState().timer).toBeNull()
+    act(() => useTimerStore.getState().pause())
+    expect(within(running).getByText(/Paused/)).toBeInTheDocument()
+    act(() => useTimerStore.getState().finish('stop'))
     expect(screen.getByRole('button', { name: 'Start Pomodoro' })).toBeEnabled()
+  })
+
+  it('does not say there are no sessions while one is running (M4)', () => {
+    useFocusStore.setState({ loaded: true, serverSynced: true, sessions: [] })
+    render(<FocusView />)
+    expect(screen.queryByText('No focus sessions today.')).toBeNull()
+    expect(screen.getByText('A session is running.')).toBeInTheDocument()
   })
 })
