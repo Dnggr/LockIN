@@ -111,4 +111,59 @@ describe('OjtLog', () => {
     await user.click(screen.getByRole('button', { name: 'Add entry' }))
     expect(repo.addEntry).not.toHaveBeenCalled()
   })
+
+  const fill = async (user: ReturnType<typeof userEvent.setup>, tin: string, tout: string, brk: string) => {
+    await user.type(screen.getByLabelText('Time in'), tin)
+    await user.type(screen.getByLabelText('Time out'), tout)
+    await user.clear(screen.getByLabelText('Break (min)'))
+    await user.type(screen.getByLabelText('Break (min)'), brk)
+  }
+
+  it('Time out before Time in asks whether it is an overnight shift before saving (M23)', async () => {
+    render(<OjtLog />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await fill(user, '17:00', '08:00', '60')
+    await user.click(screen.getByRole('button', { name: 'Add entry' }))
+    expect(repo.addEntry).not.toHaveBeenCalled()
+    expect(screen.getByText('Time out is before time in. Is this an overnight shift?')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Yes, overnight' }))
+    expect(repo.addEntry).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/overnight shift\?/)).toBeNull()
+  })
+
+  it('"Fix times" closes the question and saves nothing; changing a time also closes it', async () => {
+    render(<OjtLog />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await fill(user, '17:00', '08:00', '60')
+    await user.click(screen.getByRole('button', { name: 'Add entry' }))
+    await user.click(screen.getByRole('button', { name: 'Fix times' }))
+    expect(screen.queryByText(/overnight shift\?/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Add entry' }))
+    expect(screen.getByText(/overnight shift\?/)).toBeTruthy()
+    await user.clear(screen.getByLabelText('Time out'))
+    await user.type(screen.getByLabelText('Time out'), '18:00')
+    expect(screen.queryByText(/overnight shift\?/)).toBeNull()
+    expect(repo.addEntry).not.toHaveBeenCalled()
+  })
+
+  it('a break longer than the time worked is refused with a message (M23)', async () => {
+    render(<OjtLog />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await fill(user, '09:00', '10:00', '120')
+    expect(screen.getByText('The break is longer than the time worked.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add entry' })).toBeDisabled()
+    await user.clear(screen.getByLabelText('Break (min)'))
+    await user.type(screen.getByLabelText('Break (min)'), '30')
+    expect(screen.getByRole('button', { name: 'Add entry' })).toBeEnabled()
+  })
+
+  it('the date cannot be after today (M12)', async () => {
+    render(<OjtLog />)
+    expect(screen.getByLabelText('Date')).toHaveAttribute('max', '2026-12-16')
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await fill(user, '08:00', '17:00', '60')
+    await user.clear(screen.getByLabelText('Date'))
+    await user.type(screen.getByLabelText('Date'), '2026-12-20')
+    expect(screen.getByRole('button', { name: 'Add entry' })).toBeDisabled()
+  })
 })

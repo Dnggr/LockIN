@@ -14,6 +14,10 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenLocalPages: vi.fn(),
   listenRemoteChanges: vi.fn(),
 }))
+vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/tasks/tasksRepo')>()),
+  createTask: vi.fn(() => 'new'),
+}))
 vi.mock('../../src/health/healthRepo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/health/healthRepo')>()),
   addWater: vi.fn(),
@@ -26,6 +30,7 @@ vi.mock('../../src/motivation/habitsRepo', async (importOriginal) => ({
 
 import { TodayView } from '../../src/today/TodayView'
 import { createPage } from '../../src/notes/pagesRepo'
+import { createTask } from '../../src/tasks/tasksRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import type { Page } from '../../src/notes/pageModel'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -151,6 +156,21 @@ describe('TodayView', () => {
 })
 
 describe('QuickNote', () => {
+  it('a leading "t " makes a task with the same quick-add rules, not a note (M10)', async () => {
+    show()
+    await userEvent.type(screen.getByLabelText('Quick note'), 't call the plumber tomorrow 9am{Enter}')
+    expect(createPage).not.toHaveBeenCalled()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({ title: 'call the plumber', targetDate: '2026-12-17' })
+    expect(screen.getByText('Added to Tasks · Tomorrow')).toBeTruthy()
+  })
+
+  it('a note that merely starts with t stays a note', async () => {
+    show()
+    await userEvent.type(screen.getByLabelText('Quick note'), 'tea with Ana{Enter}')
+    expect(createTask).not.toHaveBeenCalled()
+    expect(createPage).toHaveBeenCalled()
+  })
+
   it('creates the Quick notes root page, then the note under it', async () => {
     vi.mocked(createPage).mockReturnValueOnce('qn').mockReturnValueOnce('note')
     usePagesStore.setState({ pages: [page('Work', { order: 1000 }), page('Quick notes', { order: 500, deletedAt: 1 })] })

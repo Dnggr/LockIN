@@ -50,7 +50,9 @@ describe('StatsView', () => {
     render(<StatsView />)
     const tiles = screen.getByRole('region', { name: 'Totals' })
     expect(within(tiles).getByText('1 h 30 min')).toBeTruthy()
-    expect(within(tiles).getByText('0 / 486 h')).toBeTruthy()
+    // No log yet: no invented 486 h target (M12).
+    expect(within(tiles).queryByText(/486/)).toBeNull()
+    expect(within(tiles).getByText('No log yet')).toBeTruthy()
     expect(within(tiles).getByText('8 h')).toBeTruthy()
     expect(screen.getByRole('button', { name: '30 days', pressed: true })).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Focus minutes per day, last 30 days' })).toBeTruthy()

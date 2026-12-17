@@ -45,7 +45,9 @@ function Exercise({ date }: { date: DateStr }) {
   const [type, setType] = useState('')
   const [minutes, setMinutes] = useState('')
   const n = Number(minutes)
-  const valid = type.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 600
+  const minutesOk = Number.isInteger(n) && n >= 1 && n <= 600
+  const valid = type.trim() !== '' && minutesOk
+  const badMinutes = minutes.trim() !== '' && !minutesOk
   return (
     <div className="space-y-2">
       <ul className="space-y-1">
@@ -77,11 +79,12 @@ function Exercise({ date }: { date: DateStr }) {
         <label className="text-sm">
           Minutes
           <input type="number" min={1} max={600} value={minutes} onChange={(e) => setMinutes(e.target.value)}
-            className={`${input} mt-1 block w-24`} />
+            aria-invalid={badMinutes} className={`${input} mt-1 block w-24`} />
         </label>
-        <button type="submit" className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500">
+        <button type="submit" disabled={!valid} className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-50">
           Add exercise
         </button>
+        {badMinutes && <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">Enter whole minutes, 1 to 600.</p>}
       </form>
     </div>
   )

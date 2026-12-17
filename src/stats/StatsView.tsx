@@ -7,6 +7,7 @@ import { isOnline } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
 import { useHoursStore } from '../templates/hoursStore'
+import { activeOjtLog } from '../templates/ojtModel'
 import { BarChart } from './charts/BarChart'
 import { ChartCard, type CardStatus } from './charts/ChartCard'
 import { fmtMinutes, fmtNum, longDay } from './charts/chartKit'
@@ -91,7 +92,7 @@ export function StatsView() {
       <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Focus time" sub={when} value={focusReady ? fmtMinutes(sum(focus)) : <Pending />} />
         <Tile label="Tasks done" sub={when} value={tasksReady ? sum(done) : <Pending />} />
-        <Tile label="OJT hours" sub="All time" value={hoursReady ? `${oneDec(ojt.total)} / ${fmtNum(ojt.target)} h` : <Pending />} />
+        <Tile label="OJT hours" sub="All time" value={hoursReady ? (activeOjtLog(logs) ? `${oneDec(ojt.total)} / ${fmtNum(ojt.target)} h` : 'No log yet') : <Pending />} />
         <Tile label="Average sleep" sub={when} value={healthReady ? (avgSleep === null ? '–' : `${oneDec(avgSleep)} h`) : <Pending />} />
       </section>
 

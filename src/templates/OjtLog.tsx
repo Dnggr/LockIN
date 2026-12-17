@@ -19,19 +19,62 @@ function fmtDate(d: DateStr): string {
 
 const TIME = /^\d\d:\d\d$/
 interface Draft { date: string; timeIn: string; timeOut: string; breakMin: string; work: string }
-function parseDraft(d: Draft) {
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+const BREAK_MSG = 'The break is longer than the time worked.'
+const OVERNIGHT_MSG = 'Time out is before time in. Is this an overnight shift?'
+
+/** Time out earlier than time in: counted as past midnight, so ask first (M23). */
+const isOvernight = (p: { timeIn: string; timeOut: string }) => toMin(p.timeOut) < toMin(p.timeIn)
+/** Minutes from in to out, past midnight when out is earlier. */
+const spanMin = (p: { timeIn: string; timeOut: string }) => (toMin(p.timeOut) - toMin(p.timeIn) + 1440) % 1440
+
+function parseDraft(d: Draft, today: DateStr) {
   const n = Number(d.breakMin)
-  const ok = d.date !== '' && TIME.test(d.timeIn) && TIME.test(d.timeOut) && d.breakMin.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 600 && d.work.length <= 2000
+  const ok = d.date !== '' && d.date <= today && TIME.test(d.timeIn) && TIME.test(d.timeOut) && d.breakMin.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 600 && d.work.length <= 2000
   return ok ? { date: d.date, timeIn: d.timeIn, timeOut: d.timeOut, breakMin: n, work: d.work } : null
 }
 
-function EntryFields({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+/** A break that eats the whole shift is a typo, not an entry. */
+const breakTooLong = (p: ReturnType<typeof parseDraft>) => p !== null && p.breakMin > spanMin(p)
+
+/** Shared by Add and Edit: the two checks above, and the overnight question that gates saving. */
+function useEntryForm(draft: Draft, today: DateStr, save: (p: NonNullable<ReturnType<typeof parseDraft>>) => void) {
+  const parsed = parseDraft(draft, today)
+  const tooLong = breakTooLong(parsed)
+  const [ask, setAsk] = useState(false)
+  const submit = () => {
+    if (!parsed || tooLong) return
+    if (isOvernight(parsed) && !ask) { setAsk(true); return }
+    setAsk(false)
+    save(parsed)
+  }
+  return {
+    ok: parsed !== null && !tooLong,
+    ask,
+    closeAsk: () => setAsk(false),
+    submit,
+    notice: (
+      <>
+        {tooLong && <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">{BREAK_MSG}</p>}
+        {ask && (
+          <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-sm">
+            <span>{OVERNIGHT_MSG}</span>
+            <button type="button" className={ghost} onClick={submit}>Yes, overnight</button>
+            <button type="button" className={ghost} onClick={() => setAsk(false)}>Fix times</button>
+          </div>
+        )}
+      </>
+    ),
+  }
+}
+
+function EntryFields({ draft, setDraft, today }: { draft: Draft; setDraft: (d: Draft) => void; today: DateStr }) {
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value })
   return (
     <>
       <label className="text-sm">
         Date
-        <input type="date" value={draft.date} onChange={set('date')} className={`${input} mt-1 block`} />
+        <input type="date" max={today} value={draft.date} onChange={set('date')} className={`${input} mt-1 block`} />
       </label>
       <label className="text-sm">
         Time in
@@ -54,28 +97,36 @@ function EntryFields({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) =
 }
 
 function AddEntry({ logId, today }: { logId: string; today: DateStr }) {
-  const [draft, setDraft] = useState<Draft>({ date: today, timeIn: '', timeOut: '', breakMin: '60', work: '' })
-  const parsed = parseDraft(draft)
+  const [draft, setDraftState] = useState<Draft>({ date: today, timeIn: '', timeOut: '', breakMin: '60', work: '' })
+  const form = useEntryForm(draft, today, (p) => {
+    addEntry(ctx(), { logId, ...p })
+    setDraftState({ ...draft, timeIn: '', timeOut: '', work: '' })
+  })
+  // Any change to the entry withdraws the overnight question.
+  const setDraft = (d: Draft) => { form.closeAsk(); setDraftState(d) }
   return (
     <form
       className="flex flex-wrap items-end gap-3"
       onSubmit={(ev) => {
         ev.preventDefault()
-        if (!parsed) return
-        addEntry(ctx(), { logId, ...parsed })
-        setDraft({ ...draft, timeIn: '', timeOut: '', work: '' })
+        form.submit()
       }}
     >
-      <EntryFields draft={draft} setDraft={setDraft} />
-      <button type="submit" disabled={!parsed} className={primary}>Add entry</button>
+      <EntryFields draft={draft} setDraft={setDraft} today={today} />
+      <button type="submit" disabled={!form.ok} className={primary}>Add entry</button>
+      {form.notice}
     </form>
   )
 }
 
-function EntryRow({ e }: { e: HoursEntry }) {
+function EntryRow({ e, today }: { e: HoursEntry; today: DateStr }) {
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState<Draft>({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
-  const parsed = parseDraft(draft)
+  const [draft, setDraftState] = useState<Draft>({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
+  const form = useEntryForm(draft, today, (p) => {
+    updateEntry(ctx(), e.id, p)
+    setEditing(false)
+  })
+  const setDraft = (d: Draft) => { form.closeAsk(); setDraftState(d) }
   if (editing) {
     return (
       <li>
@@ -83,14 +134,13 @@ function EntryRow({ e }: { e: HoursEntry }) {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(ev) => {
             ev.preventDefault()
-            if (!parsed) return
-            updateEntry(ctx(), e.id, parsed)
-            setEditing(false)
+            form.submit()
           }}
         >
-          <EntryFields draft={draft} setDraft={setDraft} />
-          <button type="submit" disabled={!parsed} className={primary}>Save</button>
+          <EntryFields draft={draft} setDraft={setDraft} today={today} />
+          <button type="submit" disabled={!form.ok} className={primary}>Save</button>
           <button type="button" className={ghost} onClick={() => setEditing(false)}>Cancel</button>
+          {form.notice}
         </form>
       </li>
     )
@@ -103,7 +153,7 @@ function EntryRow({ e }: { e: HoursEntry }) {
         <span className="tabular-nums">{hrs(entryHours(e))}</span>
         <span className="ml-auto flex items-center gap-2">
           <button type="button" className={ghost} aria-label={`Edit entry ${e.date}`} onClick={() => {
-            setDraft({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
+            setDraftState({ date: e.date, timeIn: e.timeIn, timeOut: e.timeOut, breakMin: String(e.breakMin), work: e.work })
             setEditing(true)
           }}>Edit</button>
           <ConfirmDelete label={`Delete entry ${e.date}`} onConfirm={() => trashEntry(ctx(), e.id)} />
@@ -204,7 +254,7 @@ export function OjtLog() {
                 <h4 className="font-semibold">{fmtDate(g.date)}</h4>
                 <span className="tabular-nums">{hrs(g.hours)}</span>
               </div>
-              <ul className="space-y-2">{g.entries.map((e) => <EntryRow key={e.id} e={e} />)}</ul>
+              <ul className="space-y-2">{g.entries.map((e) => <EntryRow key={e.id} e={e} today={today} />)}</ul>
             </li>
           ))}
         </ul>

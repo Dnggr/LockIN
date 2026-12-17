@@ -166,4 +166,22 @@ describe('HealthView', () => {
     await userEvent.click(add)
     expect(addExercise).toHaveBeenCalledWith(expect.anything(), '2026-12-16', 'Run', 30)
   })
+
+  it('invalid minutes disable Add exercise and say why (M11)', async () => {
+    load([])
+    render(<HealthView />)
+    await userEvent.type(screen.getByLabelText('Type'), 'Run')
+    const add = screen.getByRole('button', { name: 'Add exercise' })
+    expect(screen.queryByText('Enter whole minutes, 1 to 600.')).toBeNull()
+    for (const v of ['-5', '0', '601', '2.5']) {
+      await userEvent.clear(screen.getByLabelText('Minutes'))
+      await userEvent.type(screen.getByLabelText('Minutes'), v)
+      expect(add).toBeDisabled()
+      expect(screen.getByText('Enter whole minutes, 1 to 600.')).toBeTruthy()
+    }
+    await userEvent.clear(screen.getByLabelText('Minutes'))
+    await userEvent.type(screen.getByLabelText('Minutes'), '30')
+    expect(add).toBeEnabled()
+    expect(screen.queryByText('Enter whole minutes, 1 to 600.')).toBeNull()
+  })
 })
