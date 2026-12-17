@@ -6,6 +6,16 @@ import { Tooltip } from './Tooltip'
 export interface RefLine { value: number; label: string }
 
 /**
+ * Where the reference label goes: above the dashed line at its start, unless the series passes through
+ * that spot, then below. `ys` are the series' y coordinates under the label's span (px, viewBox units),
+ * `yRef` the dashed line's y. The text is ~10 px tall, 4 px off the line.
+ */
+export function labelSide(ys: number[], yRef: number): 'above' | 'below' {
+  const hits = (lo: number, hi: number) => ys.some((y) => y >= lo - 2 && y <= hi + 2)
+  return hits(yRef - 16, yRef) && !hits(yRef, yRef + 16) ? 'below' : 'above'
+}
+
+/**
  * One 2px line, gaps where the value is null (a gap is not a zero). Markers sit on every point for up to
  * 14 days, else only on points that would otherwise vanish (no neighbour). A reference line is dashed
  * and muted, never the series color.
@@ -33,6 +43,10 @@ export function LineChart({ label, dates, values, ticks, yMax, format, note, are
     if (k > 0 && values[k - 1] !== null) segments[segments.length - 1].push(k)
     else segments.push([k])
   })
+  // The series under the label's span decides which side of the dashed line the label sits on.
+  const labelEnd = L + 4 + (reference ? reference.label.length * 5.6 : 0)
+  const underLabel = values.flatMap((v, k) => (v !== null && x(k) - 4 <= labelEnd ? [y(v)] : []))
+  const refSide = reference ? labelSide(underLabel, y(reference.value)) : 'above'
   const i = hover.index
   const iv = i === null ? null : values[i]
   const dense = markers === 'end' || dates.length > 14
@@ -43,7 +57,7 @@ export function LineChart({ label, dates, values, ticks, yMax, format, note, are
         {reference && (
           <g>
             <line x1={L} x2={W - R} y1={y(reference.value)} y2={y(reference.value)} strokeWidth={1.5} strokeDasharray="6 4" className="stroke-neutral-500 dark:stroke-neutral-400" />
-            <text x={L + 4} y={y(reference.value) - 4} textAnchor="start" className={AXIS_TEXT}>{reference.label}</text>
+            <text x={L + 4} y={y(reference.value) + (refSide === 'below' ? 13 : -4)} textAnchor="start" className={AXIS_TEXT}>{reference.label}</text>
           </g>
         )}
         {i !== null && <line x1={x(i)} x2={x(i)} y1={T} y2={T + PH} strokeWidth={1} className="stroke-neutral-400 dark:stroke-neutral-600" />}

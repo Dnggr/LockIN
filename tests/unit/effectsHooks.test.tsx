@@ -58,6 +58,21 @@ it('the ghost starts at the height of the row it replaces', async () => {
   rect.mockRestore()
 })
 
+it('two tasks with the same title: the ghost takes the ticked row\'s height', async () => {
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { height: this.getAttribute('data-task-id') === 't2' ? 70 : 40 } as DOMRect
+  })
+  document.documentElement.dataset.motion = 'on'
+  vi.mocked(setTaskDone).mockImplementation((_ctx, t) => {
+    useTasksStore.setState({ tasks: useTasksStore.getState().tasks.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x)) })
+  })
+  useTasksStore.setState({ uid: 'u', loaded: true, serverSynced: true, tasks: [base, { ...base, id: 't2' }] })
+  render(<MemoryRouter initialEntries={['/tasks?tab=nodate']}><Routes><Route path="/tasks/:id?" element={<TasksView />} /></Routes></MemoryRouter>)
+  await userEvent.click(screen.getAllByLabelText('Done: Pop')[1])
+  expect((document.querySelector('[data-ghost]') as HTMLElement).style.getPropertyValue('--ghost-h')).toBe('70px')
+  rect.mockRestore()
+})
+
 it('switching tab right after ticking shows no ghost on the new tab', async () => {
   ghostSetup('on')
   await userEvent.click(screen.getByLabelText('Done: Pop'))

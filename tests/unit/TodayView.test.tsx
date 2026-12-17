@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { isOnline } from '../../src/sync/index'
 
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({
@@ -77,6 +78,7 @@ beforeEach(() => {
   useHoursStore.setState({ uid: 'u1', logs: [], entries: [], loaded: true, serverSynced: true })
 })
 afterEach(() => {
+  vi.mocked(isOnline).mockReturnValue(true)
   cleanup()
   vi.useRealTimers()
 })
@@ -284,12 +286,10 @@ describe('TodayView OJT row', () => {
     expect(screen.getByText('No goals yet.')).toBeTruthy()
   })
 
-  it('offline with zero tasks (cache loaded) says "Nothing due today." without waiting', async () => {
-    const { isOnline } = await import('../../src/sync/index')
+  it('offline with zero tasks (cache loaded) says "Nothing due today." without waiting', () => {
     vi.mocked(isOnline).mockReturnValue(false)
     useTasksStore.setState({ tasks: [], serverSynced: false })
     show()
     expect(screen.getByText('Nothing due today.')).toBeTruthy()
-    vi.mocked(isOnline).mockReturnValue(true)
   })
 })

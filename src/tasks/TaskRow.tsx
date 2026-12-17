@@ -34,7 +34,7 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
 export function toggleDone(task: Task, done: boolean): void {
   if (done) {
     endTimerFor(task.id)
-    markJustDone(task.id, task.title)
+    markJustDone(task.id)
   }
   const { tasks, ctx } = useTasksStore.getState()
   setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
@@ -60,7 +60,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
   const chip = estimateChip(task)
   const actual = done && task.actualMin !== null && task.actualMin > 0 ? `actual ${task.actualMin} min` : null
   return (
-    <li aria-label={task.title} className="flex items-center gap-3 py-2">
+    <li aria-label={task.title} data-task-id={task.id} className="flex items-center gap-3 py-2">
       <input
         type="checkbox"
         aria-label={`Done: ${task.title}`}

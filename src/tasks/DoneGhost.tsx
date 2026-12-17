@@ -7,9 +7,9 @@ const justDone = new Map<string, { at: number; height: number }>()
 const RECENT_MS = 400
 
 /** The row's height is read now, while the row is still on screen, so its ghost starts the same size. */
-export function markJustDone(id: string, title = ''): void {
-  const box = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((el) => el.getAttribute('aria-label') === `Done: ${title}`)
-  justDone.set(id, { at: Date.now(), height: box?.closest('li')?.getBoundingClientRect().height ?? 0 })
+export function markJustDone(id: string): void {
+  const row = document.querySelector(`li[data-task-id="${CSS.escape(id)}"]`)
+  justDone.set(id, { at: Date.now(), height: row?.getBoundingClientRect().height ?? 0 })
 }
 
 const recent = (id: string) => Date.now() - (justDone.get(id)?.at ?? 0) < RECENT_MS
@@ -39,7 +39,7 @@ export function useDoneGhosts(list: Task[], scope = ''): { ghosts: Ghost[]; drop
       .map((task, index) => ({ task, index, height: justDone.get(task.id)?.height ?? 0 }))
       .filter(({ task }) => !ids.has(task.id) && recent(task.id))
     if (added.length > 0) setGhosts((g) => [...g, ...added])
-  }, [list])
+  }, [list, scope])
   return { ghosts, drop: (id) => setGhosts((g) => g.filter((x) => x.task.id !== id)) }
 }
 

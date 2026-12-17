@@ -16,12 +16,12 @@ test('polish 1.1.1 shots', async ({ browser }) => {
   await page.getByLabel('Target hours').fill('24')
   await page.getByRole('button', { name: 'Create log' }).click()
   const today = new Date()
-  for (let i = 3; i >= 1; i--) {
+  for (let i = 28; i >= 1; i = i === 28 ? 3 : i - 1) { // 28 days ago: a full day, so the line starts at the target
     const d = new Date(today.getTime() - i * 86_400_000)
     const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     await page.getByLabel('Date').fill(ds)
-    await page.getByLabel('Time in').fill('08:00')
-    await page.getByLabel('Time out').fill('17:00')
+    await page.getByLabel('Time in').fill(i === 28 ? '00:00' : '08:00')
+    await page.getByLabel('Time out').fill(i === 28 ? '23:59' : '17:00')
     await page.getByLabel('Break (min)').fill('0')
     await page.getByLabel('What I did').fill('Work')
     await page.getByRole('button', { name: 'Add entry' }).click()
