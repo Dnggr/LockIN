@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { collection, disableNetwork, doc, enableNetwork, getDoc, getDocFromCache, getDocsFromServer, setDoc, waitForPendingWrites, type Firestore, type Timestamp } from 'firebase/firestore'
+import { collection, disableNetwork, doc, enableNetwork, getDoc, getDocFromCache, getDocsFromServer, serverTimestamp, setDoc, waitForPendingWrites, type Firestore, type Timestamp } from 'firebase/firestore'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Page } from '../../src/notes/pageModel'
-import { createPage, listenLocalPages, listenRemoteChanges, restorePage, savePage, trashPage } from '../../src/notes/pagesRepo'
+import { createPage, listenLocalPages, listenRemoteChanges, readPageFromCache, restorePage, savePage, trashPage } from '../../src/notes/pagesRepo'
 import { createSyncCursor } from '../../src/sync/syncCursor'
 import { closeAllDevices, memoryStorage, openDevice, uniqueEmail, waitFor } from './helpers'
 
@@ -36,6 +36,18 @@ describe('pagesRepo', () => {
     expect(data).toMatchObject({ title: 'Hello', content: '{"type":"doc"}', parentId: null, order: 1000, deletedAt: null })
     expect(typeof data.updatedAt).toBe('number')
     expect(data.syncedAt).not.toBeNull()
+  })
+
+  it('readPageFromCache sees a live page and treats a purged tombstone as gone', async () => {
+    const d = await openDevice(uniqueEmail('rpc'), true)
+    const id = createPage(d.ctx, { parentId: null, order: 1000 })
+    savePage(d.ctx, id, { title: 'Kept' })
+    await d.flush()
+    expect(await readPageFromCache(d.ctx, id)).toMatchObject({ id, title: 'Kept' })
+    await setDoc(pageRef(d, id), { deletedAt: Date.now() }, { merge: true })
+    await d.flush()
+    await setDoc(pageRef(d, id), { purgedAt: Date.now(), updatedAt: Date.now(), syncedAt: serverTimestamp() })
+    expect(await readPageFromCache(d.ctx, id)).toBeNull()
   })
 
   it('pinned is written by savePage, read as false when absent, and survives trash and restore', async () => {
