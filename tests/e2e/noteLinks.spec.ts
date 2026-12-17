@@ -78,3 +78,22 @@ test('[[ links, backlinks and pins', async ({ browser }) => {
   await sidebar.getByRole('button', { name: 'Unpin Host note' }).click({ force: true })
   await expect(sidebar.getByText('Pinned')).toHaveCount(0)
 })
+
+test('[[ with no match offers to create the note, and the tree shows the title as it is typed', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  const page = await openDevice(ctx, await createUser('linkcreate'), 'A')
+  const title = page.getByRole('textbox', { name: 'Title', exact: true })
+  const sidebar = page.getByLabel('Sidebar')
+
+  await newPage(page)
+  await title.fill('Host')
+  // The tree follows the field at once, not after the 2 s autosave.
+  await expect(sidebar.getByRole('link', { name: 'Host' })).toBeVisible({ timeout: 1000 })
+  await title.press('Enter')
+  await page.keyboard.type('see [[Brand new idea')
+  const list = page.getByRole('listbox', { name: 'Link to a note' })
+  await expect(list.getByRole('option')).toHaveText(['Create “Brand new idea”'])
+  await page.keyboard.press('Enter')
+  await expect(editor(page).locator('[data-note-link-anchor]')).toHaveCount(1)
+  await expect(sidebar.getByRole('link', { name: 'Brand new idea' })).toBeVisible()
+})

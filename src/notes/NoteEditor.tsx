@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { MAKE_TASK } from './linkedTask'
+import { createRootPage } from './newPage'
 import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
 import type { SuggestState } from './noteLink'
@@ -82,9 +83,11 @@ interface Props {
   sizeState: SizeState
   /** Filled with the editor, so the title can hand focus to the body. */
   editorRef?: RefObject<Editor | null>
+  /** Shown but not editable (a note in Trash). */
+  readOnly?: boolean
 }
 
-export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState, editorRef }: Props) {
+export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState, editorRef, readOnly = false }: Props) {
   // A change was refused for size: show the full banner until the next accepted change.
   const [rejected, setRejected] = useState(false)
   const fullRef = useRef(sizeState === 'full')
@@ -102,7 +105,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   unreadableRef.current = unreadable
 
   const editor = useEditor({
-    editable: !unreadable,
+    editable: !unreadable && !readOnly,
     extensions: [
       ...noteExtensions({
         placeholder: 'Start writing…',
@@ -112,6 +115,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
         link: {
           currentPageId: pageId,
           getPages: () => usePagesStore.getState().pages,
+          createPage: (title) => createRootPage(title),
           onSuggest: (s) => setSuggest(s),
           onSuggestKey: (e) => suggestKeyRef.current(e),
         },
@@ -155,11 +159,11 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
 
   useEffect(() => {
     if (!editor) return
-    if (editor.isEditable === unreadable) editor.setEditable(!unreadable, false)
+    if (editor.isEditable === (unreadable || readOnly)) editor.setEditable(!unreadable && !readOnly, false)
     if (unreadable) return // keep what is shown; the stored note is left alone
     if (content === JSON.stringify(editor.getJSON())) return
     editor.chain().setMeta(STORED_CONTENT, true).setContent(parseContent(content), { emitUpdate: false }).run()
-  }, [editor, content, revision, unreadable])
+  }, [editor, content, revision, unreadable, readOnly])
 
   return (
     <div>
@@ -180,7 +184,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
         <button
           type="button"
           title="Make task (Ctrl+Shift+T)"
-          disabled={!canMakeTask || unreadable}
+          disabled={!canMakeTask || unreadable || readOnly}
           // Keep the editor focused, or the button would disable itself before the click lands.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor?.commands.makeTask()}
@@ -195,7 +199,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             aria-label={f.label}
             title={f.label}
             aria-pressed={active[f.key]}
-            disabled={unreadable}
+            disabled={unreadable || readOnly}
             // Keep the selection in the editor.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => f.run(editor!.chain().focus(), active[f.key])}

@@ -78,6 +78,15 @@ describe('TrashView habits, goals, quotes and templates', () => {
     expect(restoreTemplate).toHaveBeenCalledWith(expect.anything(), 't1')
   })
 
+  it('a trashed note says how many subpages went with it', () => {
+    const pg = (id: string, parentId: string | null, deletedAt: number | null) => ({ id, title: id, content: '', parentId, order: 1, updatedAt: 0, syncedAt: null, deletedAt })
+    usePagesStore.setState({ pages: [pg('parent', null, d), pg('kid', 'parent', d), pg('kid2', 'parent', d), pg('alone', null, d)] })
+    render(<TrashView />)
+    expect(screen.getByText('parent').closest('li')).toHaveTextContent('with 2 subpages')
+    expect(screen.getByText('alone').closest('li')).not.toHaveTextContent('subpage')
+    usePagesStore.setState({ pages: [] })
+  })
+
   it('is empty when nothing is trashed', () => {
     useMotivationStore.setState({ habits: [], goals: [], quotes: [] })
     useTemplatesStore.setState({ templates: [] })

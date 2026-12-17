@@ -25,7 +25,7 @@ import { toMarkdown } from '../../src/account/markdown'
 import { backlinksTo } from '../../src/notes/backlinks'
 import { docString, heading, paragraph, richParagraph, tasks } from '../../src/notes/docBuilder'
 import { noteExtensions } from '../../src/notes/noteExtensions'
-import { linkCandidates } from '../../src/notes/noteLink'
+import { linkCandidates, suggestItems, CREATE_PREFIX } from '../../src/notes/noteLink'
 import { NoteView } from '../../src/notes/NoteView'
 import { PageTree } from '../../src/notes/PageTree'
 import type { Page } from '../../src/notes/pageModel'
@@ -115,6 +115,18 @@ describe('linkCandidates', () => {
   it('caps at 8', () => {
     const many = Array.from({ length: 20 }, (_, i) => page(`p${i}`, { title: `Note ${i}` }))
     expect(linkCandidates(many, '', null)).toHaveLength(8)
+  })
+})
+
+describe('suggestItems', () => {
+  const pages = [page('a', { title: 'Weekly plan' })]
+  it('offers Create for a query that matches nothing, when creating is possible', () => {
+    expect(suggestItems(pages, 'brand new ', null, true)).toEqual([{ id: `${CREATE_PREFIX}brand new`, title: 'brand new', create: true }])
+  })
+  it('has no Create row for a match, an empty query, or when creating is not possible', () => {
+    expect(suggestItems(pages, 'plan', null, true).map((x) => x.id)).toEqual(['a'])
+    expect(suggestItems([], '', null, true)).toEqual([])
+    expect(suggestItems(pages, 'zzz', null, false)).toEqual([])
   })
 })
 
@@ -210,7 +222,7 @@ describe('unknown content from a newer LockIN (P7-15)', () => {
     expect(screen.getByText(NOTICE)).toBeTruthy()
     const pm = document.querySelector('.ProseMirror') as HTMLElement & { editor: ReactEditor }
     expect(pm.getAttribute('contenteditable')).toBe('false')
-    const titleInput = screen.getByDisplayValue('Host') as HTMLInputElement
+    const titleInput = screen.getByDisplayValue('Host') as HTMLTextAreaElement
     expect(titleInput.readOnly).toBe(true)
     act(() => { pm.editor.commands.insertContentAt(1, 'typed') })
     fireEvent.change(titleInput, { target: { value: 'Changed' } })
@@ -219,6 +231,19 @@ describe('unknown content from a newer LockIN (P7-15)', () => {
     unmount() // route change
     autosaver.flush()
     expect(savePage).not.toHaveBeenCalled()
+  })
+
+  it('a trashed note is read-only too: no typing, no title edits, no saving', () => {
+    setPages([page('a', { title: 'Gone', content: linkDoc('b'), deletedAt: 5 })])
+    render(<MemoryRouter><NoteView pageId="a" /></MemoryRouter>)
+    const pm = document.querySelector('.ProseMirror') as HTMLElement
+    expect(pm.getAttribute('contenteditable')).toBe('false')
+    expect((screen.getByDisplayValue('Gone') as HTMLTextAreaElement).readOnly).toBe(true)
+    expect((screen.getByRole('button', { name: 'Bold' }) as HTMLButtonElement).disabled).toBe(true)
+    // Restoring makes it editable again.
+    act(() => usePagesStore.setState({ pages: [page('a', { title: 'Gone', content: linkDoc('b') })] }))
+    expect(pm.getAttribute('contenteditable')).toBe('true')
+    expect((screen.getByRole('button', { name: 'Bold' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('a readable note has no notice and is editable', () => {

@@ -74,6 +74,14 @@ describe('NoteView', () => {
     expect(document.activeElement).toBe(document.querySelector('.ProseMirror'))
   })
 
+  it('the title is a wrapping field that keeps newlines out', () => {
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    const t = screen.getByRole('textbox', { name: 'Title' })
+    expect(t.tagName).toBe('TEXTAREA')
+    fireEvent.change(t, { target: { value: 'two\nlines\r\nhere' } })
+    expect((t as HTMLTextAreaElement).value).toBe('two lines here')
+  })
+
   it('shows the stored title and content', () => {
     render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
     expect(screen.getByDisplayValue('Hello')).toBeTruthy()
@@ -237,7 +245,7 @@ describe('NoteView', () => {
     expect(saveVersion).not.toHaveBeenCalled()
   })
 
-  it('a trashed page shows a banner with Restore and stays editable', () => {
+  it('a trashed page shows a banner with Restore and is read-only until restored', () => {
     const trashed = page({ deletedAt: 7 })
     usePagesStore.setState({ pages: [trashed] })
     render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
@@ -246,7 +254,7 @@ describe('NoteView', () => {
     expect(restorePage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(restorePage).mock.calls[0][1]).toEqual([trashed])
     expect(vi.mocked(restorePage).mock.calls[0][2]).toBe('p1')
-    expect(editor().isEditable).toBe(true)
+    expect(editor().isEditable).toBe(false)
   })
 
   it('a live page shows no trash banner', () => {

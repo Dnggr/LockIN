@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Selection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { Link } from 'react-router'
 import { backlinksTo } from './backlinks'
 import { autosaver } from './autosaverInstance'
+import { setLiveTitle } from './liveTitles'
 import { clearNoteFocus, useNoteFocus } from './noteFocus'
 import { NoteEditor } from './NoteEditor'
 import { hasUnknownContent } from './noteExtensions'
@@ -68,7 +69,7 @@ function OpenNote({ pageId }: { pageId: string }) {
   useEffect(() => () => autosaver.close(pageId), [pageId])
 
   // A page that was just created (or the journal) takes focus, so typing goes into it, not into shortcuts.
-  const titleRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
   const focusReq = useNoteFocus((s) => s.pending)
   useEffect(() => {
     if (focusReq?.id !== pageId) return
@@ -86,9 +87,24 @@ function OpenNote({ pageId }: { pageId: string }) {
   // A note this version cannot read is never saved, so its title is locked too (a save writes both fields).
   const locked = useMemo(() => hasUnknownContent(storedContent), [storedContent])
 
-  const onTitle = (t: string) => {
-    if (locked) return
+  // The title wraps instead of hiding its end: it grows with its text.
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [title])
+
+  const onTitle = (raw: string) => {
+    if (locked || trashed) return
+    const t = raw.replace(/\s*[\r\n]+\s*/g, ' ')
     setTitle(t)
+    setLiveTitle(pageId, t)
     latest.current = { ...latest.current, title: t }
     autosaver.change(pageId, t, latest.current.content)
   }
@@ -118,14 +134,15 @@ function OpenNote({ pageId }: { pageId: string }) {
         </div>
       )}
       <div className="mb-4 flex items-start gap-3">
-        <input
+        <textarea
           ref={titleRef}
+          rows={1}
           aria-label="Title"
-          className="min-w-0 flex-1 bg-transparent text-3xl font-bold outline-none"
+          className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold outline-none"
           placeholder="Untitled"
           maxLength={MAX_TITLE_LENGTH}
           value={title}
-          readOnly={locked}
+          readOnly={locked || trashed}
           onChange={(e) => onTitle(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
@@ -148,7 +165,7 @@ function OpenNote({ pageId }: { pageId: string }) {
           History
         </Link>
       </div>
-      <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} editorRef={editorRef} />
+      <NoteEditor pageId={pageId} content={editorContent.value} revision={editorContent.rev} onChange={onContent} sizeState={size} editorRef={editorRef} readOnly={trashed} />
       <Backlinks pageId={pageId} />
     </div>
   )

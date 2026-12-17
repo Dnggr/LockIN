@@ -20,10 +20,13 @@ import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from
 import { createPage, savePage, trashPage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { autosaver } from './autosaverInstance'
+import { dropLiveTitles, useLiveTitles } from './liveTitles'
 import { requestNoteFocus } from './noteFocus'
+import { createRootPage } from './newPage'
 import { createTemplate, TEMPLATE_TOO_LARGE } from '../templates/templatesRepo'
 import { useTemplatesStore } from '../templates/templatesStore'
 import { isOnline } from '../sync/index'
+import { showToast } from '../ui/toast'
 
 export const pageLabel = (p: Page) => p.title || 'Untitled'
 
@@ -51,10 +54,7 @@ export function siblingDropOrder(siblings: Page[], activeId: string, overId: str
 export function useNewRootPage(): () => void {
   const navigate = useNavigate()
   return () => {
-    const { pages, ctx } = usePagesStore.getState()
-    const roots = buildTree(pages)
-    const last = roots[roots.length - 1]?.page
-    const id = createPage(ctx(), { parentId: null, order: orderBetween(last?.order ?? null, null) })
+    const id = createRootPage()
     requestNoteFocus(id, 'title')
     navigate(`/page/${id}`)
   }
@@ -63,7 +63,16 @@ export function useNewRootPage(): () => void {
 interface Menu { id: string }
 
 export function PageTree() {
-  const pages = usePagesStore((s) => s.pages)
+  const storedPages = usePagesStore((s) => s.pages)
+  const liveTitles = useLiveTitles((s) => s.titles)
+  // A title still being typed shows at once; it is dropped when the saved one catches up.
+  const pages = useMemo(
+    () => storedPages.map((p) => (liveTitles[p.id] !== undefined && liveTitles[p.id] !== p.title ? { ...p, title: liveTitles[p.id] } : p)),
+    [storedPages, liveTitles],
+  )
+  useEffect(() => {
+    dropLiveTitles(storedPages.filter((p) => liveTitles[p.id] === p.title).map((p) => p.id))
+  }, [storedPages, liveTitles])
   const pagesReady = usePagesStore((s) => s.loaded && (s.serverSynced || !isOnline()))
   const tree = useMemo(() => buildTree(pages), [pages])
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -120,18 +129,12 @@ export function PageTree() {
     if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/notes')
   }
 
-  const [notice, setNotice] = useState<string | null>(null)
-  useEffect(() => {
-    if (!notice) return
-    const t = setTimeout(() => setNotice(null), 2000)
-    return () => clearTimeout(t)
-  }, [notice])
   const saveAsTemplate = (id: string) => {
     setMenu(null)
     const page = usePagesStore.getState().pages.find((p) => p.id === id)
     if (!page) return
     const result = createTemplate(useTemplatesStore.getState().ctx(), { name: pageLabel(page), content: autosaver.pendingContent(id) ?? page.content })
-    setNotice(result === TEMPLATE_TOO_LARGE ? TEMPLATE_TOO_LARGE : 'Saved as template')
+    showToast(result === TEMPLATE_TOO_LARGE ? TEMPLATE_TOO_LARGE : 'Saved as template')
   }
 
   const setPinned = (id: string, pinned: boolean) => {
@@ -237,9 +240,6 @@ export function PageTree() {
           +
         </button>
       </div>
-      {notice && (
-        <p role="status" className="px-3 pb-1 text-xs text-neutral-500">{notice}</p>
-      )}
       {pagesReady && !pages.some((p) => p.deletedAt === null) && (
         <p className="px-3 py-1 text-xs text-neutral-500">No notes yet.</p>
       )}

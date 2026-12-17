@@ -24,6 +24,8 @@ import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
 import { useNoteFocus } from '../../src/notes/noteFocus'
+import { setLiveTitle, useLiveTitles } from '../../src/notes/liveTitles'
+import { useToastStore } from '../../src/ui/toast'
 import type { Page } from '../../src/notes/pageModel'
 
 const page = (id: string, patch: Partial<Page> = {}): Page => ({
@@ -189,17 +191,21 @@ describe('PageTree', () => {
     expect(createTemplate).toHaveBeenCalledWith(expect.anything(), { name: 'Alpha', content: 'newer' })
   })
 
-  it('the template notice clears after 2 s', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderTree()
-      await user.click(screen.getByRole('button', { name: 'More actions for Beta' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Save as template' }))
-      expect(screen.getByText('Saved as template')).toBeInTheDocument()
-      await act(async () => { vi.advanceTimersByTime(2100) })
-      expect(screen.queryByText('Saved as template')).toBeNull()
-    } finally { vi.useRealTimers() }
+  it('Save as template says so in a toast, not as a line inside the tree', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
+    expect(useToastStore.getState().message).toBe('Saved as template')
+    expect(screen.queryByText('Saved as template')).toBeNull()
+  })
+
+  it('the tree shows the title being typed before it is saved, and drops it once saved', () => {
+    renderTree()
+    act(() => setLiveTitle('b', 'Typed now'))
+    expect(screen.getByRole('link', { name: 'Typed now' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Beta' })).toBeNull()
+    act(() => usePagesStore.setState({ pages: fixture.map((p) => (p.id === 'b' ? { ...p, title: 'Typed now' } : p)) }))
+    expect(useLiveTitles.getState().titles.b).toBeUndefined()
   })
 
   it('Save as template shows the refusal when the page is too large', async () => {
@@ -207,7 +213,7 @@ describe('PageTree', () => {
     renderTree()
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Save as template' }))
-    expect(screen.getByText('Template is too large.')).toBeInTheDocument()
+    expect(useToastStore.getState().message).toBe('Template is too large.')
   })
 
   it('right-click opens the same menu', async () => {

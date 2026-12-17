@@ -7,7 +7,7 @@ import { restoreQuote } from '../motivation/quotesRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { restoreTemplate } from '../templates/templatesRepo'
 import { useTemplatesStore } from '../templates/templatesStore'
-import { trashRoots } from './pageModel'
+import { descendantIds, trashRoots, type Page } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { pageLabel } from './PageTree'
@@ -51,6 +51,14 @@ function DeleteForever({ onConfirm }: { onConfirm: () => Promise<void> }) {
       <button type="button" onClick={open} className={`${restoreButton} text-red-600`}>Delete forever</button>
     </>
   )
+}
+
+/** "with 2 subpages": the trashed children that went along with a trashed note. */
+function SubpageCount({ pages, id }: { pages: Page[]; id: string }) {
+  const gone = new Set(pages.filter((p) => p.deletedAt !== null).map((p) => p.id))
+  const n = descendantIds(pages, id).filter((x) => gone.has(x)).length
+  if (n === 0) return null
+  return <span className="ml-2 text-xs text-neutral-500">with {n} subpage{n === 1 ? '' : 's'}</span>
 }
 
 export function TrashView() {
@@ -102,7 +110,10 @@ export function TrashView() {
               <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {roots.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                    <span className={`truncate ${p.title ? '' : 'italic text-neutral-500'}`}>{pageLabel(p)}</span>
+                    <span className="min-w-0 truncate">
+                      <span className={p.title ? '' : 'italic text-neutral-500'}>{pageLabel(p)}</span>
+                      <SubpageCount pages={pages} id={p.id} />
+                    </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <button type="button" onClick={() => restore(p.id)} className={restoreButton}>Restore</button>
                       <DeleteForever onConfirm={() => forever('pages', p.id)} />

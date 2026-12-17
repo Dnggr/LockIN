@@ -63,7 +63,7 @@ export function NoteLinkSuggest({ state, keyHandlerRef }: { state: SuggestState 
           onClick={() => state.pick(it)}
           className={`cursor-pointer truncate px-3 py-1.5 ${it.title ? '' : 'italic text-neutral-500'} ${i === index ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
         >
-          {it.title || 'Untitled'}
+          {it.create ? `Create “${it.title}”` : it.title || 'Untitled'}
         </div>
       ))}
     </div>,

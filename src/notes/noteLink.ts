@@ -9,7 +9,9 @@ export const MISSING_NOTE = 'Missing note'
 export const MAX_SUGGESTIONS = 8
 
 /** A note a link can point at. */
-export interface LinkTarget { id: string; title: string }
+export interface LinkTarget { id: string; title: string; /** A row that makes a new note with this title. */ create?: boolean }
+
+export const CREATE_PREFIX = 'create:'
 
 export interface SuggestState {
   items: LinkTarget[]
@@ -24,6 +26,8 @@ export interface NoteLinkOptions {
   currentPageId: string | null
   /** Reads the live pages when the list is built. */
   getPages: () => Page[]
+  /** Makes a note with this title and returns its id. Absent: the list never offers to create one. */
+  createPage?: (title: string) => string
   /** Called as the suggestion opens, updates and closes (null). Absent: no `[[` suggestion (read-only views). */
   onSuggest: ((state: SuggestState | null) => void) | null
   /** Asked first for each key while the list is open. Returns true when it used the key. */
@@ -47,6 +51,14 @@ export function linkCandidates(pages: Page[], query: string, currentId: string |
   return [...starts.sort(recent), ...has.sort(recent), ...rest.sort(recent)]
     .slice(0, MAX_SUGGESTIONS)
     .map((p) => ({ id: p.id, title: p.title }))
+}
+
+/** The rows of the `[[` list: the matches, or, when nothing matches a typed query, a row that makes the note. */
+export function suggestItems(pages: Page[], query: string, currentId: string | null, canCreate: boolean): LinkTarget[] {
+  const found = linkCandidates(pages, query, currentId)
+  const title = query.trim()
+  if (found.length > 0 || !title || !canCreate) return found
+  return [{ id: `${CREATE_PREFIX}${title}`, title, create: true }]
 }
 
 /**
@@ -110,14 +122,16 @@ export const NoteLink = Node.create<NoteLinkOptions>({
           if ($from.parent.type.spec.code) return false
           return !state.doc.rangeHasMark(range.from, range.to, state.schema.marks.code)
         },
-        items: ({ query }) => linkCandidates(this.options.getPages(), query, this.options.currentPageId),
+        items: ({ query }) => suggestItems(this.options.getPages(), query, this.options.currentPageId, !!this.options.createPage),
         command: ({ editor, range, props }) => {
+          const id = props.create ? this.options.createPage?.(props.title) : props.id
+          if (!id) return
           const after = editor.state.doc.resolve(range.to).nodeAfter
           const space = after?.isText && after.text?.startsWith(' ') ? [] : [{ type: 'text', text: ' ' }]
           editor
             .chain()
             .focus()
-            .insertContentAt(range, [{ type: this.name, attrs: { pageId: props.id } }, ...space])
+            .insertContentAt(range, [{ type: this.name, attrs: { pageId: id } }, ...space])
             .run()
         },
         render: () => {
