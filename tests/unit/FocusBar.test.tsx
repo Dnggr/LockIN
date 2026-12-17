@@ -88,6 +88,18 @@ describe('FocusBar', () => {
     expect(btn('Split the task')).toBeInTheDocument()
   })
 
+  it("Stop is there when time is up, also after +10 min, and keeps the task open", () => {
+    show()
+    advance(25 * MIN)
+    fireEvent.click(btn('+10 min'))
+    advance(10 * MIN)
+    expect(bar()).toHaveTextContent("Time's up.")
+    fireEvent.click(btn('Stop'))
+    expect(recordSession).toHaveBeenCalled()
+    expect(setTaskDone).not.toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Focus timer' })).toBeNull()
+  })
+
   it('+10 min is offered once', () => {
     show()
     advance(25 * MIN)

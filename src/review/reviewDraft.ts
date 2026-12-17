@@ -1,6 +1,7 @@
 import type { ReviewAnswers } from './reviewNote'
 
-const key = (uid: string, weekStart: string) => `lockin.review.draft.${uid}.${weekStart}`
+export const REVIEW_DRAFT_PREFIX = 'lockin.review.draft.'
+const key = (uid: string, weekStart: string) => `${REVIEW_DRAFT_PREFIX}${uid}.${weekStart}`
 
 /** Unsaved answers for one week on this device, or null. */
 export function loadDraft(uid: string | null, weekStart: string): ReviewAnswers | null {

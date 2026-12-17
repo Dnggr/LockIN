@@ -59,6 +59,7 @@ export function FocusBar() {
           <button type="button" className={button} disabled={!loaded} onClick={() => store.finish('done')}>Done</button>
           {!timer.extended && <button type="button" className={button} onClick={store.extend}>+10 min</button>}
           <button type="button" className={button} disabled={!loaded} onClick={split}>Split the task</button>
+          <button type="button" className={button} onClick={() => store.finish('stop')}>Stop</button>
         </>
       ) : (
         <>

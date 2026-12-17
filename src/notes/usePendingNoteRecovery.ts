@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { isOnline } from '../sync/index'
 import { recoverPending } from './pendingNotes'
+import { getDeviceName } from '../platform'
+import { autosaver } from './autosaverInstance'
+import { saveVersion } from './versionsRepo'
 import { savePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 
@@ -11,6 +14,11 @@ export function usePendingNoteRecovery(): void {
   useEffect(() => {
     if (!uid || !ready) return
     const { pages, ctx } = usePagesStore.getState()
-    recoverPending(uid, pages, (id, patch) => savePage(ctx(), id, patch))
+    recoverPending(uid, pages, (page, patch) => {
+      // Through the normal paths: history keeps the text this replaces and the recovered text.
+      if (page.content !== patch.content) saveVersion(ctx(), page.id, page.content, getDeviceName())
+      savePage(ctx(), page.id, patch)
+      saveVersion(ctx(), page.id, patch.content, getDeviceName())
+    }, (id) => autosaver.isDirty(id))
   }, [uid, ready])
 }

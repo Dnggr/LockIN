@@ -6,14 +6,26 @@ import { initTheme } from './layout/theme'
 import { initMotion } from './ui/motion'
 import { flushAppHidden, installExitFlush } from './notes/autosaver'
 import { autosaver } from './notes/autosaverInstance'
-import { stashPending } from './notes/pendingNotes'
+import { clearStashed, stashPending } from './notes/pendingNotes'
 import { usePagesStore } from './notes/pagesStore'
 import { flushAll, waitForLocalCommit } from './sync'
 import './index.css'
 
 initTheme()
 initMotion()
-installExitFlush(autosaver, (entries) => stashPending(usePagesStore.getState().uid, entries))
+installExitFlush(
+  autosaver,
+  (entries) => {
+    const { uid, pages } = usePagesStore.getState()
+    const typed = entries.flatMap((e) => {
+      const base = pages.find((p) => p.id === e.id)?.updatedAt
+      return base === undefined ? [] : [{ ...e, base }]
+    })
+    return { uid, token: stashPending(uid, typed) }
+  },
+  (ids, s) => clearStashed(s.uid, ids, s.token),
+  () => waitForLocalCommit(db),
+)
 // Electron holds the window close until pending edits are in the local Firestore queue.
 window.lockin?.onBeforeClose(async () => {
   flushAll()

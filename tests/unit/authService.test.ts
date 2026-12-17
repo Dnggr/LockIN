@@ -50,6 +50,16 @@ describe('signOutAndClear', () => {
     expect(localStorage.getItem('lockin.theme')).toBe('dark')
   })
 
+  it('clears typed note copies and review drafts, and keeps device settings', async () => {
+    localStorage.setItem('lockin.pendingNotes.u1', '{}')
+    localStorage.setItem('lockin.review.draft.u1.2026-12-14', '{}')
+    localStorage.setItem('lockin.review.draft.u2.2026-12-14', '{}')
+    localStorage.setItem('lockin.motion', 'off')
+    localStorage.setItem('lockin.deviceName', 'Laptop')
+    await signOutAndClear({ reload: () => {} })
+    expect(Object.keys(localStorage).filter((k) => k !== 'lockin.signingOut').sort()).toEqual(['lockin.deviceName', 'lockin.motion'])
+  })
+
   it('clears the Sunday auto-open key so the next account gets its own', async () => {
     localStorage.setItem('lockin.review.autoOpened', '2026-12-20')
     await signOutAndClear({ reload: () => {} })

@@ -114,11 +114,24 @@ export function flushAppHidden(a: Autosaver): void {
   flushAll()
 }
 
-/** `stash` gets the unsaved notes first, synchronously: the flush below may not reach disk before the page is gone. */
-export function installExitFlush(a: Autosaver, stash?: (entries: { id: string; title: string; content: string }[]) => void): () => void {
+/**
+ * `stash` gets the unsaved notes first, synchronously: the flush below may not reach disk before the page is gone.
+ * `committed` runs once the local commit has landed; it receives what `stash` returned so the copies can go.
+ */
+export function installExitFlush<T = void>(
+  a: Autosaver,
+  stash?: (entries: { id: string; title: string; content: string }[]) => T,
+  committed?: (ids: string[], stashed: T) => void,
+  commit?: () => Promise<void>,
+): () => void {
   const hide = () => {
-    stash?.(a.pendingEntries())
+    const entries = a.pendingEntries()
+    const stashed = stash?.(entries) as T
     a.appHidden()
+    if (stash && committed && commit && entries.length > 0) {
+      const ids = entries.map((e) => e.id)
+      void commit().then(() => committed(ids, stashed), () => {})
+    }
   }
   const onPageHide = hide
   const onVisibility = () => {

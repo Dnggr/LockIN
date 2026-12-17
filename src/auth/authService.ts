@@ -12,6 +12,8 @@ import { clearIndexedDbPersistence, terminate } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from '../firebase/app'
 import { getPlatform } from '../platform'
+import { PENDING_NOTES_PREFIX } from '../notes/pendingNotes'
+import { REVIEW_DRAFT_PREFIX } from '../review/reviewDraft'
 import { AUTO_OPEN_KEY } from '../review/autoOpenKey'
 import { flushAll, waitForLocalCommit } from '../sync/index'
 import { beginDeliberateSignOut } from './authHealth'
@@ -81,7 +83,8 @@ export async function signOutAndClear(
     console.error('Logout cleanup failed', err)
   }
   for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('lockin.cursor.')) localStorage.removeItem(key)
+    // Cursors, and everything typed on this device that has not reached the account: notes and review drafts.
+    if (['lockin.cursor.', PENDING_NOTES_PREFIX, REVIEW_DRAFT_PREFIX].some((p) => key.startsWith(p))) localStorage.removeItem(key)
   }
   localStorage.removeItem('lockin.timer')
   localStorage.removeItem(AUTO_OPEN_KEY)
