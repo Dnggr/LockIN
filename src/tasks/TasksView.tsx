@@ -66,7 +66,7 @@ export function TasksView() {
 
   const current = TABS.find((t) => t.id === tab)!
   const list = buckets[current.key]
-  const { ghosts, drop } = useDoneGhosts(list)
+  const { ghosts, drop } = useDoneGhosts(list, tab)
   const rows = withGhosts(list, ghosts)
   // An empty cache is not proof of no tasks until the server has answered, or the device is offline with its cache loaded.
   const final = loaded && (serverSynced || !isOnline())
@@ -162,7 +162,7 @@ export function TasksView() {
             ) : (
               <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {rows.map((r) => 'ghost' in r && r.ghost
-                  ? <GhostRow key={`g-${r.task.id}`} task={r.task} onDone={() => drop(r.task.id)} />
+                  ? <GhostRow key={`g-${r.task.id}`} task={r.task} height={r.height} onDone={() => drop(r.task.id)} />
                   : <TaskRow key={r.id} task={r as Task} today={today} href={`/tasks/${r.id}?tab=${tab}`} replaceState={inPlace} />)}
               </ul>
             )}

@@ -77,8 +77,8 @@ html.dark { background: #0a0a0a; }
 @keyframes fx-menu { from { opacity: 0; transform: scale(0.96); } }
 @keyframes fx-pop { 50% { transform: scale(1.15); } }
 @keyframes fx-ghost {
-  0%, 55% { opacity: 1; max-height: 3.5rem; }
-  100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+  0%, 55% { opacity: 1; height: var(--ghost-h, 2.5rem); }
+  100% { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; border-top-width: 0; }
 }
 @keyframes fx-bump { 50% { transform: scale(1.12); } }
 
@@ -92,7 +92,7 @@ html.dark { background: #0a0a0a; }
 [data-motion="on"] .fx-backdrop { animation: fx-fade 140ms ease-out; }
 [data-motion="on"] .fx-menu { animation: fx-menu 120ms ease-out; transform-origin: top right; }
 [data-motion="on"] .fx-toast { animation: fx-fade 180ms ease-out; }
-/* Done ghost: pop the ticked box, then fade and collapse the row (max-height is the one extra exception). */
+/* Done ghost: pop the ticked box, then fade and collapse the row (height, set from the replaced row, is the one extra exception). */
 [data-motion="on"] .fx-ghost { animation: fx-ghost 250ms ease-out forwards; }
 [data-motion="on"] .fx-ghost-box { animation: fx-pop 150ms ease-out; }
 [data-motion="on"] .fx-bump { animation: fx-bump 160ms ease-out; }
@@ -111,6 +111,13 @@ html.dark { background: #0a0a0a; }
   /* dnd-kit draggables (aria-roledescription) set their own transform while dragging: leave them alone. */
   [data-motion="on"] button:not([aria-roledescription]) { transition: transform 120ms ease-out; }
   [data-motion="on"] button:not(:disabled, [aria-roledescription]):active { transform: scale(0.97); }
+}
+/* Tailwind transition-* utilities (the utilities layer) outrank the base rule above, so a button using one
+   would lose the press easing. Unlayered, this wins: the utility's properties stay, plus transform. */
+[data-motion="on"] button:not([aria-roledescription], [class*="transition-none"])[class*="transition"] {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
 }
 
 /* Stats chart colors. Series: blue 450 (light) / 400 (dark), validated against white and #0a0a0a.

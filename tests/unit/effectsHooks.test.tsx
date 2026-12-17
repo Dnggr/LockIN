@@ -50,6 +50,23 @@ it('ticking under motion on leaves a visual ghost; the real task is in Done at o
   await waitFor(() => expect(document.querySelector('[data-ghost]')).toBeNull())
 })
 
+it('the ghost starts at the height of the row it replaces', async () => {
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 52 } as DOMRect)
+  ghostSetup('on')
+  await userEvent.click(screen.getByLabelText('Done: Pop'))
+  expect((document.querySelector('[data-ghost]') as HTMLElement).style.getPropertyValue('--ghost-h')).toBe('52px')
+  rect.mockRestore()
+})
+
+it('switching tab right after ticking shows no ghost on the new tab', async () => {
+  ghostSetup('on')
+  await userEvent.click(screen.getByLabelText('Done: Pop'))
+  await userEvent.click(screen.getByRole('tab', { name: /^Today/ }))
+  expect(document.querySelector('[data-ghost]')).toBeNull()
+  await userEvent.click(screen.getByRole('tab', { name: /^No date/ }))
+  expect(document.querySelector('[data-ghost]')).toBeNull()
+})
+
 it('under reduced or off there is no ghost', async () => {
   for (const m of ['off', 'reduced']) {
     ghostSetup(m)

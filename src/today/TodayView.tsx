@@ -56,7 +56,7 @@ function TodayTasks({ today }: { today: DateStr }) {
   return (
     <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {rows.map((r) => 'ghost' in r && r.ghost
-        ? <GhostRow key={`g-${r.task.id}`} task={r.task} onDone={() => drop(r.task.id)} />
+        ? <GhostRow key={`g-${r.task.id}`} task={r.task} height={r.height} onDone={() => drop(r.task.id)} />
         : <TaskRow key={r.id} task={r as Task} today={today} href={`/tasks/${r.id}?tab=today`} />)}
     </ul>
   )

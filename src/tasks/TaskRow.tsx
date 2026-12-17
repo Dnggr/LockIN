@@ -34,7 +34,7 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
 export function toggleDone(task: Task, done: boolean): void {
   if (done) {
     endTimerFor(task.id)
-    markJustDone(task.id)
+    markJustDone(task.id, task.title)
   }
   const { tasks, ctx } = useTasksStore.getState()
   setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
