@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { getDeviceName } from '../platform'
 import { autosaver } from './autosaverInstance'
 import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
+import { InertNoteLinks } from './NoteLinkView'
 import { parseContent } from './NoteEditor'
 import { savePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
@@ -31,7 +32,7 @@ function Preview({ content }: { content: string }) {
   useEffect(() => {
     editor?.commands.setContent(parseContent(content), { emitUpdate: false })
   }, [editor, content])
-  return <EditorContent editor={editor} />
+  return <InertNoteLinks.Provider value><EditorContent editor={editor} /></InertNoteLinks.Provider>
 }
 
 function sameDoc(a: string, b: string | undefined): boolean {

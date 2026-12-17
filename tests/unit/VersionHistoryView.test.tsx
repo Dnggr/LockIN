@@ -60,7 +60,19 @@ describe('VersionHistoryView', () => {
     vi.mocked(listVersions).mockResolvedValue([{ id: 'v3', content: link, savedAt: at(16, 0), deviceName: 'Laptop' }])
     usePagesStore.setState({ pages: ['p1', 'p2'].map((id) => ({ id, title: id === 'p2' ? 'Target now' : 'Note', content: doc('x'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null })) })
     renderView()
-    expect(await screen.findByRole('link', { name: 'Target now' })).toBeTruthy()
+    expect(await screen.findByText('Target now')).toBeTruthy()
+  })
+
+  it('note links in the preview are inert: not links, not focusable', async () => {
+    const link = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'noteLink', attrs: { pageId: 'p2' } }] }] })
+    vi.mocked(listVersions).mockResolvedValue([{ id: 'v3', content: link, savedAt: at(16, 0), deviceName: 'Laptop' }])
+    usePagesStore.setState({ pages: ['p1', 'p2'].map((id) => ({ id, title: id === 'p2' ? 'Target now' : 'Note', content: doc('x'), parentId: null, order: 1, updatedAt: 0, syncedAt: null, deletedAt: null })) })
+    renderView()
+    const shown = await screen.findByText('Target now')
+    expect(screen.queryByRole('link', { name: 'Target now' })).toBeNull()
+    expect(shown).not.toHaveAttribute('href')
+    expect(shown).not.toHaveAttribute('tabindex')
+    expect(shown.closest('a')).toBeNull()
   })
 
   it('selecting an entry shows its text', async () => {
