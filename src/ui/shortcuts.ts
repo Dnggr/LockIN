@@ -38,7 +38,7 @@ export function isTypingTarget(t: EventTarget | null): boolean {
 /** The shortcut shown for a palette action, found by label so the two lists cannot drift. */
 export const shortcutFor = (label: string): readonly string[] | undefined => SHORTCUTS.find((s) => s.label === label)?.keys
 
-const dialogOpen = (doc: Document) => doc.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]') !== null
+const dialogOpen = (doc: Document) => doc.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"],dialog[open]') !== null
 
 export interface ShortcutActions {
   go(path: string): void

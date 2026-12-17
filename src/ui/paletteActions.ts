@@ -5,6 +5,7 @@ import { todayStr } from '../tasks/dates'
 import { toggleTheme } from '../layout/theme'
 import { usePrefsStore } from '../settings/prefsStore'
 import { showToast } from './toast'
+import { unlockSound } from '../focus/sounds'
 
 /** What an action may do. The palette supplies these. */
 export interface PaletteContext {
@@ -31,6 +32,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     label: 'Start focus',
     run: (c) => {
       const t = useTimerStore.getState()
+      unlockSound()
       if (!t.timer) t.startPomodoro()
       c.navigate('/focus')
     },

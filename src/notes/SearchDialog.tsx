@@ -17,7 +17,7 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
   const navigate = useNavigate()
   const newNote = useNewRootPage()
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const returnTo = useRef<Element | null>(null)
 
@@ -25,7 +25,7 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
     if (!open) return
     returnTo.current = document.activeElement
     setQuery('')
-    setSelected(0)
+    setSelected(null)
     inputRef.current?.focus()
     return () => {
       const el = returnTo.current
@@ -47,7 +47,12 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
     .map((kind) => ({ kind, items: items.map((item, i) => ({ item, i })).filter((x) => x.item.kind === kind) }))
     .filter((g) => g.items.length > 0)
 
-  const active = Math.min(selected, Math.max(items.length - 1, 0))
+  // Enter opens the searched note rather than a side-effect action: when notes match and no action
+  // label starts with the query, the first note is selected (the visual order is unchanged).
+  const q = query.trim().toLowerCase()
+  const firstNote = items.findIndex((i) => i.kind === 'note')
+  const defaultIndex = firstNote > 0 && !actions.some((a) => a.label.toLowerCase().startsWith(q)) ? firstNote : 0
+  const active = Math.min(selected ?? defaultIndex, Math.max(items.length - 1, 0))
   const activeId = items[active] ? `search-opt-${items[active].id}` : undefined
   useEffect(() => {
     if (!activeId) return
@@ -111,7 +116,7 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setSelected(0) }}
+          onChange={(e) => { setQuery(e.target.value); setSelected(null) }}
           placeholder="Search notes or type a command"
           aria-label="Search notes or type a command"
           role="combobox"

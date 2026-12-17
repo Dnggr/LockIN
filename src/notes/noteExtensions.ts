@@ -38,9 +38,15 @@ let schema: ReturnType<typeof getSchema> | null = null
 export function hasUnknownContent(content: string): boolean {
   if (content === '') return false
   schema ??= getSchema(noteExtensions({ createTask: () => null }))
+  let json: unknown
+  try {
+    json = JSON.parse(content)
+  } catch {
+    return false // not JSON at all: readable as plain text, not "newer"
+  }
   try {
     // Throws on an unknown node or mark type. Not check(): an empty doc is fine here, the editor adds a paragraph.
-    schema.nodeFromJSON(JSON.parse(content))
+    schema.nodeFromJSON(json)
     return false
   } catch {
     return true

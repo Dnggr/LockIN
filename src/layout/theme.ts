@@ -1,6 +1,8 @@
 export type Theme = 'dark' | 'light' | 'system'
 
 export const THEME_KEY = 'lockin.theme'
+/** Fired by applyTheme so open views (Settings) can follow a change made elsewhere (the palette). */
+export const THEME_EVENT = 'lockin:theme'
 const THEMES: readonly Theme[] = ['dark', 'light', 'system']
 
 export function getTheme(): Theme {
@@ -22,6 +24,7 @@ function paint(t: Theme) {
 export function applyTheme(t: Theme): void {
   localStorage.setItem(THEME_KEY, t)
   paint(t)
+  window.dispatchEvent(new Event(THEME_EVENT))
 }
 
 /** Re-reads the stored theme and paints it (another window may have changed it). */

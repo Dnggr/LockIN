@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { YourData } from '../account/YourData'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
@@ -13,13 +13,18 @@ import { BUILTIN_NOTE_TEMPLATES } from '../templates/noteTemplates'
 import { useTemplatesStore } from '../templates/templatesStore'
 import { DesktopSettings } from './DesktopSettings'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
-import { applyTheme, getTheme, type Theme } from './theme'
+import { applyTheme, getTheme, THEME_EVENT, type Theme } from './theme'
 
 const field =
   'mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
 
 export function SettingsView() {
   const [theme, setTheme] = useState<Theme>(getTheme)
+  useEffect(() => {
+    const sync = () => setTheme(getTheme())
+    window.addEventListener(THEME_EVENT, sync)
+    return () => window.removeEventListener(THEME_EVENT, sync)
+  }, [])
   const [motion, setMotionState] = useState<Motion>(getMotion)
   const [device, setDevice] = useState(getDeviceName)
   const [confirmLogout, setConfirmLogout] = useState(false)

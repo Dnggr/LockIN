@@ -60,6 +60,8 @@ describe('createShortcutHandler', () => {
     h.handle(ev('?', { shiftKey: true }))
     document.body.innerHTML = '<div role="alertdialog"></div>'
     h.handle(ev('n'))
+    document.body.innerHTML = '<div role="menu"></div>'
+    h.handle(ev('n'))
     expect(a.newNote).not.toHaveBeenCalled()
     expect(a.showHelp).not.toHaveBeenCalled()
   })

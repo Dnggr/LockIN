@@ -70,7 +70,7 @@ export interface AuthWatchOptions { intervalMs?: number; reload?: () => void }
  * The listener never starts a check on later token changes: a forced refresh itself changes the token.
  */
 export function startAuthWatch(opts: AuthWatchOptions = {}): () => void {
-  const intervalMs = opts.intervalMs ?? 5 * 60_000
+  const intervalMs = opts.intervalMs ?? 15 * 60_000
   const reload = opts.reload ?? (() => location.reload())
   let hadUser = false
   let inFlightSince = 0 // 0 = no check running

@@ -41,9 +41,21 @@ describe('quickParse', () => {
     'Met two days ago',
     'tomorrow',
     'friday',
+    'Walk 30 minutes',
+    'Read for 2 hours',
+    'Plan the day',
+    'Mon-Fri standup notes',
+    'study 4-5 hours',
     '',
   ])('leaves %j unchanged', (input) => {
     expect(p(input)).toEqual({ title: input, date: null, time: null, matched: null })
+  })
+
+  it.each([
+    ['Call in 2 days', '2026-12-18'],
+    ['Call in 2 hours', '2026-12-16'],
+  ])('still parses %s', (input, date) => {
+    expect(p(input).date).toBe(date)
   })
 
   it('a bare PM hour already passed today rolls to tomorrow', () => {

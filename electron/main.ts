@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { hostname } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { isAppUrl, resolveAppFile } from './appUrls'
 import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, mergeFeatures, shouldHideOnBlur, toggleAction, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
@@ -431,6 +431,20 @@ function toggleCapture(): void {
     return
   }
   const present = (): void => {
+    presentPending = true
+    // The page shares the main window's localStorage: match the window background to the saved theme
+    // so a light-theme user does not see a dark flash.
+    void win.webContents
+      .executeJavaScript("localStorage.getItem('lockin.theme')")
+      .catch(() => null)
+      .then((t: unknown) => {
+        if (win.isDestroyed()) return
+        const dark = t === 'light' ? false : t === 'system' ? nativeTheme.shouldUseDarkColors : true
+        win.setBackgroundColor(dark ? '#111111' : '#ffffff')
+        showCapture()
+      })
+  }
+  const showCapture = (): void => {
     presentPending = false
     if (win.isDestroyed()) return
     lastPresentAt = Date.now()
@@ -445,7 +459,7 @@ function toggleCapture(): void {
     if (presentPending) return
     presentPending = true
     win.webContents.once('did-finish-load', present)
-  } else present()
+  } else if (!presentPending) present()
 }
 
 function hideCapture(): void {
