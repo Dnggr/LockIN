@@ -77,7 +77,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
   const chip = estimateChip(task)
   const actual = done && task.actualMin !== null && task.actualMin > 0 ? `actual ${task.actualMin} min` : null
   return (
-    <li aria-label={task.title} data-task-id={task.id} className="flex items-center gap-3 py-2">
+    <li aria-label={task.title} data-task-id={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <input
         type="checkbox"
         aria-label={`Done: ${task.title}`}
@@ -95,10 +95,12 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
         to={href}
         replace={replaceState !== undefined}
         state={replaceState}
-        className={`min-w-0 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${task.title ? '' : 'italic'}`}
+        className={`min-w-32 flex-1 truncate hover:underline ${done ? 'text-neutral-500 line-through' : ''} ${task.title ? '' : 'italic'}`}
       >
         {task.title || 'Untitled'}
       </Link>
+      {/* Phone: the title and Start keep the first line; the meta wraps onto a line of its own. */}
+      <span className="order-last flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pl-7 empty:hidden md:contents">
       {task.pageId && <NoteLink pageId={task.pageId} />}
       {[chip, actual].map((text) => text && (
         <span key={text} className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
@@ -115,6 +117,7 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
           <span aria-hidden="true">🔔</span> {reminderLabel(task.reminderAt, Date.now())}
         </span>
       )}
+      </span>
       <StartButton task={task} />
     </li>
   )

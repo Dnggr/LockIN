@@ -148,7 +148,7 @@ export function TasksView() {
                 aria-selected={t.id === tab}
                 aria-controls="tasks-panel"
                 onClick={() => selectTab(t.id)}
-                className={`whitespace-nowrap border-b-2 px-3 py-1.5 text-sm ${
+                className={`whitespace-nowrap border-b-2 px-2 py-1.5 text-sm sm:px-3 ${
                   t.id === tab ? 'border-blue-600 font-medium' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
                 }`}
               >

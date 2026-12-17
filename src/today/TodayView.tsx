@@ -16,6 +16,7 @@ import { useTasksStore } from '../tasks/tasksStore'
 import { useHoursReady, useHoursStore } from '../templates/hoursStore'
 import { activeOjtLog, logSummary } from '../templates/ojtModel'
 import { useToday } from '../tasks/useToday'
+import { useMotivationReady, useMotivationStore } from '../motivation/motivationStore'
 import { QuickNote } from './QuickNote'
 
 /** `Wednesday, Dec 16`, from the local date string (no time zone shift). */
@@ -24,7 +25,7 @@ export function todayHeading(date: DateStr): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 }
 
-const sectionCls = 'space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800'
+const sectionCls = 'min-w-0 space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800'
 
 function Section({ name, to, children }: { name: string; to: string; children: ReactNode }) {
   return (
@@ -80,7 +81,7 @@ function OjtRow({ today }: { today: DateStr }) {
     <div className="space-y-1 py-2">
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-medium">OJT</span>
-        <span className="tabular-nums text-sm">{`${total.toFixed(2)} / ${log.targetHours} h`}</span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums text-sm">{`${total.toFixed(2)} / ${log.targetHours} h`}</span>
       </div>
       <ProgressBar name="OJT" pct={Math.min(100, Math.floor((total / log.targetHours) * 100))} />
     </div>
@@ -92,12 +93,16 @@ export function TodayView() {
   const today = useToday()
   const hasOjt = useHoursStore((s) => s.logs.some((l) => l.deletedAt === null))
   const hoursReady = useHoursReady()
+  const hasGoals = useMotivationStore((s) => s.goals.some((g) => g.deletedAt === null))
+  // M20: no heading over an empty body while the stores load; the section appears with its content.
+  const motivationReady = useMotivationReady()
+  const showGoals = hasGoals || hasOjt || (motivationReady && hoursReady)
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-6 py-8 md:max-w-5xl">
       <h1 className="text-2xl font-bold">{todayHeading(today)}</h1>
       <QuoteCard date={today} />
 
-      <div className="grid gap-4 md:grid-cols-2 md:gap-x-8">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-8">
         <Section name="Tasks" to="/tasks">
           <TodayTasks today={today} />
         </Section>
@@ -117,10 +122,12 @@ export function TodayView() {
           <HabitList date={today} onlyScheduled />
         </Section>
 
-        <Section name="Goals" to="/motivation">
-          <GoalList compact hideEmpty={hasOjt || !hoursReady} />
-          <OjtRow today={today} />
-        </Section>
+        {showGoals && (
+          <Section name="Goals" to="/motivation">
+            <GoalList compact hideEmpty={hasOjt} />
+            <OjtRow today={today} />
+          </Section>
+        )}
       </div>
 
       <div className={sectionCls}>

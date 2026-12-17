@@ -39,6 +39,17 @@ function Badge() {
   )
 }
 
+/** Phone only: the sidebar badge is not there, so say so above the page when the device is not syncing. */
+function PhoneSyncNotice() {
+  const status = useSyncStatus(syncTracker)
+  if (status.kind !== 'offline' && status.kind !== 'error') return null
+  return (
+    <div aria-label="Sync notice" className="border-b border-neutral-200 bg-neutral-50 px-4 py-1.5 md:hidden dark:border-neutral-800 dark:bg-neutral-900">
+      <SyncBadge status={status} onRetry={() => syncTracker.retry()} />
+    </div>
+  )
+}
+
 const navItem = ({ isActive }: { isActive: boolean }) =>
   `block rounded px-3 py-1.5 text-sm ${
     isActive
@@ -111,8 +122,25 @@ function PageRoute() {
   return id ? <NoteView pageId={id} /> : null
 }
 
-const barItem = ({ isActive }: { isActive: boolean }) =>
-  `flex flex-1 items-center justify-center text-sm ${isActive ? 'font-semibold' : 'text-neutral-500'}`
+/** Which bottom tab owns a path: notes and their history belong to Notes, the pages listed under More to More. */
+export function barTabFor(pathname: string): 'today' | 'notes' | 'tasks' | 'calendar' | 'more' | null {
+  const first = pathname.split('/')[1] ?? ''
+  if (first === 'today') return 'today'
+  if (first === 'notes' || first === 'page' || first === 'journal') return 'notes'
+  if (first === 'tasks') return 'tasks'
+  if (first === 'calendar') return 'calendar'
+  if (['more', 'focus', 'health', 'motivation', 'review', 'stats', 'templates', 'trash', 'settings'].includes(first)) return 'more'
+  return null
+}
+
+function BarLink({ to, tab, children }: { to: string; tab: NonNullable<ReturnType<typeof barTabFor>>; children: string }) {
+  const active = barTabFor(useLocation().pathname) === tab
+  return (
+    <Link to={to} aria-current={active ? 'page' : undefined} className={`flex flex-1 items-center justify-center text-sm ${active ? 'font-semibold' : 'text-neutral-500'}`}>
+      {children}
+    </Link>
+  )
+}
 
 /** Phone only: what the desktop sidebar holds below the tree. */
 function More() {
@@ -236,6 +264,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <PhoneSyncNotice />
         <FocusBar />
         <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
           <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>
@@ -267,11 +296,11 @@ export function AppShell() {
         aria-label="Bottom bar"
         className="fixed inset-x-0 bottom-0 flex h-14 border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
       >
-        <NavLink to="/today" className={barItem}>Today</NavLink>
-        <NavLink to="/notes" className={barItem}>Notes</NavLink>
-        <NavLink to="/tasks" className={barItem}>Tasks</NavLink>
-        <NavLink to="/calendar" className={barItem}>Calendar</NavLink>
-        <NavLink to="/more" className={barItem}>More</NavLink>
+        <BarLink to="/today" tab="today">Today</BarLink>
+        <BarLink to="/notes" tab="notes">Notes</BarLink>
+        <BarLink to="/tasks" tab="tasks">Tasks</BarLink>
+        <BarLink to="/calendar" tab="calendar">Calendar</BarLink>
+        <BarLink to="/more" tab="more">More</BarLink>
       </nav>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onShowShortcuts={(from) => { setHelpReturn(from); setHelpOpen(true) }} />
       <ShortcutsSheet open={helpOpen} returnTo={helpReturn} onClose={() => setHelpOpen(false)} />

@@ -34,7 +34,10 @@ export function CalendarView() {
   const today = useToday()
   const weekStart = usePrefsStore((s) => s.prefs.weekStart)
   const tasks = useTasksStore((s) => s.tasks)
-  const view: View = search.get('view') === 'week' ? 'week' : 'month'
+  // M15: the month grid is too cramped for a phone, so the week list is the phone's default.
+  const [phone] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches)
+  const asked = search.get('view')
+  const view: View = asked === 'week' || (asked !== 'month' && phone) ? 'week' : 'month'
   const focused = validDay(search.get('d')) ? (search.get('d') as DateStr) : today
   const [dragging, setDragging] = useState<Task | null>(null)
 

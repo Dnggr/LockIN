@@ -52,7 +52,7 @@ function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-medium">{goal.name}</span>
         {compact ? (
-          <span className="tabular-nums text-sm">{`${goal.current} / ${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}</span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums text-sm">{`${goal.current} / ${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}</span>
         ) : (
           <ConfirmDelete label={`Delete goal ${goal.name}`} onConfirm={() => trashGoal(ctx(), goal.id)} />
         )}
