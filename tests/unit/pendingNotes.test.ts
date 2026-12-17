@@ -56,42 +56,63 @@ describe('exit backup', () => {
   })
 })
 
+const actions = () => ({ apply: vi.fn(), discard: vi.fn(), isDirty: vi.fn(() => false) })
+const from = (...pages: Page[]) => async (id: string) => pages.find((p) => p.id === id) ?? null
+
 describe('recovery', () => {
-  it('applies a copy only when the page is still the one it was typed on', () => {
+  it('applies a copy only when the page is still the one it was typed on', async () => {
     stashPending('u1', [entry('A', 1000)])
-    const apply = vi.fn()
-    expect(recoverPending('u1', [page('A', { updatedAt: 1000 })], apply)).toBe(1)
-    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ id: 'A' }), { title: 't', content: 'body' })
+    const a = actions()
+    expect(await recoverPending('u1', from(page('A', { updatedAt: 1000 })), a)).toBe(1)
+    expect(a.apply).toHaveBeenCalledWith(expect.objectContaining({ id: 'A' }), { title: 't', content: 'body' })
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
-  it('discards it when anything changed the page since, whichever clock is ahead', () => {
+  it('hands a copy that no longer fits to discard (changed, trashed or gone), never to apply', async () => {
     stashPending('u1', [entry('A', 1000), entry('B', 1000), entry('C', 1000), entry('D', 1000)])
-    const apply = vi.fn()
-    recoverPending('u1', [page('A', { updatedAt: 1001 }), page('B', { updatedAt: 999 }), page('C', { updatedAt: 1000, deletedAt: 9 })], apply)
-    expect(apply).not.toHaveBeenCalled()
+    const a = actions()
+    await recoverPending('u1', from(page('A', { updatedAt: 1001 }), page('B', { updatedAt: 999 }), page('C', { updatedAt: 1000, deletedAt: 9 })), a)
+    expect(a.apply).not.toHaveBeenCalled()
+    expect(a.discard.mock.calls.map((c) => c[0]?.id ?? null)).toEqual(['A', 'B', 'C', null])
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
-  it('leaves a note that is being edited right now for the next start', () => {
+  it('leaves a note that is being edited right now for the next start', async () => {
     stashPending('u1', [entry('A', 1000)])
-    const apply = vi.fn()
-    recoverPending('u1', [page('A', { updatedAt: 1000 })], apply, (id) => id === 'A')
-    expect(apply).not.toHaveBeenCalled()
+    const a = actions()
+    a.isDirty.mockReturnValue(true)
+    await recoverPending('u1', from(page('A', { updatedAt: 1000 })), a)
+    expect(a.apply).not.toHaveBeenCalled()
     expect(localStorage.getItem(KEY)).toContain('body')
   })
 
-  it('belongs to one account', () => {
-    stashPending('u1', [entry('A', 1)])
-    const apply = vi.fn()
-    recoverPending('u2', [page('A', { updatedAt: 1 })], apply)
-    expect(apply).not.toHaveBeenCalled()
+  it('leaves a note the cache cannot tell about', async () => {
+    stashPending('u1', [entry('A', 1000)])
+    const a = actions()
+    await recoverPending('u1', async () => { throw new Error('not cached') }, a)
+    expect(a.apply).not.toHaveBeenCalled()
+    expect(a.discard).not.toHaveBeenCalled()
+    expect(localStorage.getItem(KEY)).toContain('body')
   })
 
-  it('drops malformed storage silently', () => {
+  it('a copy stashed while recovery was waiting survives', async () => {
+    stashPending('u1', [entry('A', 1000)])
+    const a = actions()
+    await recoverPending('u1', async (id) => { stashPending('u1', [entry('A', 1000, 'newer')]); return page(id, { updatedAt: 1000 }) }, a)
+    expect(localStorage.getItem(KEY)).toContain('newer')
+  })
+
+  it('belongs to one account', async () => {
+    stashPending('u1', [entry('A', 1)])
+    const a = actions()
+    await recoverPending('u2', from(page('A', { updatedAt: 1 })), a)
+    expect(a.apply).not.toHaveBeenCalled()
+  })
+
+  it('drops malformed storage silently', async () => {
     for (const bad of ['null', '[]', '"x"', '{"A":{"title":1}}', '{oops']) {
       localStorage.setItem(KEY, bad)
-      expect(() => recoverPending('u1', [page('A')], vi.fn())).not.toThrow()
+      await expect(recoverPending('u1', from(page('A')), actions())).resolves.toBe(0)
     }
   })
 

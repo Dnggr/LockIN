@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { waitForPendingWrites } from 'firebase/firestore'
 import { db } from './firebase/app'
 import { initTheme } from './layout/theme'
 import { initMotion } from './ui/motion'
@@ -24,7 +25,8 @@ installExitFlush(
     return { uid, token: stashPending(uid, typed) }
   },
   (ids, s) => clearStashed(s.uid, ids, s.token),
-  () => waitForLocalCommit(db),
+  // The server's acknowledgement, not the local commit: a tab on the memory cache (second tab, fallback) commits in memory only.
+  () => waitForPendingWrites(db),
 )
 // Electron holds the window close until pending edits are in the local Firestore queue.
 window.lockin?.onBeforeClose(async () => {

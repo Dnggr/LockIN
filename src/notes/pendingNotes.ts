@@ -61,25 +61,42 @@ export function clearStashed(uid: string | null, ids: string[], token: number): 
 }
 
 /**
- * Applies what is still stashed. A note is restored only when its stored updatedAt equals the base
- * the copy was typed on. A note being edited right now (`isDirty`) is left stashed for the next start.
+ * Applies what is still stashed, deciding against `getPage` (the cache, not the store: the store lags it).
+ * A copy is restored only when the page's updatedAt equals the base it was typed on. Otherwise it is
+ * discarded through `discard`, so the text can go to history. A note being edited right now (`isDirty`),
+ * or one the cache cannot tell about (getPage throws), stays stashed for the next start.
  */
-export function recoverPending(
+export async function recoverPending(
   uid: string,
-  pages: Page[],
-  apply: (page: Page, patch: { title: string; content: string }) => void,
-  isDirty: (id: string) => boolean = () => false,
-): number {
-  const all = read(uid)
+  getPage: (id: string) => Promise<Page | null>,
+  actions: {
+    apply: (page: Page, patch: { title: string; content: string }) => void
+    discard: (page: Page | null, note: PendingNote) => void
+    isDirty?: (id: string) => boolean
+  },
+): Promise<number> {
+  const start = read(uid)
+  const done: Array<[string, number]> = []
   let restored = 0
-  for (const [id, n] of Object.entries(all)) {
-    if (isDirty(id)) continue
-    delete all[id]
-    const page = pages.find((p) => p.id === id)
-    if (!page || page.deletedAt !== null || page.updatedAt !== n.base) continue
-    apply(page, { title: n.title, content: n.content })
-    restored++
+  for (const [id, n] of Object.entries(start)) {
+    if (actions.isDirty?.(id)) continue
+    let page: Page | null
+    try {
+      page = await getPage(id)
+    } catch {
+      continue
+    }
+    done.push([id, n.token])
+    if (page && page.deletedAt === null && page.updatedAt === n.base) {
+      actions.apply(page, { title: n.title, content: n.content })
+      restored++
+    } else {
+      actions.discard(page, n)
+    }
   }
-  write(uid, all)
+  // A hide during the awaits may have stashed a newer copy of a note: only drop what was handled.
+  const now = read(uid)
+  for (const [id, token] of done) if (now[id]?.token === token) delete now[id]
+  write(uid, now)
   return restored
 }

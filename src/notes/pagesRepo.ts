@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocFromCache,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -103,6 +104,15 @@ function toPage(snap: QueryDocumentSnapshot): Page {
     deletedAt: typeof d.deletedAt === 'number' ? d.deletedAt : null,
     pinned: d.pinned === true,
   }
+}
+
+/**
+ * One page as the on-device cache has it right now: the store's list can lag the cache.
+ * Null when the page does not exist. Throws when the cache does not hold it (unknown).
+ */
+export async function readPageFromCache(ctx: RepoCtx, id: string): Promise<Page | null> {
+  const snap = await getDocFromCache(pageRef(ctx, id))
+  return snap.exists() ? toPage(snap as QueryDocumentSnapshot) : null
 }
 
 /** All pages from the on-device cache only, deleted ones included. Never reads from the server itself. */
