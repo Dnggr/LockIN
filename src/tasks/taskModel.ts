@@ -73,6 +73,29 @@ export function shiftReminder(reminderAt: number, repeat: Exclude<Repeat, 'none'
   return new Date(y, m - 1, dd, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()).getTime()
 }
 
+/** The same clock time, `days` calendar days later (or earlier). */
+export function shiftReminderDays(reminderAt: number, days: number): number {
+  const d = new Date(reminderAt)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()).getTime()
+}
+
+/**
+ * Moving a task from one day to another moves its reminder by the same number of days (Q-4).
+ * A task with no day before keeps its reminder as set.
+ */
+export function reminderAfterMove(reminderAt: number | null, from: DateStr | null, to: DateStr | null): number | null {
+  if (reminderAt === null || from === null || to === null || from === to) return reminderAt
+  return shiftReminderDays(reminderAt, daysBetween(from, to))
+}
+
+/** Within one day (Q-5): reminder time of day first (no time last), then priority, then title. */
+export function byTimePriorityTitle(a: Task, b: Task): number {
+  const key = (t: Task) => (t.reminderAt === null ? Infinity : new Date(t.reminderAt).getHours() * 60 + new Date(t.reminderAt).getMinutes())
+  const ka = key(a)
+  const kb = key(b)
+  return (ka === kb ? 0 : ka < kb ? -1 : 1) || b.priority - a.priority || a.title.localeCompare(b.title)
+}
+
 const LEARN_WINDOW = 20
 const LEARN_MIN_SAMPLES = 5
 const LEARN_THRESHOLD = 1.2
@@ -125,18 +148,18 @@ export function bucket(tasks: Task[], today: DateStr): { today: Task[]; upcoming
   const live = tasks.filter((t) => t.deletedAt === null)
   const open = live.filter((t) => t.status === 'open')
   const day = (t: Task) => taskDay(t) as string
-  const byTitle = (a: Task, b: Task) => a.title.localeCompare(b.title)
   return {
     today: open
       .filter((t) => taskDay(t) !== null && day(t) <= today)
       .sort((a, b) => {
         const ao = day(a) < today ? 0 : 1
         const bo = day(b) < today ? 0 : 1
-        return ao - bo || b.priority - a.priority || byTitle(a, b)
+        // Overdue tasks keep priority order; today's go by time first (Q-5).
+        return ao - bo || (ao === 0 ? b.priority - a.priority || a.title.localeCompare(b.title) : byTimePriorityTitle(a, b))
       }),
     upcoming: open
       .filter((t) => taskDay(t) !== null && day(t) > today)
-      .sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0) || b.priority - a.priority),
+      .sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0) || byTimePriorityTitle(a, b)),
     noDate: open
       .filter((t) => taskDay(t) === null)
       .sort((a, b) => b.priority - a.priority || b.updatedAt - a.updatedAt),

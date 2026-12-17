@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { usePrefsStore } from '../settings/prefsStore'
 import { addDays, addMonthsClamped, monthGrid, weekDays, type DateStr } from '../tasks/dates'
-import { taskDay, type Task } from '../tasks/taskModel'
+import { byTimePriorityTitle, taskDay, type Task } from '../tasks/taskModel'
 import { updateTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
@@ -25,8 +25,6 @@ import { WeekList } from './WeekList'
 type View = 'month' | 'week'
 
 const validDay = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d
-
-const byPriority = (a: Task, b: Task) => b.priority - a.priority || a.title.localeCompare(b.title)
 
 const btn =
   'rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
@@ -57,8 +55,8 @@ export function CalendarView() {
       if (t.targetDate !== null && t.deadline !== null && t.deadline !== t.targetDate) at(t.deadline).deadlines.push(t)
     }
     for (const e of map.values()) {
-      e.tasks.sort(byPriority)
-      e.deadlines.sort(byPriority)
+      e.tasks.sort(byTimePriorityTitle)
+      e.deadlines.sort(byTimePriorityTitle)
     }
     return map
   }, [tasks])

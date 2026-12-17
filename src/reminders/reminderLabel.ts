@@ -1,11 +1,18 @@
 const pad = (n: number) => String(n).padStart(2, '0')
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** Same local day as `now` → 'HH:MM' (24 h); otherwise 'MMM D HH:MM', e.g. 'Dec 17 09:00'. */
+/** 12 h clock, as everywhere else in the app: 3:00 PM. */
+export function timeLabel(at: number): string {
+  const d = new Date(at)
+  const h = d.getHours()
+  return `${h % 12 === 0 ? 12 : h % 12}:${pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+/** Same local day as `now` → 'h:mm AM/PM'; otherwise 'MMM D h:mm AM/PM', e.g. 'Dec 17 9:00 AM'. */
 export function reminderLabel(at: number, now: number): string {
   const d = new Date(at)
   const n = new Date(now)
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const time = timeLabel(at)
   const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
   return sameDay ? time : `${MONTHS[d.getMonth()]} ${d.getDate()} ${time}`
 }

@@ -26,4 +26,21 @@ describe('rescheduleTo (R4)', () => {
   it('a target-only task moves its target', () => {
     expect(rescheduleTo(task({ targetDate: '2026-12-16' }), '2026-12-18')).toEqual({ targetDate: '2026-12-18' })
   })
+  describe('reminder follows the day (Q-4)', () => {
+    const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).getTime()
+    it('shifts reminderAt by the same days, keeping the clock time', () => {
+      const r = rescheduleTo(task({ deadline: '2026-12-18', reminderAt: at(18, 14, 0) }), '2026-12-22')
+      expect(r).toEqual({ deadline: '2026-12-22', reminderAt: at(22, 14, 0) })
+    })
+    it('shifts backwards too', () => {
+      const r = rescheduleTo(task({ targetDate: '2026-12-22', reminderAt: at(22, 9, 30) }), '2026-12-19')
+      expect(r.reminderAt).toBe(at(19, 9, 30))
+    })
+    it('keeps a reminder when the task had no date', () => {
+      expect(rescheduleTo(task({ reminderAt: at(18, 14, 0) }), '2026-12-22')).toEqual({ deadline: '2026-12-22' })
+    })
+    it('leaves reminderAt out when there is none', () => {
+      expect('reminderAt' in rescheduleTo(task({ deadline: '2026-12-18' }), '2026-12-22')).toBe(false)
+    })
+  })
 })

@@ -129,6 +129,31 @@ describe('bucket', () => {
   })
 })
 
+describe('bucket time order (Q-5)', () => {
+  const today = '2026-12-15'
+  const rem = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  it('Upcoming: within a day by reminder time, then priority, then title; no time last', () => {
+    const b = bucket([
+      mk({ id: 'pm', title: 'Call mom', deadline: '2026-12-16', reminderAt: rem(16, 15) }),
+      mk({ id: 'none-hi', title: 'A', deadline: '2026-12-16', priority: 3 }),
+      mk({ id: 'am', title: 'Call', deadline: '2026-12-16', reminderAt: rem(16, 8) }),
+      mk({ id: 'early', title: 'Call John', deadline: '2026-12-16', reminderAt: rem(16, 7, 30) }),
+      mk({ id: 'none-lo', title: 'B', deadline: '2026-12-16' }),
+      mk({ id: 'next', title: 'Z', deadline: '2026-12-17', reminderAt: rem(17, 6) }),
+    ], today)
+    expect(b.upcoming.map((t) => t.id)).toEqual(['early', 'am', 'pm', 'none-hi', 'none-lo', 'next'])
+  })
+  it('Today: by time, then priority, then title; overdue still first', () => {
+    const b = bucket([
+      mk({ id: 'late', title: 'b', deadline: today, reminderAt: rem(15, 18) }),
+      mk({ id: 'noTime', title: 'a', deadline: today, priority: 3 }),
+      mk({ id: 'morning', title: 'z', deadline: today, reminderAt: rem(15, 6) }),
+      mk({ id: 'over', title: 'o', deadline: '2026-12-10', reminderAt: rem(10, 20) }),
+    ], today)
+    expect(b.today.map((t) => t.id)).toEqual(['over', 'morning', 'late', 'noTime'])
+  })
+})
+
 describe('R6 reminder shift', () => {
   const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m, d, h, min).getTime()
   it('daily keeps local clock time across a month end', () => {

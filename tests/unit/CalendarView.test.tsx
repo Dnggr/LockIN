@@ -118,6 +118,24 @@ describe('CalendarView', () => {
     expect(screen.getByRole('button', { name: 'Fin' })).toHaveClass('line-through')
   })
 
+  it('orders a day by time and shows the time on chips that have one (Q-5)', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 17, h, m).getTime()
+    renderCal('/calendar', [
+      task('Call mom', { deadline: '2026-12-17', reminderAt: at(15) }),
+      task('Morning run', { deadline: '2026-12-17', reminderAt: at(6) }),
+      task('Plain', { deadline: '2026-12-17', priority: 3 }),
+    ])
+    const chips = within(cell('2026-12-17')).getAllByRole('button').filter((b) => b.textContent !== '+')
+    expect(chips.map((c) => c.textContent)).toEqual(['6:00 AMMorning run', '3:00 PMCall mom', 'Plain'])
+  })
+
+  it('a drop moves the reminder with the day (Q-4)', () => {
+    const at = (d: number) => new Date(2026, 11, d, 14).getTime()
+    renderCal('/calendar', [task('Bank', { deadline: '2026-12-17', reminderAt: at(17) })])
+    dropOn('Bank', '2026-12-22')
+    expect(updateTask).toHaveBeenCalledWith(expect.anything(), 'Bank', { deadline: '2026-12-22', reminderAt: at(22) })
+  })
+
   it('shows 3 chips then "+N more", which opens the week of that day', async () => {
     vi.useRealTimers()
     renderCal('/calendar', ['a', 'b', 'c', 'd', 'e'].map((id) => task(id, { deadline: '2026-12-17' })))
