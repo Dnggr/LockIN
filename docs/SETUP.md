@@ -80,7 +80,7 @@ replaces the old one cleanly (`apt` skips a package with the same version).
 ## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-1.1.1-amd64.deb
+sudo apt install ./release/LockIN-1.1.2-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
 
@@ -106,6 +106,29 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.1.2
+
+Fixes from a hands-on pass:
+- A new note puts the cursor in its title, and the journal in its body, so typing right away
+  is never lost or taken as a shortcut.
+- Undo: completing or deleting a task and moving a note to Trash show an **Undo** button for
+  5 seconds (hover or focus keeps it open).
+- Moving a task to another day moves its reminder with it. A reminder in the past is refused.
+- Tasks within a day are sorted by time, and calendar chips show the time.
+- Quick-add leaves "every monday" and "3 day trip" alone and no longer strips words from titles.
+- Weekly review keeps your unsaved answers as a draft on this device.
+- Typing in a note right before a reload or crash is kept and restored on the next start (if
+  nobody changed the note since; otherwise it goes into the note's version history).
+- Keyboard: "Skip to content" link, one Tab stop per note in the sidebar (arrow keys move
+  between notes, Shift+F10 opens a note's menu), menus work with arrow keys and Esc.
+- Phone: task titles stay readable, Today no longer scrolls sideways, the focus bar's first tap
+  works, the calendar opens on Week, and offline shows above the page.
+- The Focus page no longer repeats the timer bar's buttons; once time is up the bar offers
+  Done, +10 min, Split and Stop.
+- Habit days follow "Week starts on"; the quote of the day stays the same all day.
+- Windows: logging off or shutting down no longer waits on LockIN in the tray, and your typing
+  is saved first.
 
 ## What's new in 1.1.1
 
