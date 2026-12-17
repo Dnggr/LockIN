@@ -43,7 +43,7 @@ export function LineChart({ label, dates, values, ticks, yMax, format, note, are
         {reference && (
           <g>
             <line x1={L} x2={W - R} y1={y(reference.value)} y2={y(reference.value)} strokeWidth={1.5} strokeDasharray="6 4" className="stroke-neutral-500 dark:stroke-neutral-400" />
-            <text x={W - R} y={y(reference.value) - 4} textAnchor="end" className={AXIS_TEXT}>{reference.label}</text>
+            <text x={L + 4} y={y(reference.value) - 4} textAnchor="start" className={AXIS_TEXT}>{reference.label}</text>
           </g>
         )}
         {i !== null && <line x1={x(i)} x2={x(i)} y1={T} y2={T + PH} strokeWidth={1} className="stroke-neutral-400 dark:stroke-neutral-600" />}
