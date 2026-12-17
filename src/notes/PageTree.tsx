@@ -14,7 +14,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
 import { createPage, savePage, trashPage } from './pagesRepo'
@@ -87,10 +87,19 @@ export function PageTree() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  // Where focus was when the menu opened: Esc gives it back there.
+  const menuOpener = useRef<Element | null>(null)
+  const openMenu = (id: string) => {
+    menuOpener.current = document.activeElement
+    setMenu({ id })
+  }
   useEffect(() => {
     if (!menu) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(null)
+      if (e.key !== 'Escape') return
+      setMenu(null)
+      const el = menuOpener.current
+      if (el instanceof HTMLElement && el.isConnected) el.focus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -173,10 +182,21 @@ export function PageTree() {
     savePage(usePagesStore.getState().ctx(), a.id, { order })
   }
 
+  // The keyboard's way to reorder: one step among the siblings.
+  const moveBy = (id: string, step: -1 | 1) => {
+    setMenu(null)
+    const page = pages.find((p) => p.id === id)
+    const siblings = page && siblingsOf(page.parentId)
+    const neighbour = siblings?.[(siblings?.findIndex((p) => p.id === id) ?? 0) + step]
+    if (!siblings || !neighbour) return
+    const order = siblingDropOrder(siblings, id, neighbour.id)
+    if (order !== null) savePage(usePagesStore.getState().ctx(), id, { order })
+  }
+
   const renderList = (nodes: TreeNode[], depth: number) => (
     <SortableContext items={nodes.map((n) => n.page.id)} strategy={verticalListSortingStrategy}>
       <ul role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Pages' : undefined}>
-        {nodes.map((node) => (
+        {nodes.map((node, i) => (
           <Row
             key={node.page.id}
             node={node}
@@ -185,7 +205,11 @@ export function PageTree() {
             menuOpen={menu?.id === node.page.id}
             onToggle={() => toggle(node.page.id)}
             onAdd={() => addSubpage(node)}
-            onMenu={() => setMenu({ id: node.page.id })}
+            canUp={i > 0}
+            canDown={i < nodes.length - 1}
+            onMove={(step) => moveBy(node.page.id, step)}
+            onAddFromMenu={() => { setMenu(null); addSubpage(node) }}
+            onMenu={() => openMenu(node.page.id)}
             onCloseMenu={() => setMenu(null)}
             onTrash={() => moveToTrash(node.page.id)}
             onSaveTemplate={() => saveAsTemplate(node.page.id)}
@@ -257,6 +281,10 @@ interface RowProps {
   menuOpen: boolean
   onToggle(): void
   onAdd(): void
+  canUp: boolean
+  canDown: boolean
+  onMove(step: -1 | 1): void
+  onAddFromMenu(): void
   onMenu(): void
   onCloseMenu(): void
   onTrash(): void
@@ -273,7 +301,7 @@ const ACTIONS =
 const ICON_BTN =
   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-300 hover:text-neutral-900 dark:hover:bg-neutral-700 dark:hover:text-neutral-100'
 
-function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, onPin, onHistory, children }: RowProps) {
+function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFromMenu, onToggle, onAdd, onMenu, onCloseMenu, onTrash, onSaveTemplate, onPin, onHistory, children }: RowProps) {
   const { page } = node
   const label = pageLabel(page)
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
@@ -285,6 +313,34 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
     opacity: isDragging ? 0.5 : undefined,
   }
   const hasChildren = node.children.length > 0
+
+  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'))
+    if (items.length === 0) return
+    e.preventDefault()
+    const at = items.indexOf(document.activeElement as HTMLButtonElement)
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[to].focus()
+  }
+
+  // One tab stop per row (the link); the rest is reached with the keys below.
+  const onLinkKey = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      e.preventDefault()
+      return onMenu()
+    }
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const links = Array.from(e.currentTarget.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('a[data-tree-link]') ?? [])
+      const next = links[links.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)]
+      e.preventDefault()
+      next?.focus()
+    } else if (hasChildren && ((e.key === 'ArrowLeft' && expanded) || (e.key === 'ArrowRight' && !expanded))) {
+      e.preventDefault()
+      onToggle()
+    }
+  }
 
   return (
     <li ref={setNodeRef} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
@@ -300,6 +356,7 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
           <button
             type="button"
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
+            tabIndex={-1}
             onClick={onToggle}
             className={`${ICON_BTN} w-4!`}
           >
@@ -311,6 +368,8 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
         <NavLink
           to={`/page/${page.id}`}
           title={label}
+          data-tree-link=""
+          onKeyDown={onLinkKey}
           className={({ isActive }) =>
             `min-w-0 flex-1 truncate rounded px-1 py-1 ${
               isActive ? 'font-medium text-neutral-900 dark:text-white' : 'text-neutral-700 dark:text-neutral-300'
@@ -327,10 +386,11 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
             className={`${ICON_BTN} cursor-grab`}
             {...attributes}
             {...listeners}
+            tabIndex={-1}
           >
             ⋮⋮
           </button>
-          <button type="button" aria-label={`Add subpage to ${label}`} title="Add subpage" onClick={onAdd} className={ICON_BTN}>
+          <button type="button" aria-label={`Add subpage to ${label}`} title="Add subpage" tabIndex={-1} onClick={onAdd} className={ICON_BTN}>
             +
           </button>
           <button
@@ -338,6 +398,7 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
             aria-label={`More actions for ${label}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
+            tabIndex={-1}
             onClick={onMenu}
             className={ICON_BTN}
           >
@@ -349,6 +410,7 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
             <div className="fixed inset-0 z-40" onClick={onCloseMenu} onContextMenu={(e) => { e.preventDefault(); onCloseMenu() }} />
             <div
               role="menu"
+              onKeyDown={onMenuKey}
               className="fx-menu absolute right-1 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
             >
               <button
@@ -359,6 +421,15 @@ function Row({ node, depth, expanded, menuOpen, onToggle, onAdd, onMenu, onClose
                 className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
               >
                 {page.pinned ? 'Unpin' : 'Pin to top'}
+              </button>
+              <button type="button" role="menuitem" onClick={onAddFromMenu} className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                Add subpage
+              </button>
+              <button type="button" role="menuitem" disabled={!canUp} onClick={() => onMove(-1)} className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800">
+                Move up
+              </button>
+              <button type="button" role="menuitem" disabled={!canDown} onClick={() => onMove(1)} className="block w-full px-3 py-1.5 text-left hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800">
+                Move down
               </button>
               <button
                 type="button"

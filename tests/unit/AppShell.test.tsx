@@ -71,6 +71,17 @@ describe('AppShell scroll', () => {
   })
 })
 
+describe('AppShell skip link', () => {
+  it('is the first tab stop and moves focus to the page content', async () => {
+    const { container } = show('/today')
+    await userEvent.tab()
+    const skip = screen.getByRole('link', { name: 'Skip to content' })
+    expect(skip).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(container.querySelector('main')).toHaveFocus()
+  })
+})
+
 describe('AppShell notes home', () => {
   it('shows no empty state before the first server snapshot', () => {
     show('/notes')

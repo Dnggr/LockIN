@@ -39,11 +39,16 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   goTo('go-today', 'Go to Today', '/today'),
   goTo('open-journal', "Open today's journal", '/journal'),
+  goTo('go-notes', 'Go to Notes', '/notes'),
   goTo('go-tasks', 'Go to Tasks', '/tasks'),
   goTo('go-calendar', 'Go to Calendar', '/calendar'),
   goTo('go-focus', 'Go to Focus', '/focus'),
   goTo('go-health', 'Go to Health', '/health'),
+  goTo('go-motivation', 'Go to Motivation', '/motivation'),
+  goTo('go-review', 'Go to Weekly review', '/review'),
   goTo('go-stats', 'Go to Stats', '/stats'),
+  goTo('go-templates', 'Go to Templates', '/templates'),
+  goTo('go-trash', 'Go to Trash', '/trash'),
   goTo('go-settings', 'Go to Settings', '/settings'),
   { id: 'add-water', label: 'Add a glass of water', run: () => {
       const date = todayStr()

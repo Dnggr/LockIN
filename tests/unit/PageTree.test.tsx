@@ -19,7 +19,7 @@ vi.mock('../../src/templates/templatesRepo', () => ({ createTemplate: vi.fn(() =
 
 import { createTemplate } from '../../src/templates/templatesRepo'
 import { useTemplatesStore } from '../../src/templates/templatesStore'
-import { createPage, trashPage } from '../../src/notes/pagesRepo'
+import { createPage, savePage, trashPage } from '../../src/notes/pagesRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
@@ -236,6 +236,81 @@ describe('PageTree', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Alpha' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/page/b')
+  })
+})
+
+describe('PageTree keyboard', () => {
+  it('a row is one tab stop: only the link is tabbable', () => {
+    renderTree()
+    for (const name of ['Reorder Alpha', 'Add subpage to Alpha', 'More actions for Alpha', 'Collapse Alpha']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('tabindex', '-1')
+    }
+    expect(screen.getByRole('link', { name: 'Alpha' })).not.toHaveAttribute('tabindex', '-1')
+  })
+
+  it('arrow keys move focus between the visible rows', async () => {
+    renderTree()
+    screen.getByRole('link', { name: 'Alpha' }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('link', { name: 'Alpha child' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus() // the last row stays
+    await userEvent.keyboard('{ArrowUp}')
+    expect(screen.getByRole('link', { name: 'Alpha child two' })).toHaveFocus()
+  })
+
+  it('ArrowLeft collapses and ArrowRight expands a parent row', async () => {
+    renderTree()
+    screen.getByRole('link', { name: 'Alpha' }).focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(screen.queryByRole('link', { name: 'Alpha child' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Alpha' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('link', { name: 'Alpha child' })).toBeInTheDocument()
+  })
+
+  it('Shift+F10 and the Menu key open the row menu with the first item focused', async () => {
+    renderTree()
+    screen.getByRole('link', { name: 'Beta' }).focus()
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    expect(screen.getByRole('menuitem', { name: 'Pin to top' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus()
+    await userEvent.keyboard('{ContextMenu}')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('the menu moves with arrows, Home and End, and Esc returns focus to the ... button', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    const items = screen.getAllByRole('menuitem')
+    expect(items[0]).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(items[1]).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    expect(items[items.length - 1]).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(items[0]).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(items[items.length - 1]).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    expect(items[0]).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'More actions for Beta' })).toHaveFocus()
+  })
+
+  it('the menu can add a subpage and move a row up or down', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add subpage' }))
+    expect(vi.mocked(createPage).mock.calls[0][1]).toEqual({ parentId: 'b', order: 1000 })
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(savePage).toHaveBeenCalledWith(expect.anything(), 'b', { order: 0 })
   })
 })
 

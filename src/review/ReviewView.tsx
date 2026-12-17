@@ -8,6 +8,7 @@ import { usePrefsStore } from '../settings/prefsStore'
 import { addDays } from '../tasks/dates'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
+import { clearDraft, loadDraft, saveDraft } from './reviewDraft'
 import { weekStats, type WeekStats } from './reviewModel'
 import type { DateStr } from '../tasks/dates'
 import { findReviewNote, parseAnswers, rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
@@ -54,17 +55,25 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
     return p && p.deletedAt === null ? p.title || 'Untitled' : null
   }
   // Until the user types, the answers follow the saved note (it may arrive after mount); typing takes over.
-  const [typed, setTyped] = useState<ReviewAnswers | null>(null)
+  // A draft not yet saved as a note comes back from this device's storage (per account and week).
+  const uid = usePagesStore((s) => s.uid)
+  const [typed, setTyped] = useState<ReviewAnswers | null>(() => loadDraft(uid, stats.start))
   const answers: ReviewAnswers = typed ?? (note && parseAnswers(note.content, titleOf)) ?? { well: '', notWell: '', focus: '' }
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const lines = statLines(stats)
   const go = (d: string) => navigate(`/review/${d}`)
-  const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => { setSaved(null); setTyped({ ...answers, [k]: e.target.value }) }
+  const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => {
+    const next = { ...answers, [k]: e.target.value }
+    setSaved(null)
+    setTyped(next)
+    saveDraft(uid, stats.start, next)
+  }
 
   const write = () => {
     setConfirming(false)
+    clearDraft(uid, stats.start)
     const { pages, ctx } = usePagesStore.getState()
     setSaved({ id: saveReview(ctx(), pages, stats, answers), title: reviewTitle(stats.start, stats.end) })
   }

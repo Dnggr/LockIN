@@ -16,6 +16,7 @@ import { usePrefsStore } from '../../src/settings/prefsStore'
 import { Toaster } from '../../src/ui/Toaster'
 import { PALETTE_ACTIONS } from '../../src/ui/paletteActions'
 import { usePagesStore } from '../../src/notes/pagesStore'
+import { useTasksStore } from '../../src/tasks/tasksStore'
 import type { Page } from '../../src/notes/pageModel'
 
 const doc = (text: string) => JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -53,6 +54,29 @@ function seed() {
     ],
   })
 }
+
+describe('SearchDialog tasks and destinations', () => {
+  const task = (id: string, title: string, patch: object = {}) => ({ id, title, notes: '', status: 'open', deletedAt: null, ...patch }) as never
+  it('finds a task by its title and opens it', async () => {
+    seed()
+    useTasksStore.setState({ tasks: [task('t1', 'Shortcut test'), task('t2', 'Shortcut gone', { deletedAt: 5 }), task('t3', 'Other')] })
+    const user = userEvent.setup()
+    show()
+    await user.type(screen.getByRole('combobox'), 'shortcut')
+    expect(screen.getByText('Tasks')).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Shortcut gone' })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'Shortcut test' }))
+    expect(screen.getByTestId('where').textContent).toBe('/tasks/t1')
+    useTasksStore.setState({ tasks: [] })
+  })
+  it.each([['Go to Notes', '/notes'], ['Go to Motivation', '/motivation'], ['Go to Weekly review', '/review'], ['Go to Templates', '/templates'], ['Go to Trash', '/trash']])('%s goes to %s', async (name, path) => {
+    seed()
+    const user = userEvent.setup()
+    show()
+    await user.click(screen.getByRole('option', { name }))
+    expect(screen.getByTestId('where').textContent).toBe(path)
+  })
+})
 
 describe('SearchDialog', () => {
   it('is a modal dialog with a focused command input', () => {
@@ -247,7 +271,7 @@ describe('SearchDialog', () => {
     const user = userEvent.setup()
     show()
     await user.type(screen.getByPlaceholderText('Search notes or type a command'), 'qqqq')
-    expect(screen.getByText('No matching notes')).toBeTruthy()
+    expect(screen.getByText('No matches')).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
@@ -306,11 +330,11 @@ describe('SearchDialog', () => {
     show()
     await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'nomatchxyz')
     expect(screen.getByText('Loading notes…')).toBeTruthy()
-    expect(screen.queryByText('No matching notes')).toBeNull()
+    expect(screen.queryByText('No matches')).toBeNull()
     cleanup()
     usePagesStore.setState({ loaded: true, serverSynced: true })
     show()
     await userEvent.type(screen.getByPlaceholderText('Search notes or type a command'), 'nomatchxyz')
-    expect(screen.getByText('No matching notes')).toBeTruthy()
+    expect(screen.getByText('No matches')).toBeTruthy()
   })
 })

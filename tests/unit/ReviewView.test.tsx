@@ -29,6 +29,7 @@ const show = (path = '/review') =>
   )
 
 beforeEach(() => {
+  localStorage.clear()
   vi.clearAllMocks()
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(2026, 11, 16, 12))
@@ -63,6 +64,34 @@ describe('ReviewView', () => {
     expect(screen.getByText('Saved to Weekly reviews')).toBeInTheDocument()
     expect(savePage).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: /Weekly review — Dec 14–Dec 20/ })).toHaveAttribute('href', '/page/new')
+  })
+
+  it('keeps an unsaved draft per week across leaving the page, and drops it once saved', async () => {
+    const first = show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.type(screen.getByLabelText('What went well?'), 'Kept my streak')
+    first.unmount() // the user went to Tasks
+    show()
+    expect(screen.getByLabelText('What went well?')).toHaveValue('Kept my streak')
+    // Another week has its own (empty) draft.
+    await user.click(screen.getByRole('button', { name: 'Previous week' }))
+    expect(screen.getByLabelText('What went well?')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(screen.getByLabelText('What went well?')).toHaveValue('Kept my streak')
+    await user.click(screen.getByRole('button', { name: 'Save as note' }))
+    cleanup()
+    show()
+    expect(screen.getByLabelText('What went well?')).toHaveValue('') // saved: no draft; the empty store has no note here
+  })
+
+  it('a draft belongs to one account', async () => {
+    const first = show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.type(screen.getByLabelText('What went well?'), 'Mine')
+    first.unmount()
+    usePagesStore.setState({ uid: 'u2' })
+    show()
+    expect(screen.getByLabelText('What went well?')).toHaveValue('')
   })
 
   it('changing the week clears the answers and Save targets that week', async () => {

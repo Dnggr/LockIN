@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { usePagesStore } from './pagesStore'
+import { useTasksStore } from '../tasks/tasksStore'
 import { searchPages, type SearchHit } from './searchModel'
 import { useNewRootPage } from './PageTree'
 import { filterActions, type PaletteAction } from '../ui/paletteActions'
@@ -10,6 +11,9 @@ import { shortcutFor } from '../ui/shortcuts'
 type Item =
   | { kind: 'action'; id: string; action: PaletteAction }
   | { kind: 'note'; id: string; hit: SearchHit }
+  | { kind: 'task'; id: string; task: { id: string; title: string } }
+
+const MAX_TASK_HITS = 5
 
 export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean; onClose(): void; onShowShortcuts?(returnTo: Element | null): void }) {
   const pages = usePagesStore((s) => s.pages)
@@ -35,15 +39,22 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
 
   const noteHits: SearchHit[] = useMemo(() => (open && query.trim() ? searchPages(pages, query) : []), [open, pages, query])
   const actions = useMemo(() => (open ? filterActions(query) : []), [open, query])
+  const tasks = useTasksStore((s) => s.tasks)
+  const taskHits = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!open || !q) return []
+    return tasks.filter((t) => t.deletedAt === null && t.title.toLowerCase().includes(q)).slice(0, MAX_TASK_HITS)
+  }, [open, tasks, query])
   const items: Item[] = useMemo(
     () => [
       ...actions.map((a): Item => ({ kind: 'action', id: `action-${a.id}`, action: a })),
       ...noteHits.map((h): Item => ({ kind: 'note', id: h.id, hit: h })),
+      ...taskHits.map((t): Item => ({ kind: 'task', id: `task-${t.id}`, task: t })),
     ],
-    [actions, noteHits],
+    [actions, noteHits, taskHits],
   )
 
-  const groups = (['action', 'note'] as const)
+  const groups = (['action', 'note', 'task'] as const)
     .map((kind) => ({ kind, items: items.map((item, i) => ({ item, i })).filter((x) => x.item.kind === kind) }))
     .filter((g) => g.items.length > 0)
 
@@ -71,6 +82,11 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
       leave()
       onClose()
       return void navigate(`/page/${item.hit.id}`)
+    }
+    if (item.kind === 'task') {
+      leave()
+      onClose()
+      return void navigate(`/tasks/${item.task.id}`)
     }
     onClose()
     item.action.run({
@@ -126,13 +142,13 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
           className="w-full border-b border-neutral-200 bg-transparent px-4 py-3 text-base outline-none dark:border-neutral-700"
         />
         {items.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-neutral-500">{ready ? 'No matching notes' : 'Loading notes…'}</p>
+          <p className="px-4 py-6 text-center text-sm text-neutral-500">{ready ? 'No matches' : 'Loading notes…'}</p>
         ) : (
           <div id="search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-1">
             {groups.map((g) => (
               <div key={g.kind} role="group" aria-labelledby={`search-group-${g.kind}`}>
                 <div id={`search-group-${g.kind}`} className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
-                  {g.kind === 'action' ? 'Actions' : 'Notes'}
+                  {g.kind === 'action' ? 'Actions' : g.kind === 'note' ? 'Notes' : 'Tasks'}
                 </div>
                 {g.items.map(({ item, i }) => (
                   <div
@@ -144,7 +160,9 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
                     onClick={() => choose(item)}
                     className={`flex cursor-pointer items-center justify-between gap-3 rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
                   >
-                    {item.kind === 'action' ? (
+                    {item.kind === 'task' ? (
+                      <span className="truncate text-sm">{item.task.title || 'Untitled'}</span>
+                    ) : item.kind === 'action' ? (
                       <>
                         <span className="truncate text-sm">{item.action.label}</span>
                         <Keys keys={shortcutFor(item.action.label)} />

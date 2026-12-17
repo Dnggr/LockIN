@@ -191,6 +191,14 @@ export function AppShell() {
   }, [])
   return (
     <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+      {/* First tab stop. The app routes with #, so a plain anchor would navigate: focus the pane instead. */}
+      <a
+        href="#main"
+        onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg dark:focus:bg-neutral-900"
+      >
+        Skip to content
+      </a>
       <aside
         aria-label="Sidebar"
         className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:flex dark:border-neutral-800 dark:bg-neutral-900/60"
@@ -229,7 +237,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <FocusBar />
-        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
+        <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
           <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
