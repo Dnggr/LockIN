@@ -14,7 +14,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
 import { createPage, restorePage, savePage, trashPage } from './pagesRepo'
@@ -317,6 +317,20 @@ function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFro
   }
   const hasChildren = node.children.length > 0
 
+  // The menu is fixed to the screen, not the sidebar list: the list clips it. Below the row, or above when there is no room.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // Set before the first paint, so it never shows in the wrong place.
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!menuOpen || !rowRef.current || !menu) return
+    const r = rowRef.current.getBoundingClientRect()
+    const h = menu.offsetHeight
+    const below = r.bottom + 4
+    menu.style.top = `${below + h > window.innerHeight - 8 && r.top - 4 - h >= 8 ? r.top - 4 - h : below}px`
+    menu.style.right = `${Math.max(8, window.innerWidth - r.right + 4)}px`
+  }, [menuOpen])
+
   const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
     const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'))
@@ -348,6 +362,7 @@ function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFro
   return (
     <li ref={setNodeRef} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
       <div
+        ref={rowRef}
         className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800"
         style={{ paddingLeft: depth * 14 }}
         onContextMenu={(e) => {
@@ -412,9 +427,10 @@ function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFro
           <>
             <div className="fixed inset-0 z-40" onClick={onCloseMenu} onContextMenu={(e) => { e.preventDefault(); onCloseMenu() }} />
             <div
+              ref={menuRef}
               role="menu"
               onKeyDown={onMenuKey}
-              className="fx-menu absolute right-1 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+              className="fx-menu fixed z-50 min-w-36 rounded-md border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
             >
               <button
                 type="button"
