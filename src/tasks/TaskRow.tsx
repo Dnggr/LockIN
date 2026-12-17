@@ -3,11 +3,12 @@ import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
 import { usePagesStore } from '../notes/pagesStore'
 import { reminderLabel } from '../reminders/reminderLabel'
-import { addDays, type DateStr } from './dates'
-import { markJustDone } from './DoneGhost'
-import { setTaskDone } from './tasksRepo'
+import { addDays, todayStr, type DateStr } from './dates'
+import { showToast } from '../ui/toast'
+import { markJustDone, unmarkJustDone } from './DoneGhost'
+import { setTaskDone, trashTask } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
-import { isOverdue, taskDay, type Task } from './taskModel'
+import { isOverdue, nextOccurrence, taskDay, type Task } from './taskModel'
 
 export const PRIORITY_NAMES = ['None', 'Low', 'Medium', 'High'] as const
 const PRIORITY_DOT = ['', 'bg-sky-500', 'bg-amber-500', 'bg-red-500']
@@ -37,7 +38,23 @@ export function toggleDone(task: Task, done: boolean): void {
     markJustDone(task.id)
   }
   const { tasks, ctx } = useTasksStore.getState()
-  setTaskDone(ctx(), task, done, new Set(tasks.map((t) => t.id)))
+  const ids = new Set(tasks.map((t) => t.id))
+  setTaskDone(ctx(), task, done, ids)
+  if (!done) return
+  // Undo (Q-6) reopens the task, and trashes the next repeat this tick made, if it made one.
+  const next = nextOccurrence(task, todayStr())
+  const madeNext = next !== null && !ids.has(next.id) ? next.id : null
+  showToast('Task done', {
+    action: {
+      label: 'Undo',
+      run: () => {
+        unmarkJustDone(task.id)
+        const s = useTasksStore.getState()
+        setTaskDone(s.ctx(), task, false, new Set(s.tasks.map((t) => t.id)))
+        if (madeNext !== null) trashTask(s.ctx(), madeNext)
+      },
+    },
+  })
 }
 
 /** "Open note" for a live page, "Note is in Trash" for a trashed one, nothing for an unknown one. */

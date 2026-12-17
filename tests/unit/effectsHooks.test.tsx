@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
 vi.mock('../../src/notes/pagesRepo', () => ({ listenLocalPages: vi.fn(), listenRemoteChanges: vi.fn() }))
 
 import { routeFadeKey } from '../../src/layout/AppShell'
+import { useToastStore } from '../../src/ui/toast'
 import { setTaskDone } from '../../src/tasks/tasksRepo'
 import { TasksView } from '../../src/tasks/TasksView'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -99,4 +100,17 @@ it('the route fade key ignores the open task, page and review date', () => {
   expect(routeFadeKey('/page/a')).toBe(routeFadeKey('/page/b'))
   expect(routeFadeKey('/page/a/history')).not.toBe(routeFadeKey('/page/a'))
   expect(routeFadeKey('/review/2026-01-01')).toBe('review')
+})
+
+it('Undo right after ticking leaves no stray ghost and one row (Q-6)', async () => {
+  ghostSetup('on')
+  vi.mocked(setTaskDone).mockImplementation((_ctx, t, done) => {
+    useTasksStore.setState({ tasks: useTasksStore.getState().tasks.map((x) => (x.id === t.id ? { ...x, status: done ? ('done' as const) : ('open' as const) } : x)) })
+  })
+  await userEvent.click(screen.getByLabelText('Done: Pop'))
+  expect(document.querySelector('[data-ghost]')).not.toBeNull()
+  act(() => useToastStore.getState().action!.run())
+  expect(document.querySelector('[data-ghost]')).toBeNull()
+  expect(screen.getAllByText('Pop')).toHaveLength(1)
+  expect(screen.getByLabelText('Done: Pop')).not.toBeChecked()
 })

@@ -12,6 +12,11 @@ export function markJustDone(id: string): void {
   justDone.set(id, { at: Date.now(), height: row?.getBoundingClientRect().height ?? 0 })
 }
 
+/** Undo: the task is back, so it must not also leave a ghost. */
+export function unmarkJustDone(id: string): void {
+  justDone.delete(id)
+}
+
 const recent = (id: string) => Date.now() - (justDone.get(id)?.at ?? 0) < RECENT_MS
 
 interface Ghost { task: Task; index: number; height: number }
@@ -46,7 +51,8 @@ export function useDoneGhosts(list: Task[], scope = ''): { ghosts: Ghost[]; drop
 /** The rows to draw: the list with each ghost put back at the index its task left from. */
 export function withGhosts(list: Task[], ghosts: Ghost[]): ((Task & { ghost?: false }) | { ghost: true; task: Task; height: number })[] {
   const rows: ((Task & { ghost?: false }) | { ghost: true; task: Task; height: number })[] = [...list]
-  for (const g of [...ghosts].sort((a, b) => a.index - b.index)) rows.splice(Math.min(g.index, rows.length), 0, { ghost: true, task: g.task, height: g.height })
+  const live = new Set(list.map((t) => t.id))
+  for (const g of [...ghosts].filter((x) => !live.has(x.task.id)).sort((a, b) => a.index - b.index)) rows.splice(Math.min(g.index, rows.length), 0, { ghost: true, task: g.task, height: g.height })
   return rows
 }
 

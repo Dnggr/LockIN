@@ -9,11 +9,12 @@ import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
 import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
 import { NoteLink, PRIORITY_NAMES } from './TaskRow'
-import { createTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
+import { createTask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
-import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, suggestTarget, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
+import { showToast } from '../ui/toast'
+import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
 
-const CHIPS = [15, 25, 45, 60, 90] as const
+const CHIPS = [15, 25, 30, 45, 60, 90] as const
 const ESTIMATE_MSG = 'How long should this take? Dated tasks need an estimate.'
 const TARGET_MSG = 'Target date must be on or before the deadline.'
 const CUSTOM_MSG = 'Enter 1 to 1440 minutes.'
@@ -234,6 +235,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   // The reminder as typed (F1). The input reports every segment while a time is typed (editing
   // 09:00 to 11:45 passes 01:00), so it is saved only on blur or Enter, and only once complete.
   const [reminderText, setReminderText] = useState(() => reminderShown(seed.reminderAt))
+  const [reminderError, setReminderError] = useState(false)
   const [reminderSeen, setReminderSeen] = useState(seed.reminderAt)
   // The last value written here or seen stored: Enter then blur writes once.
   const lastReminder = useRef(seed.reminderAt)
@@ -265,6 +267,14 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       draftKeys.current.clear()
     }
     if (Object.keys(patch).length === 0) return
+    // Q-4: a new day for the task moves its reminder by the same days, keeping the clock time.
+    if (('deadline' in patch || 'targetDate' in patch) && !('reminderAt' in patch)) {
+      const moved = reminderAfterMove(t.reminderAt, taskDay(t), taskDay({
+        deadline: 'deadline' in patch ? (patch.deadline as DateStr | null) : t.deadline,
+        targetDate: 'targetDate' in patch ? (patch.targetDate as DateStr | null) : t.targetDate,
+      }))
+      if (moved !== t.reminderAt) patch.reminderAt = moved
+    }
     // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
     const deadline = 'deadline' in patch ? patch.deadline : t.deadline
     const targetDate = 'targetDate' in patch ? patch.targetDate : t.targetDate
@@ -397,7 +407,9 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
     onLeave?.()
     // A timer running for this task ends as Stop does (F2b): the time is kept.
     endTimerFor(task.id)
-    trashTask(ctx(), task.id)
+    const id = task.id
+    trashTask(ctx(), id)
+    showToast('Task deleted', { action: { label: 'Undo', run: () => restoreTask(ctx(), id) } })
     goBack()
   }
 
@@ -406,12 +418,13 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
 
   const onCreate = () => {
     if (!canCreate) return
+    const typedReminder = fromLocalInput(reminderText)
     const id = createTask(ctx(), {
       title: title.trim(),
       notes,
       priority: extra.priority,
       // Save clicked straight from the field (no blur): a complete typed reminder counts.
-      reminderAt: fromLocalInput(reminderText) ?? extra.reminderAt,
+      reminderAt: typedReminder !== null && typedReminder > Date.now() ? typedReminder : extra.reminderAt,
       repeat: hasDate ? extra.repeat : 'none',
       ...draft,
     })
@@ -424,6 +437,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   }
   const clearReminder = () => {
     setReminderText('')
+    setReminderError(false)
     if (lastReminder.current === null) return
     lastReminder.current = null
     setReminder(null)
@@ -432,10 +446,16 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const commitReminder = () => {
     const ms = fromLocalInput(reminderText)
     if (ms === null) {
+      setReminderError(false)
       setReminderText(reminderShown(storedReminder))
       return
     }
     if (ms === lastReminder.current) return
+    // A time that has passed can never fire: say so, and keep what was typed.
+    if (ms <= Date.now()) {
+      setReminderError(true)
+      return
+    }
     lastReminder.current = ms
     setReminder(ms)
   }
@@ -489,14 +509,14 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           </select>
         </Field>
 
-        <Field label="Remind me" id={ids.reminder}>
+        <Field label="Remind me" id={ids.reminder} note={<Err msg={reminderError ? 'Pick a time in the future.' : null} />}>
           <div className="flex gap-2">
             <input
               id={ids.reminder}
               type="datetime-local"
               className={field}
               value={reminderText}
-              onChange={(e) => setReminderText(e.target.value)}
+              onChange={(e) => { setReminderText(e.target.value); setReminderError(false) }}
               onBlur={commitReminder}
               onKeyDown={(e) => { if (e.key === 'Enter') commitReminder() }}
             />
@@ -522,7 +542,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
                       setRawDate((r) => ({ ...r, targetDate: undefined }))
                       commit({ ...draft, targetDate: null }, ['targetDate'], true)
                     }} className="text-blue-600 hover:underline dark:text-blue-400">
-                    No target
+                    Clear target
                   </button>
                 </div>
               )}

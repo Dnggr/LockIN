@@ -22,7 +22,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenRemoteChanges: vi.fn(),
 }))
 
-import { createTask, trashTask, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, restoreTask, trashTask, updateTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
@@ -32,6 +32,7 @@ import { TITLE_MAX, type Task } from '../../src/tasks/taskModel'
 import { flushAll } from '../../src/sync/flushRegistry'
 import { TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
 import { recordSession } from '../../src/focus/focusRepo'
+import { dismissToast, useToastStore } from '../../src/ui/toast'
 
 const today = todayStr()
 const task = (patch: Partial<Task> = {}): Task => ({
@@ -64,6 +65,7 @@ const lastPatch = () => vi.mocked(updateTask).mock.calls.at(-1)?.[2]
 
 beforeEach(() => {
   vi.clearAllMocks()
+  dismissToast()
   useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: [] })
   usePagesStore.setState({ uid: 'u1', loaded: true, serverSynced: true, pages: [] })
   usePrefsStore.setState({ uid: 'u1', prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8, journalTemplate: 'blank' } })
@@ -76,20 +78,53 @@ afterEach(() => {
 })
 
 describe('TaskEditor', () => {
+  it('moving the target date moves the reminder by the same days, keeping the clock time (Q-4)', () => {
+    open(task({ targetDate: '2030-01-10', reminderAt: new Date(2030, 0, 10, 14, 0).getTime(), estimateMin: 25, limitMin: 19 }))
+    setDate('Target date', '2030-01-14')
+    act(() => { flushAll() })
+    expect(lastPatch()).toEqual({ targetDate: '2030-01-14', reminderAt: new Date(2030, 0, 14, 14, 0).getTime() })
+  })
+
+  it('a task with no date keeps its reminder when it gets one', () => {
+    open(task({ reminderAt: new Date(2030, 0, 10, 14, 0).getTime(), estimateMin: 25, limitMin: 19 }))
+    setDate('Target date', '2030-01-14')
+    act(() => { flushAll() })
+    expect(lastPatch()).not.toHaveProperty('reminderAt')
+  })
+
+  it('a reminder in the past is refused with a message and not saved (M25)', () => {
+    open()
+    const input = screen.getByLabelText('Remind me')
+    fireEvent.change(input, { target: { value: '2020-12-01T09:00' } })
+    fireEvent.blur(input)
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.')
+    expect(updateTask).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '2030-12-01T09:00' } })
+    fireEvent.blur(input)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(updateTask).toHaveBeenCalledTimes(1)
+  })
+
+  it('the quick-add default estimate of 30 min is a chip, not Custom (M6)', () => {
+    open(task({ deadline: addDays(today, 2), estimateMin: 30, limitMin: 23 }))
+    expect(chip('30 min')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByLabelText('Custom minutes')).toBeNull()
+  })
+
   it('opening a task writes nothing', () => {
     open(task({ deadline: addDays(today, 3), estimateMin: 60, limitMin: 45 }))
     expect(updateTask).not.toHaveBeenCalled()
   })
 
-  it('a deadline 10 days out pre-fills the target to day 5, and "No target" clears it', async () => {
+  it('a deadline 10 days out pre-fills the target to day 5, and "Clear target" clears it', async () => {
     open()
     setDate('Deadline', addDays(today, 10))
     expect(screen.getByLabelText('Target date')).toHaveValue(addDays(today, 5))
     expect(screen.getByText('Suggested: halfway to the deadline')).toBeInTheDocument()
-    await userEvent.click(chip('No target'))
+    await userEvent.click(chip('Clear target'))
     expect(screen.getByLabelText('Target date')).toHaveValue('')
     expect(screen.queryByText('Suggested: halfway to the deadline')).toBeNull()
-    // "No target" sticks: a later deadline change does not suggest again.
+    // "Clear target" sticks: a later deadline change does not suggest again.
     setDate('Deadline', addDays(today, 20))
     expect(screen.getByLabelText('Target date')).toHaveValue('')
   })
@@ -283,21 +318,21 @@ describe('TaskEditor', () => {
     open()
     const input = screen.getByLabelText('Remind me')
     // Chromium reports each segment as it is typed: 09:00 → 01:00 → 11:45.
-    fireEvent.change(input, { target: { value: '2026-12-17T01:00' } })
-    fireEvent.change(input, { target: { value: '2026-12-17T11:45' } })
+    fireEvent.change(input, { target: { value: '2030-12-17T01:00' } })
+    fireEvent.change(input, { target: { value: '2030-12-17T11:45' } })
     expect(updateTask).not.toHaveBeenCalled()
-    expect(input).toHaveValue('2026-12-17T11:45')
+    expect(input).toHaveValue('2030-12-17T11:45')
     fireEvent.blur(input)
     expect(updateTask).toHaveBeenCalledTimes(1)
-    expect(lastPatch()).toEqual({ reminderAt: new Date(2026, 11, 17, 11, 45).getTime() })
+    expect(lastPatch()).toEqual({ reminderAt: new Date(2030, 11, 17, 11, 45).getTime() })
   })
 
   it('Remind me saves on Enter, and the blur after it does not save again', () => {
     open()
     const input = screen.getByLabelText('Remind me')
-    fireEvent.change(input, { target: { value: '2026-12-17T09:00' } })
+    fireEvent.change(input, { target: { value: '2030-12-17T09:00' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(lastPatch()).toEqual({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() })
+    expect(lastPatch()).toEqual({ reminderAt: new Date(2030, 11, 17, 9, 0).getTime() })
     fireEvent.blur(input)
     expect(updateTask).toHaveBeenCalledTimes(1)
   })
@@ -436,6 +471,14 @@ describe('TaskEditor', () => {
     act(() => vi.advanceTimersByTime(2000))
     expect(updateTask).toHaveBeenCalledTimes(1)
     expect(lastPatch()).toEqual({ deadline: null, repeat: 'none' })
+  })
+
+  it('Delete offers "Task deleted" with Undo, which restores the task', async () => {
+    open()
+    await userEvent.click(chip('Delete'))
+    expect(useToastStore.getState().message).toBe('Task deleted')
+    act(() => useToastStore.getState().action!.run())
+    expect(restoreTask).toHaveBeenCalledWith(expect.anything(), 't1')
   })
 
   it('Delete trashes the task and goes back to the list on the same tab', async () => {
@@ -617,11 +660,11 @@ describe('TaskEditor', () => {
       await userEvent.type(screen.getByLabelText('Title'), 'Plan trip')
       await userEvent.click(chip('60 min'))
       const input = screen.getByLabelText('Remind me')
-      fireEvent.change(input, { target: { value: '2026-12-17T09:00' } })
+      fireEvent.change(input, { target: { value: '2030-12-17T09:00' } })
       fireEvent.blur(input)
       expect(updateTask).not.toHaveBeenCalled()
       await userEvent.click(saveBtn())
-      expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({ reminderAt: new Date(2026, 11, 17, 9, 0).getTime() })
+      expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({ reminderAt: new Date(2030, 11, 17, 9, 0).getTime() })
     })
 
     it('Cancel creates nothing and leaves the route', async () => {

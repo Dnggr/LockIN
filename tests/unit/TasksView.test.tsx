@@ -21,6 +21,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenRemoteChanges: vi.fn(),
 }))
 
+import { dismissToast, useToastStore } from '../../src/ui/toast'
 import { isOnline } from '../../src/sync/index'
 import { createTask, setTaskDone } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -71,6 +72,7 @@ const tab = (name: RegExp) => screen.getByRole('tab', { name })
 const titles = () => screen.queryAllByRole('link', { name: /^(Late|Now|Later|Someday|Finished|Binned)$/ }).map((a) => a.textContent)
 
 beforeEach(() => {
+  dismissToast()
   vi.clearAllMocks()
   vi.mocked(isOnline).mockReturnValue(true)
   useTasksStore.setState({ uid: 'u1', loaded: true, serverSynced: true, tasks: fixture })
@@ -130,6 +132,15 @@ describe('TasksView tabs', () => {
     expect(t.id).toBe('Now')
     expect(done).toBe(true)
     expect([...ids].sort()).toEqual(fixture.map((f) => f.id).sort())
+  })
+
+  it('ticking offers "Task done" with Undo, which reopens the task (Q-6)', async () => {
+    show()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Now' }))
+    expect(useToastStore.getState().message).toBe('Task done')
+    act(() => useToastStore.getState().action!.run())
+    const [, t, done] = vi.mocked(setTaskDone).mock.calls[1]
+    expect([t.id, done]).toEqual(['Now', false])
   })
 
   it('unticking a done task reopens it', async () => {
