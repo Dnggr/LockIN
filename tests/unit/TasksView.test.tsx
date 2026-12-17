@@ -23,13 +23,14 @@ vi.mock('../../src/notes/pagesRepo', () => ({
 
 import { dismissToast, useToastStore } from '../../src/ui/toast'
 import { isOnline } from '../../src/sync/index'
-import { createTask, setTaskDone } from '../../src/tasks/tasksRepo'
+import { createTask, setTaskDone, trashTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { TasksView } from '../../src/tasks/TasksView'
 import { useToday } from '../../src/tasks/useToday'
 import { addDays, todayStr } from '../../src/tasks/dates'
-import type { Task } from '../../src/tasks/taskModel'
+import { nextOccurrence, type Task } from '../../src/tasks/taskModel'
+import { toggleDone } from '../../src/tasks/TaskRow'
 import type { Page } from '../../src/notes/pageModel'
 
 const today = todayStr()
@@ -141,6 +142,32 @@ describe('TasksView tabs', () => {
     act(() => useToastStore.getState().action!.run())
     const [, t, done] = vi.mocked(setTaskDone).mock.calls[1]
     expect([t.id, done]).toEqual(['Now', false])
+  })
+
+  it('tick, Undo, tick on a repeating task leaves exactly one live next occurrence (round 2)', () => {
+    const rep = task('Standup', { deadline: today, estimateMin: 25, limitMin: 19, repeat: 'weekly' })
+    const nextId = nextOccurrence(rep, todayStr())!.id
+    act(() => useTasksStore.setState({ tasks: [rep] }))
+    toggleDone(rep, true)
+    expect(setTaskDone).toHaveBeenLastCalledWith(expect.anything(), rep, true, new Set(['Standup']))
+    // The write made the next occurrence; Undo trashes it.
+    act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deadline: addDays(today, 7), repeat: 'weekly' })] }))
+    act(() => useToastStore.getState().action!.run())
+    expect(trashTask).toHaveBeenCalledWith(expect.anything(), nextId)
+    act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deadline: addDays(today, 7), repeat: 'weekly', deletedAt: 5 })] }))
+    // Ticking again must write the next occurrence again: the trashed one does not count as existing.
+    toggleDone(rep, true)
+    const ids = vi.mocked(setTaskDone).mock.calls.at(-1)![3] as ReadonlySet<string>
+    expect(ids.has(nextId)).toBe(false)
+    expect(ids.has('Standup')).toBe(true)
+  })
+
+  it('a next occurrence the user trashed on purpose still blocks a new one', () => {
+    const rep = task('Standup', { deadline: today, estimateMin: 25, limitMin: 19, repeat: 'weekly' })
+    const nextId = nextOccurrence(rep, todayStr())!.id
+    act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deletedAt: 5 })] }))
+    toggleDone(rep, true)
+    expect((vi.mocked(setTaskDone).mock.calls.at(-1)![3] as ReadonlySet<string>).has(nextId)).toBe(true)
   })
 
   it('unticking a done task reopens it', async () => {

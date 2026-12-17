@@ -22,6 +22,7 @@ describe('quickParse', () => {
     ['Pay friday rent', 'Pay rent', '2026-12-18', null],
     ['Prepare slides for Jan 5', 'Prepare slides', '2027-01-05', null],
     ['Book flight for March 3', 'Book flight', '2027-03-03', null],
+    ['Email every attendee tomorrow 3pm', 'Email every attendee', '2026-12-17', '15:00'],
     ['Report due friday', 'Report', '2026-12-18', null],
     ['Finish until friday', 'Finish', '2026-12-18', null],
     ['Submit before dec 20', 'Submit', '2026-12-20', null],

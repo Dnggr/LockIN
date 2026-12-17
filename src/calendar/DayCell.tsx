@@ -2,7 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Link, useNavigate } from 'react-router'
 import type { DateStr } from '../tasks/dates'
 import { timeLabel } from '../reminders/reminderLabel'
-import type { Task } from '../tasks/taskModel'
+import { reminderOnDay, type Task } from '../tasks/taskModel'
 
 export interface DayEntry {
   tasks: Task[]
@@ -30,7 +30,7 @@ export function TaskChip({ task }: { task: Task }) {
         task.status === 'done' ? 'line-through opacity-60' : ''
       } ${isDragging ? 'opacity-30' : ''}`}
     >
-      {task.reminderAt !== null && task.status !== 'done' && <span className="mr-1 text-blue-700 dark:text-blue-300">{timeLabel(task.reminderAt)}</span>}
+      {reminderOnDay(task) !== null && task.status !== 'done' && <span className="mr-1 text-blue-700 dark:text-blue-300">{timeLabel(task.reminderAt as number)}</span>}
       {task.title}
     </button>
   )

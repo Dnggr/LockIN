@@ -28,6 +28,7 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 })
 
 import { updateTask } from '../../src/tasks/tasksRepo'
+import { useToastStore } from '../../src/ui/toast'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
 import { CalendarView } from '../../src/calendar/CalendarView'
@@ -127,6 +128,19 @@ describe('CalendarView', () => {
     ])
     const chips = within(cell('2026-12-17')).getAllByRole('button').filter((b) => b.textContent !== '+')
     expect(chips.map((c) => c.textContent)).toEqual(['6:00 AMMorning run', '3:00 PMCall mom', 'Plain'])
+  })
+
+  it('a chip shows no time when its reminder is on another day (Q-5)', () => {
+    renderCal('/calendar', [task('Eve', { deadline: '2026-12-17', reminderAt: new Date(2026, 11, 16, 18).getTime() })])
+    expect(within(cell('2026-12-17')).getByRole('button', { name: 'Eve' })).toBeInTheDocument()
+  })
+
+  it('a drop that would leave the reminder in the past clears it and says so', () => {
+    const past = new Date(2026, 11, 20, 9).getTime()
+    renderCal('/calendar', [task('Bank', { deadline: '2026-12-20', reminderAt: past })])
+    dropOn('Bank', '2026-12-16')
+    expect(updateTask).toHaveBeenCalledWith(expect.anything(), 'Bank', { deadline: '2026-12-16', reminderAt: null })
+    expect(useToastStore.getState().message).toBe('Reminder cleared: it would be in the past.')
   })
 
   it('a drop moves the reminder with the day (Q-4)', () => {

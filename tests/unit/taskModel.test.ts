@@ -154,6 +154,16 @@ describe('bucket time order (Q-5)', () => {
   })
 })
 
+describe('reminder on another day (Q-5, round 2)', () => {
+  it('sorts by time only when the reminder is on the task day', () => {
+    const b = bucket([
+      mk({ id: 'eve', title: 'A', deadline: '2026-12-16', reminderAt: new Date(2026, 11, 15, 8).getTime() }),
+      mk({ id: 'noon', title: 'B', deadline: '2026-12-16', reminderAt: new Date(2026, 11, 16, 12).getTime() }),
+    ], '2026-12-15')
+    expect(b.upcoming.map((t) => t.id)).toEqual(['noon', 'eve'])
+  })
+})
+
 describe('R6 reminder shift', () => {
   const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m, d, h, min).getTime()
   it('daily keeps local clock time across a month end', () => {

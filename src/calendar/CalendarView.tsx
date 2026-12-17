@@ -12,7 +12,8 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { usePrefsStore } from '../settings/prefsStore'
 import { addDays, addMonthsClamped, monthGrid, weekDays, type DateStr } from '../tasks/dates'
-import { byTimePriorityTitle, taskDay, type Task } from '../tasks/taskModel'
+import { showToast } from '../ui/toast'
+import { byTimePriorityTitle, REMINDER_CLEARED, taskDay, type Task } from '../tasks/taskModel'
 import { updateTask } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
@@ -78,7 +79,9 @@ export function CalendarView() {
     const task = tasks.find((t) => t.id === e.active.id)
     const day = String(e.over.id)
     if (!task || day === taskDay(task)) return
-    updateTask(useTasksStore.getState().ctx(), task.id, rescheduleTo(task, day))
+    const patch = rescheduleTo(task, day)
+    updateTask(useTasksStore.getState().ctx(), task.id, patch)
+    if (task.reminderAt !== null && patch.reminderAt === null) showToast(REMINDER_CLEARED)
   }
 
   const step = (n: 1 | -1) => go({ d: view === 'month' ? addMonthsClamped(focused, n) : addDays(focused, 7 * n) })

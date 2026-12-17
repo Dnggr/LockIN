@@ -85,6 +85,15 @@ describe('TaskEditor', () => {
     expect(lastPatch()).toEqual({ targetDate: '2030-01-14', reminderAt: new Date(2030, 0, 14, 14, 0).getTime() })
   })
 
+  it('an earlier day that would put the reminder in the past clears it with a toast', () => {
+    const t = task({ targetDate: '2031-01-10', reminderAt: new Date(2031, 0, 10, 14, 0).getTime(), estimateMin: 25, limitMin: 19 })
+    open(t)
+    setDate('Target date', '2020-01-05')
+    act(() => { flushAll() })
+    expect(lastPatch()).toEqual({ targetDate: '2020-01-05', reminderAt: null })
+    expect(useToastStore.getState().message).toBe('Reminder cleared: it would be in the past.')
+  })
+
   it('a task with no date keeps its reminder when it gets one', () => {
     open(task({ reminderAt: new Date(2030, 0, 10, 14, 0).getTime(), estimateMin: 25, limitMin: 19 }))
     setDate('Target date', '2030-01-14')
@@ -665,6 +674,18 @@ describe('TaskEditor', () => {
       expect(updateTask).not.toHaveBeenCalled()
       await userEvent.click(saveBtn())
       expect(vi.mocked(createTask).mock.calls[0][1]).toMatchObject({ reminderAt: new Date(2030, 11, 17, 9, 0).getTime() })
+    })
+
+    it('a past reminder typed in the draft blocks Save with the message', async () => {
+      openNew()
+      await userEvent.type(screen.getByLabelText('Title'), 'Plan trip')
+      await userEvent.click(chip('60 min'))
+      const input = screen.getByLabelText('Remind me')
+      fireEvent.change(input, { target: { value: '2020-12-17T09:00' } })
+      fireEvent.blur(input)
+      expect(screen.getByRole('alert')).toHaveTextContent('Pick a time in the future.')
+      expect(saveBtn()).toBeDisabled()
+      expect(createTask).not.toHaveBeenCalled()
     })
 
     it('Cancel creates nothing and leaves the route', async () => {

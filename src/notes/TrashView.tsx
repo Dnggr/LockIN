@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { restoreTask } from '../tasks/tasksRepo'
+import { isUndoneNext } from '../tasks/TaskRow'
 import { restoreGoal } from '../motivation/goalsRepo'
 import { restoreHabit } from '../motivation/habitsRepo'
 import { useMotivationStore } from '../motivation/motivationStore'
@@ -66,7 +67,7 @@ export function TrashView() {
   const roots = useMemo(() => trashRoots(pages), [pages])
   const tasks = useTasksStore((s) => s.tasks)
   const trashedTasks = useMemo(
-    () => tasks.filter((t) => t.deletedAt !== null).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
+    () => tasks.filter((t) => t.deletedAt !== null && !isUndoneNext(t.id)).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
     [tasks],
   )
 

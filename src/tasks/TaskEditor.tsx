@@ -12,7 +12,7 @@ import { NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { showToast } from '../ui/toast'
-import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
+import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, REMINDER_CLEARED, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
 
 const CHIPS = [15, 25, 30, 45, 60, 90] as const
 const ESTIMATE_MSG = 'How long should this take? Dated tasks need an estimate.'
@@ -273,7 +273,10 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
         deadline: 'deadline' in patch ? (patch.deadline as DateStr | null) : t.deadline,
         targetDate: 'targetDate' in patch ? (patch.targetDate as DateStr | null) : t.targetDate,
       }))
-      if (moved !== t.reminderAt) patch.reminderAt = moved
+      if (moved !== t.reminderAt) {
+        patch.reminderAt = moved
+        if (moved === null) showToast(REMINDER_CLEARED)
+      }
     }
     // R9: a repeat needs a date, so clearing the last one turns it off in the same write.
     const deadline = 'deadline' in patch ? patch.deadline : t.deadline
@@ -414,7 +417,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   }
 
   const canCreate =
-    validateTask({ title, ...draft }) === null && !limitError && !customError && draft.estimateMin !== null
+    validateTask({ title, ...draft }) === null && !limitError && !customError && draft.estimateMin !== null && !reminderError
 
   const onCreate = () => {
     if (!canCreate) return

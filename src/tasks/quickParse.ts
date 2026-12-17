@@ -21,6 +21,8 @@ const DURATION = /^(for\s+)?\d+(\.\d+)?\s*(min|mins|minutes?|h|hr|hrs|hours?)$/i
 const FILLER = /^(the|a|an|this|each|every)?\s*(day|week|month|year|night)$/i
 // Q-2: "<n> day trip" is a length, not "in n days"; the reading needs "in" or "from now", which the match then includes.
 const SPAN = /^(for\s+)?\d+(\.\d+)?\s*(day|week|month|year)s?$/i
+// Only an "every <unit | weekday | number>" phrase is a repeat; "every attendee" is just words.
+const EVERY = /\bevery\s+(other\s+)?(day|night|week|weekday|weekend|month|year|morning|afternoon|evening|\d+|(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b)/i
 const WEEKDAY_RANGE = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?\s*(-|–|to)\s*(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?$/i
 
 const none = (text: string): QuickParse => ({ title: text, date: null, time: null, matched: null })
@@ -35,7 +37,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
  */
 export function quickParse(text: string, now: Date): QuickParse {
   // Q-2: "every ..." is a repeat. A one-off silently replacing it is worse than no date, so leave it alone.
-  if (/\bevery\b/i.test(text)) return none(text)
+  if (EVERY.test(text)) return none(text)
   const hits = chrono.en.casual.parse(text, now, { forwardDate: true })
   const hit = hits[hits.length - 1]
   if (!hit) return none(text)

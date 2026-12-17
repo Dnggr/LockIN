@@ -166,4 +166,14 @@ describe('OjtLog', () => {
     await user.type(screen.getByLabelText('Date'), '2026-12-20')
     expect(screen.getByRole('button', { name: 'Add entry' })).toBeDisabled()
   })
+
+  it('editing an entry dated in the future says to pick today or earlier (M12)', async () => {
+    const e: HoursEntry = { id: 'f', logId: 'l1', date: '2026-12-20', timeIn: '08:00', timeOut: '17:00', breakMin: 60, work: '', createdAt: 1, deletedAt: null }
+    useHoursStore.setState({ entries: [e] })
+    render(<OjtLog />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: /^Edit entry/ }))
+    expect(screen.getByText('Pick today or an earlier date.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
 })

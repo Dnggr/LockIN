@@ -55,6 +55,7 @@ function useEntryForm(draft: Draft, today: DateStr, save: (p: NonNullable<Return
     submit,
     notice: (
       <>
+        {draft.date > today && <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">Pick today or an earlier date.</p>}
         {tooLong && <p role="alert" className="w-full text-xs text-red-600 dark:text-red-400">{BREAK_MSG}</p>}
         {ask && (
           <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-sm">

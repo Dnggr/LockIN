@@ -83,14 +83,27 @@ export function shiftReminderDays(reminderAt: number, days: number): number {
  * Moving a task from one day to another moves its reminder by the same number of days (Q-4).
  * A task with no day before keeps its reminder as set.
  */
-export function reminderAfterMove(reminderAt: number | null, from: DateStr | null, to: DateStr | null): number | null {
+export function reminderAfterMove(reminderAt: number | null, from: DateStr | null, to: DateStr | null, now = Date.now()): number | null {
   if (reminderAt === null || from === null || to === null || from === to) return reminderAt
-  return shiftReminderDays(reminderAt, daysBetween(from, to))
+  const moved = shiftReminderDays(reminderAt, daysBetween(from, to))
+  // An earlier day must not leave a reminder that can never fire: it is cleared (callers say so).
+  return moved > now ? moved : null
+}
+
+export const REMINDER_CLEARED = 'Reminder cleared: it would be in the past.'
+
+/** The reminder's time of day, only when it falls on the task's own day (a night-before reminder says nothing about the day). */
+export function reminderOnDay(t: Pick<Task, 'reminderAt' | 'targetDate' | 'deadline'>): number | null {
+  if (t.reminderAt === null) return null
+  return todayStr(new Date(t.reminderAt)) === taskDay(t) ? t.reminderAt : null
 }
 
 /** Within one day (Q-5): reminder time of day first (no time last), then priority, then title. */
 export function byTimePriorityTitle(a: Task, b: Task): number {
-  const key = (t: Task) => (t.reminderAt === null ? Infinity : new Date(t.reminderAt).getHours() * 60 + new Date(t.reminderAt).getMinutes())
+  const key = (t: Task) => {
+    const at = reminderOnDay(t)
+    return at === null ? Infinity : new Date(at).getHours() * 60 + new Date(at).getMinutes()
+  }
   const ka = key(a)
   const kb = key(b)
   return (ka === kb ? 0 : ka < kb ? -1 : 1) || b.priority - a.priority || a.title.localeCompare(b.title)
