@@ -90,9 +90,22 @@ export function PageTree() {
   // Where focus was when the menu opened: Esc gives it back there.
   const menuOpener = useRef<Element | null>(null)
   const openMenu = (id: string) => {
-    menuOpener.current = document.activeElement
+    // A-3: a right-click inside the open menu comes back here; the opener must stay the row's own control.
+    if (menu?.id !== id) menuOpener.current = document.activeElement
     setMenu({ id })
   }
+  // A-2: an action that stays on the page gives focus back to the opener once the menu is gone.
+  const refocusAfterClose = useRef(false)
+  const closeMenuKeepFocus = () => {
+    refocusAfterClose.current = true
+    setMenu(null)
+  }
+  useEffect(() => {
+    if (menu !== null || !refocusAfterClose.current) return
+    refocusAfterClose.current = false
+    const el = menuOpener.current
+    if (el instanceof HTMLElement && el.isConnected) el.focus()
+  }, [menu])
   useEffect(() => {
     if (!menu) return
     const onKey = (e: KeyboardEvent) => {
@@ -142,7 +155,7 @@ export function PageTree() {
   }
 
   const saveAsTemplate = (id: string) => {
-    setMenu(null)
+    closeMenuKeepFocus()
     const page = usePagesStore.getState().pages.find((p) => p.id === id)
     if (!page) return
     const result = createTemplate(useTemplatesStore.getState().ctx(), { name: pageLabel(page), content: autosaver.pendingContent(id) ?? page.content })
@@ -150,7 +163,7 @@ export function PageTree() {
   }
 
   const setPinned = (id: string, pinned: boolean) => {
-    setMenu(null)
+    closeMenuKeepFocus()
     savePage(usePagesStore.getState().ctx(), id, { pinned })
   }
   const pinned = useMemo(
@@ -187,7 +200,7 @@ export function PageTree() {
 
   // The keyboard's way to reorder: one step among the siblings.
   const moveBy = (id: string, step: -1 | 1) => {
-    setMenu(null)
+    closeMenuKeepFocus()
     const page = pages.find((p) => p.id === id)
     const siblings = page && siblingsOf(page.parentId)
     const neighbour = siblings?.[(siblings?.findIndex((p) => p.id === id) ?? 0) + step]
@@ -367,7 +380,7 @@ function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFro
         style={{ paddingLeft: depth * 14 }}
         onContextMenu={(e) => {
           e.preventDefault()
-          onMenu()
+          if (!(e.target as Element).closest('[role="menu"]')) onMenu()
         }}
       >
         {hasChildren ? (

@@ -58,7 +58,12 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
   // A draft not yet saved as a note comes back from this device's storage (per account and week).
   const uid = usePagesStore((s) => s.uid)
   const [typed, setTyped] = useState<ReviewAnswers | null>(() => loadDraft(uid, stats.start))
-  const answers: ReviewAnswers = typed ?? (note && parseAnswers(note.content, titleOf)) ?? { well: '', notWell: '', focus: '' }
+  const noteAnswers = note ? parseAnswers(note.content, titleOf) : null
+  const answers: ReviewAnswers = typed ?? noteAnswers ?? { well: '', notWell: '', focus: '' }
+  // A-1: a draft that differs from the saved review is shown instead of it, so say so and let the user drop it.
+  const draftShadowsNote =
+    typed !== null && noteAnswers !== null &&
+    (typed.well !== noteAnswers.well || typed.notWell !== noteAnswers.notWell || typed.focus !== noteAnswers.focus)
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
@@ -93,6 +98,12 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
       {note && (
         <p className="text-sm text-neutral-500">
           <span>Saved review for this week</span> · <Link className="underline" to={`/page/${note.id}`}>Open note</Link>
+        </p>
+      )}
+      {draftShadowsNote && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          <span>Showing your unsaved draft, not the saved review.</span>{' '}
+          <button type="button" className="underline" onClick={() => { clearDraft(uid, stats.start); setTyped(null) }}>Discard draft</button>
         </p>
       )}
       <List title="Tasks and focus" items={lines.tasks} />

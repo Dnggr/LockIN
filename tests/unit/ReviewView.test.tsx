@@ -171,6 +171,19 @@ describe('ReviewView', () => {
       expect(screen.getByRole('link', { name: 'Open note' })).toHaveAttribute('href', '/page/n1')
     })
 
+    it('says when a stale draft shadows the saved review, and Discard brings the review back (A-1)', async () => {
+      usePagesStore.setState({ pages: pages() })
+      localStorage.setItem('lockin.review.draft.u1.2026-12-14', JSON.stringify({ well: 'Old draft', notWell: '', focus: '' }))
+      show()
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      expect(screen.getByLabelText('What went well?')).toHaveValue('Old draft')
+      expect(screen.getByText(/unsaved draft/i)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Discard draft' }))
+      expect(screen.getByLabelText('What went well?')).toHaveValue('Shipped')
+      expect(screen.queryByText(/unsaved draft/i)).toBeNull()
+      expect(localStorage.getItem('lockin.review.draft.u1.2026-12-14')).toBeNull()
+    })
+
     it('shows no saved line without a note', () => {
       show()
       expect(screen.queryByText('Saved review for this week')).toBeNull()

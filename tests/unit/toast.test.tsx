@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Toaster } from '../../src/ui/Toaster'
 import { dismissToast, showToast, TOAST_ACTION_MS, TOAST_MS } from '../../src/ui/toast'
@@ -42,5 +42,28 @@ describe('toast with an action', () => {
     render(<Toaster />)
     act(() => showToast('Hi', { action: { label: 'Undo', run: vi.fn() } }))
     expect(screen.getByText('Hi').className).toMatch(/pointer-events-auto/)
+  })
+
+  it('a plain toast lets clicks through (A-5)', () => {
+    render(<Toaster />)
+    act(() => showToast('Just a note'))
+    expect(screen.getByText('Just a note').className).not.toMatch(/pointer-events-auto/)
+  })
+
+  it('waits while the pointer is over it or focus is in it, then goes (A-4)', () => {
+    render(<Toaster />)
+    act(() => showToast('Done', { action: { label: 'Undo', run: vi.fn() } }))
+    const pill = screen.getByText('Done')
+    fireEvent.pointerEnter(pill)
+    act(() => { vi.advanceTimersByTime(TOAST_ACTION_MS * 3) })
+    expect(screen.getByText('Done')).toBeInTheDocument()
+    fireEvent.pointerLeave(pill)
+    act(() => { vi.advanceTimersByTime(TOAST_ACTION_MS) })
+    expect(screen.queryByText('Done')).toBeNull()
+    // Keyboard: focusing Undo holds the toast too.
+    act(() => showToast('Again', { action: { label: 'Undo', run: vi.fn() } }))
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus())
+    act(() => { vi.advanceTimersByTime(TOAST_ACTION_MS * 3) })
+    expect(screen.getByText('Again')).toBeInTheDocument()
   })
 })

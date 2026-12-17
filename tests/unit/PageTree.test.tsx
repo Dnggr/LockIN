@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
@@ -322,6 +322,29 @@ describe('PageTree keyboard', () => {
     expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeDisabled()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move up' }))
     expect(savePage).toHaveBeenCalledWith(expect.anything(), 'b', { order: 0 })
+  })
+})
+
+describe('PageTree menu focus', () => {
+  it('a keyboard action gives focus back to the row (A-2)', async () => {
+    renderTree()
+    screen.getByRole('link', { name: 'Beta' }).focus()
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move up' }))
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus()
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Pin to top' }))
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus()
+  })
+
+  it('a right-click inside the open menu keeps the opener, so Esc still returns to the row (A-3)', async () => {
+    renderTree()
+    screen.getByRole('link', { name: 'Beta' }).focus()
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    fireEvent.contextMenu(screen.getByRole('menuitem', { name: 'Move up' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('link', { name: 'Beta' })).toHaveFocus()
   })
 })
 

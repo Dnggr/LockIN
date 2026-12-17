@@ -31,7 +31,10 @@ export function djb2(s: string): number {
 
 /** userQuotes: the live ones. Built-ins first, then the user's by createdAt. */
 export function quoteOfDay(date: DateStr, userQuotes: Quote[]): Quote {
-  const own = [...userQuotes].sort((a, b) => a.createdAt - b.createdAt)
+  // M9: a quote added today waits for tomorrow, so the quote on screen does not change under the user.
+  const [y, m, d] = date.split('-').map(Number)
+  const dayStart = new Date(y, m - 1, d).getTime()
+  const own = userQuotes.filter((q) => q.createdAt < dayStart).sort((a, b) => a.createdAt - b.createdAt)
   const list: Quote[] = [...BUILTIN_QUOTES.map((q) => ({ id: null, text: q.text, author: q.author, createdAt: 0 })), ...own]
   return list[djb2(date) % list.length]
 }

@@ -1,4 +1,4 @@
-import { dismissToast, useToastStore } from './toast'
+import { dismissToast, pauseToast, resumeToast, useToastStore } from './toast'
 
 /** Mounted once in AppShell. The status region stays in the DOM so screen readers announce changes. */
 export function Toaster() {
@@ -8,7 +8,11 @@ export function Toaster() {
       {message && (
         <span
           key={seq}
-          className="fx-toast pointer-events-auto flex items-center gap-3 rounded-full bg-neutral-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-neutral-100 dark:text-neutral-900"
+          onPointerEnter={action ? pauseToast : undefined}
+          onPointerLeave={action ? resumeToast : undefined}
+          onFocus={action ? pauseToast : undefined}
+          onBlur={action ? resumeToast : undefined}
+          className={`fx-toast ${action ? 'pointer-events-auto' : ''} flex items-center gap-3 rounded-full bg-neutral-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-neutral-100 dark:text-neutral-900`}
         >
           {message}
           {action && (

@@ -36,6 +36,8 @@ import type { Goal, Habit, Quote } from '../../src/motivation/motivationModel'
 import { addToGoal, createGoal, trashGoal, updateGoal } from '../../src/motivation/goalsRepo'
 import { createHabit, setCheckin, trashHabit } from '../../src/motivation/habitsRepo'
 import { createQuote, trashQuote } from '../../src/motivation/quotesRepo'
+import { usePrefsStore } from '../../src/settings/prefsStore'
+import { DEFAULT_PREFS } from '../../src/settings/prefsRepo'
 
 // 2026-12-16 is a Wednesday.
 const habit = (patch: Partial<Habit> = {}): Habit => ({
@@ -63,6 +65,18 @@ describe('MotivationView', () => {
   it('shows a quote of the day', () => {
     render(<MotivationView />)
     expect(screen.getByRole('heading', { name: 'Quote of the day' })).toBeTruthy()
+  })
+
+  it('day toggles follow the Week starts on setting (M16)', () => {
+    const names = () => within(screen.getByRole('region', { name: 'Habits' })).getAllByRole('button', { pressed: true }).map((b) => b.getAttribute('aria-label'))
+    usePrefsStore.setState({ prefs: { ...DEFAULT_PREFS, weekStart: 1 } })
+    const { unmount } = render(<MotivationView />)
+    expect(names()).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+    unmount()
+    usePrefsStore.setState({ prefs: { ...DEFAULT_PREFS, weekStart: 0 } })
+    render(<MotivationView />)
+    expect(names()[0]).toBe('Sunday')
+    usePrefsStore.setState({ prefs: DEFAULT_PREFS })
   })
 
   it('adds a habit with only Mon and Wed', async () => {

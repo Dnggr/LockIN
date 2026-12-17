@@ -63,6 +63,25 @@ describe('djb2 and quoteOfDay', () => {
   })
 })
 
+describe('quote of the day stays put during the day (M9)', () => {
+  it('a quote added today does not change today\'s pick; tomorrow it joins the list', () => {
+    const date = '2027-01-10'
+    const before = quoteOfDay(date, [])
+    const startOfDay = new Date(2027, 0, 10).getTime()
+    const addedToday: Quote = { id: 'n', text: 'New', author: '', createdAt: startOfDay + 3_600_000 }
+    expect(quoteOfDay(date, [addedToday])).toEqual(before)
+    const n = BUILTIN_QUOTES.length
+    let d2 = ''
+    for (let i = 1; i < 700 && d2 === ''; i++) {
+      const dt = new Date(2027, 0, 10 + i)
+      const d = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+      if (djb2(d) % (n + 1) === n) d2 = d
+    }
+    expect(d2).not.toBe('')
+    expect(quoteOfDay(d2, [addedToday]).id).toBe('n')
+  })
+})
+
 describe('isScheduled', () => {
   it('uses the local weekday', () => {
     expect(isScheduled(habit([]), MON)).toBe(true)

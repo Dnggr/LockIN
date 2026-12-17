@@ -89,7 +89,10 @@ export function SettingsView() {
           <option value={100}>100% of estimate</option>
         </select>
       </label>
-      {learning && <p className="-mt-4 text-xs text-neutral-500">{learning}</p>}
+      <div className="-mt-4 space-y-1 text-xs text-neutral-500">
+        <p>A task's time limit starts at this share of its estimate, and its focus timer counts down the limit.</p>
+        {learning && <p>{learning}</p>}
+      </div>
       <label className="block text-sm">
         Week starts on
         <select
