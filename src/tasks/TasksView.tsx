@@ -40,6 +40,7 @@ export function TasksView() {
   const today = useToday()
   const tasks = useTasksStore((s) => s.tasks)
   const serverSynced = useTasksStore((s) => s.serverSynced)
+  const loaded = useTasksStore((s) => s.loaded)
   const buckets = useMemo(() => bucket(tasks, today), [tasks, today])
   const [draft, setDraft] = useState('')
   // Counts quick adds; non-zero shows the note. Each add restarts the 3 s timer.
@@ -67,8 +68,8 @@ export function TasksView() {
   const list = buckets[current.key]
   const { ghosts, drop } = useDoneGhosts(list)
   const rows = withGhosts(list, ghosts)
-  // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
-  const final = serverSynced || (tasks.length > 0 && !isOnline())
+  // An empty cache is not proof of no tasks until the server has answered, or the device is offline with its cache loaded.
+  const final = loaded && (serverSynced || !isOnline())
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   // Keyboard moves replace the entry (arrowing through tabs must not stack history); clicks push as before.

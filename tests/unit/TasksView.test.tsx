@@ -170,6 +170,13 @@ describe('TasksView tabs', () => {
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/tasks\?tab=today$/)
   })
 
+  it('offline before the cache has loaded, an unknown id is not declared missing', () => {
+    useTasksStore.setState({ serverSynced: false, loaded: false, tasks: [] })
+    vi.mocked(isOnline).mockReturnValue(false)
+    show('/tasks/nope')
+    expect(screen.queryByText('Task not found')).toBeNull()
+  })
+
   it('offline with a cache an unknown id says "Task not found" without waiting', () => {
     useTasksStore.setState({ serverSynced: false })
     vi.mocked(isOnline).mockReturnValue(false)
@@ -234,6 +241,20 @@ describe('TasksView quick add and empty state', () => {
     useTasksStore.setState({ tasks: [], serverSynced: true })
     show()
     expect(screen.getByText('No tasks')).toBeInTheDocument()
+  })
+
+  it('offline with zero tasks (cache loaded), an empty tab says "No tasks"', () => {
+    vi.mocked(isOnline).mockReturnValue(false)
+    useTasksStore.setState({ tasks: [], serverSynced: false })
+    show()
+    expect(screen.getByText('No tasks')).toBeInTheDocument()
+  })
+
+  it('offline before the cache has loaded says nothing yet', () => {
+    vi.mocked(isOnline).mockReturnValue(false)
+    useTasksStore.setState({ tasks: [], serverSynced: false, loaded: false })
+    show()
+    expect(screen.queryByText('No tasks')).toBeNull()
   })
 
   it('offline with a cache, an empty tab says "No tasks" without waiting', () => {

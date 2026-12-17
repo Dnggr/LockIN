@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 vi.mock('../../src/firebase/app', () => ({ db: {} }))
 vi.mock('../../src/sync/index', () => ({
   syncTracker: { run: vi.fn(), notifyPending: vi.fn() },
-  isOnline: () => true,
+  isOnline: vi.fn(() => true),
 }))
 vi.mock('../../src/notes/pagesRepo', () => ({
   createPage: vi.fn(),
@@ -282,5 +282,14 @@ describe('TodayView OJT row', () => {
     useHoursStore.setState({ loaded: true, serverSynced: true })
     show()
     expect(screen.getByText('No goals yet.')).toBeTruthy()
+  })
+
+  it('offline with zero tasks (cache loaded) says "Nothing due today." without waiting', async () => {
+    const { isOnline } = await import('../../src/sync/index')
+    vi.mocked(isOnline).mockReturnValue(false)
+    useTasksStore.setState({ tasks: [], serverSynced: false })
+    show()
+    expect(screen.getByText('Nothing due today.')).toBeTruthy()
+    vi.mocked(isOnline).mockReturnValue(true)
   })
 })

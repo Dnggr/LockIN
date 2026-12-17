@@ -105,7 +105,7 @@ export function TaskEditor({ taskId, tab, today, newDeadline = null, newTitle = 
 /** Calendar and notes deep-link here before the cache loads: say "not found" only once that is final. */
 function MissingTask({ tab, quiet }: { tab: string; quiet: boolean }) {
   const close = useClose(tab)
-  const final = useTasksStore((s) => s.serverSynced || (s.tasks.length > 0 && !isOnline())) && !quiet
+  const final = useTasksStore((s) => s.loaded && (s.serverSynced || !isOnline())) && !quiet
   return (
     <aside
       aria-label="Missing task"

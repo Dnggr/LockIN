@@ -40,9 +40,10 @@ function Section({ name, to, children }: { name: string; to: string; children: R
 function TodayTasks({ today }: { today: DateStr }) {
   const tasks = useTasksStore((s) => s.tasks)
   const serverSynced = useTasksStore((s) => s.serverSynced)
+  const loaded = useTasksStore((s) => s.loaded)
   const list = useMemo(() => bucket(tasks, today).today, [tasks, today])
-  // An empty cache is not proof of no tasks until the server has answered (or we are offline with a cache).
-  const final = serverSynced || (tasks.length > 0 && !isOnline())
+  // An empty cache is not proof of no tasks until the server has answered, or the device is offline with its cache loaded.
+  const final = loaded && (serverSynced || !isOnline())
   const { ghosts, drop } = useDoneGhosts(list)
   const rows = withGhosts(list, ghosts)
   if (rows.length === 0) {
