@@ -19,6 +19,8 @@ export interface Autosaver {
   appHidden(): void
   /** The unsaved content for this page, if any. */
   pendingContent(pageId: string): string | undefined
+  /** Every page with unsaved edits, for a synchronous backup on the way out. */
+  pendingEntries(): { id: string; title: string; content: string }[]
   /** Unsaved local edits exist for this page. */
   isDirty(pageId: string): boolean
   /** Clear timers. Does not save. */
@@ -93,6 +95,7 @@ export function createAutosaver({ save, onHistory }: Deps): Autosaver {
       for (const id of [...edited]) copyPage(id)
     },
     pendingContent: (id) => pending.get(id)?.content,
+    pendingEntries: () => [...pending].map(([id, p]) => ({ id, title: p.title, content: p.content })),
     isDirty: (id) => pending.has(id),
     dispose() {
       for (const t of timers.values()) clearTimeout(t)
@@ -111,10 +114,15 @@ export function flushAppHidden(a: Autosaver): void {
   flushAll()
 }
 
-export function installExitFlush(a: Autosaver): () => void {
-  const onPageHide = () => a.appHidden()
+/** `stash` gets the unsaved notes first, synchronously: the flush below may not reach disk before the page is gone. */
+export function installExitFlush(a: Autosaver, stash?: (entries: { id: string; title: string; content: string }[]) => void): () => void {
+  const hide = () => {
+    stash?.(a.pendingEntries())
+    a.appHidden()
+  }
+  const onPageHide = hide
   const onVisibility = () => {
-    if (document.visibilityState === 'hidden') a.appHidden()
+    if (document.visibilityState === 'hidden') hide()
   }
   window.addEventListener('pagehide', onPageHide)
   document.addEventListener('visibilitychange', onVisibility)
