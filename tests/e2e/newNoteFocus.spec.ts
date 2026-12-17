@@ -70,3 +70,18 @@ test('keyboard: one tab stop per note row, a skip link, and a menu that follows 
   await page.keyboard.press('ArrowUp')
   await expect(sidebar.getByRole('link', { name: 'Two' })).toBeFocused()
 })
+
+test('Moved to Trash can be undone from the toast', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  const page = await openDevice(ctx, await createUser('undo'), 'A')
+  const sidebar = page.getByLabel('Sidebar')
+  await page.getByRole('button', { name: 'New page' }).click()
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused()
+  await page.keyboard.type('Keep me')
+  await expect(sidebar.getByRole('link', { name: 'Keep me' })).toBeVisible()
+  await sidebar.getByRole('button', { name: 'More actions for Keep me' }).click({ force: true })
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
+  await expect(sidebar.getByRole('link', { name: 'Keep me' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(sidebar.getByRole('link', { name: 'Keep me' })).toBeVisible()
+})

@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from './pageModel'
-import { createPage, savePage, trashPage } from './pagesRepo'
+import { createPage, restorePage, savePage, trashPage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { autosaver } from './autosaverInstance'
 import { dropLiveTitles, useLiveTitles } from './liveTitles'
@@ -134,6 +134,9 @@ export function PageTree() {
     const page = all.find((p) => p.id === id)
     if (!page || page.deletedAt !== null) return
     trashPage(ctx(), all, id)
+    showToast('Moved to Trash', {
+      action: { label: 'Undo', run: () => restorePage(usePagesStore.getState().ctx(), usePagesStore.getState().pages, id) },
+    })
     const open = matchPath('/page/:id', location.pathname)?.params.id
     if (open && (open === id || descendantIds(all, id).includes(open))) navigate('/notes')
   }

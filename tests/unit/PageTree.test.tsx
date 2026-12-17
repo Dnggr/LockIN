@@ -19,7 +19,7 @@ vi.mock('../../src/templates/templatesRepo', () => ({ createTemplate: vi.fn(() =
 
 import { createTemplate } from '../../src/templates/templatesRepo'
 import { useTemplatesStore } from '../../src/templates/templatesStore'
-import { createPage, savePage, trashPage } from '../../src/notes/pagesRepo'
+import { createPage, restorePage, savePage, trashPage } from '../../src/notes/pagesRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
@@ -222,6 +222,17 @@ describe('PageTree', () => {
     const menu = screen.getByRole('menu')
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Move to Trash' }))
     expect(vi.mocked(trashPage).mock.calls[0][2]).toBe('b')
+  })
+
+  it('Move to Trash offers Undo in a toast, which restores the note', async () => {
+    renderTree()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Beta' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Trash' }))
+    const t = useToastStore.getState()
+    expect(t.message).toBe('Moved to Trash')
+    expect(t.action?.label).toBe('Undo')
+    t.action!.run()
+    expect(vi.mocked(restorePage).mock.calls[0][2]).toBe('b')
   })
 
   it('trashing the open page goes to the notes home', async () => {
