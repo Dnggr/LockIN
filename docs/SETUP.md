@@ -71,6 +71,7 @@ projects**.
 | `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
 | `npm run dist:desktop` | Both of the above |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
+| `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
 | `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |
 
 Bump `version` in `package.json` before each build you install, so the new package
@@ -79,7 +80,7 @@ replaces the old one cleanly (`apt` skips a package with the same version).
 ## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-1.0.2-amd64.deb
+sudo apt install ./release/LockIN-1.1.0-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
 
@@ -105,6 +106,35 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.1.0
+
+**Update LockIN on every device (desktop, Windows PC, phone) before you use `[[` note
+links.** Version 1.0.2 and older cannot read a note that contains a link, and editing it
+there could blank it. 1.1.0 and newer show such notes read-only with "Update LockIN to
+edit this note" instead.
+
+- **Smart quick-add:** type `Call mom tomorrow 3pm` in Tasks and the date and time move
+  into a chip. Dismiss the chip with × to keep the title exactly as typed. A date with no
+  estimate gets 30 min.
+- **Command palette:** `Ctrl+K` searches notes and runs commands (new note, start focus,
+  add water, toggle theme, go to any page).
+- **Keyboard shortcuts:** press `?` for the full list. `n` new note, `g` then a letter to
+  jump: `t` Today, `j` journal, `n` Notes, `k` Tasks, `c` Calendar, `f` Focus, `h` Health,
+  `a` Stats, `s` Settings. They never fire while you are typing.
+- **Stats:** charts for focus minutes, tasks done, OJT hours, sleep, mood and habits.
+- **Note links and pins:** type `[[` in a note to link another note; the target lists
+  "Linked from". Pin notes to the top of the sidebar.
+- **Daily journal:** `g j` opens today's journal note; pick its template in Settings.
+- **Focus sounds:** white noise, brown noise or rain during a focus session, plus an end
+  chime.
+  Browsers need one click or key press before sound can start ("Resume sound").
+- **Animations:** Settings → Animations: On, Reduced or Off (Reduced by default when your
+  system asks for less motion).
+- **Quick capture (desktop):** `Ctrl+Alt+Space` opens a small box from anywhere, even
+  when LockIN is in the tray. Type a line and press Enter to save it as a quick note;
+  start it with lowercase `t ` to make it a task instead. Esc closes it. Turn it off in
+  Settings.
 
 ## Reminders and tray
 
@@ -132,5 +162,9 @@ notes stay. Uninstall from Settings → Apps.
 - A hard kill (crash, power loss) can lose up to the last 2 seconds of typing.
 - Note content is limited to 500,000 bytes (warning at 450,000); titles to 1000 characters.
 - Windows shows an "unknown publisher" warning: the app is not code-signed.
+- Quick capture needs LockIN running and signed in. On Wayland it uses the desktop's
+  global-shortcuts portal. Settings says "Quick capture shortcut is not available on this
+  desktop" when the desktop refuses it, and on some GNOME setups the shortcut is accepted
+  but never fires. Use the main window's quick-add there.
 - The APK is installed by hand, not from the Play Store.
 - Installers are large because Electron includes a browser.
