@@ -22,6 +22,8 @@ export interface Task {
   updatedAt: number
   syncedAt: Timestamp | null
   deletedAt: number | null
+  /** Set when Undo on a repeating task trashed the next occurrence it had made: hidden from Trash, and a later tick may make it again. */
+  undoTrashed?: boolean
 }
 
 export const TITLE_MAX = 1000

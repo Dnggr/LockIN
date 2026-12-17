@@ -96,6 +96,12 @@ function setDeletedAt(ctx: RepoCtx, id: string, deletedAt: number | null): void 
 }
 
 export const trashTask = (ctx: RepoCtx, id: string): void => setDeletedAt(ctx, id, Date.now())
+/** Undo of a tick on a repeating task: trashes the next occurrence it made, marked so Trash hides it and a later tick can make it again. */
+export function trashUndoneNext(ctx: RepoCtx, id: string): void {
+  const ref = taskRef(ctx, id)
+  const data = { deletedAt: Date.now(), undoTrashed: true, ...stamp() }
+  ctx.run(() => setDoc(ref, data, { merge: true }))
+}
 export const restoreTask = (ctx: RepoCtx, id: string): void => setDeletedAt(ctx, id, null)
 
 const PRIORITIES = [0, 1, 2, 3] as const
@@ -124,6 +130,7 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : 0,
     syncedAt: d.syncedAt instanceof Timestamp ? d.syncedAt : null,
     deletedAt: num(d.deletedAt),
+    ...(d.undoTrashed === true ? { undoTrashed: true } : {}),
   }
 }
 

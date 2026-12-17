@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { disableNetwork, doc, enableNetwork, getDoc, getDocsFromServer, collection, waitForPendingWrites } from 'firebase/firestore'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTask, listenLocalTasks, restoreTask, setTaskDone, trashTask, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, listenLocalTasks, restoreTask, setTaskDone, trashTask, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
 import { listenPrefs, setPrefsDoc } from '../../src/settings/prefsRepo'
 import type { Task } from '../../src/tasks/taskModel'
 import { closeAllDevices, openDevice, uniqueEmail, waitFor } from './helpers'
@@ -99,6 +99,38 @@ describe('tasksRepo', () => {
     expect(nexts.map((s) => s.id)).toEqual([`${id}_2026-12-16`])
     la.unsub()
     lb.unsub()
+  })
+
+  it('tick, Undo, tick on a repeating task: one live next, nothing stray (marker persisted)', { timeout: 20000 }, async () => {
+    const d = await openDevice(uniqueEmail('tundo'), true)
+    const id = createTask(d.ctx, { title: 'Weekly', repeat: 'weekly', deadline: '2026-12-15', targetDate: null, estimateMin: 25 })
+    await d.flush()
+    const l = localTasks(d)
+    await waitFor(() => l.state.tasks.length === 1, 5000, 'task local')
+    const ids = () => new Set(l.state.tasks.map((t) => t.id))
+    setTaskDone(d.ctx, l.state.tasks[0], true, ids())
+    await d.flush()
+    const nextId = `${id}_2026-12-22`
+    await waitFor(() => l.state.tasks.length === 2, 5000, 'next local')
+    // Undo
+    setTaskDone(d.ctx, l.state.tasks.find((t) => t.id === id)!, false, ids())
+    trashUndoneNext(d.ctx, nextId)
+    await d.flush()
+    expect((await getDoc(taskRef(d, nextId))).data()).toMatchObject({ undoTrashed: true, deletedAt: expect.any(Number) })
+    l.unsub()
+    // Fresh listener: the marker comes back from the docs, no module state involved.
+    const fresh = localTasks(d)
+    await waitFor(() => fresh.state.tasks.length === 2, 5000, 'reload')
+    const marked = fresh.state.tasks.find((t) => t.id === nextId)!
+    expect(marked.undoTrashed).toBe(true)
+    const known = new Set(fresh.state.tasks.filter((t) => !(t.undoTrashed && t.deletedAt !== null)).map((t) => t.id))
+    setTaskDone(d.ctx, fresh.state.tasks.find((t) => t.id === id)!, true, known)
+    await d.flush()
+    const next = (await getDoc(taskRef(d, nextId))).data()!
+    expect(next).toMatchObject({ status: 'open', deletedAt: null })
+    expect(next).not.toHaveProperty('undoTrashed')
+    expect((await getDocsFromServer(collection(d.db, 'users', d.uid, 'tasks'))).size).toBe(2)
+    fresh.unsub()
   })
 
   it('trash and restore round trip', async () => {

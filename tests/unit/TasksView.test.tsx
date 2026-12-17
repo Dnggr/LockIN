@@ -14,6 +14,7 @@ vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
   updateTask: vi.fn(),
   setTaskDone: vi.fn(),
   trashTask: vi.fn(),
+  trashUndoneNext: vi.fn(),
   restoreTask: vi.fn(),
 }))
 vi.mock('../../src/notes/pagesRepo', () => ({
@@ -23,7 +24,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
 
 import { dismissToast, useToastStore } from '../../src/ui/toast'
 import { isOnline } from '../../src/sync/index'
-import { createTask, setTaskDone, trashTask } from '../../src/tasks/tasksRepo'
+import { createTask, setTaskDone, trashUndoneNext } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { TasksView } from '../../src/tasks/TasksView'
@@ -153,8 +154,9 @@ describe('TasksView tabs', () => {
     // The write made the next occurrence; Undo trashes it.
     act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deadline: addDays(today, 7), repeat: 'weekly' })] }))
     act(() => useToastStore.getState().action!.run())
-    expect(trashTask).toHaveBeenCalledWith(expect.anything(), nextId)
-    act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deadline: addDays(today, 7), repeat: 'weekly', deletedAt: 5 })] }))
+    expect(trashUndoneNext).toHaveBeenCalledWith(expect.anything(), nextId)
+    // A fresh session: nothing in memory but what the docs say (the marker is in the doc).
+    act(() => useTasksStore.setState({ tasks: [rep, task(nextId, { deadline: addDays(today, 7), repeat: 'weekly', deletedAt: 5, undoTrashed: true })] }))
     // Ticking again must write the next occurrence again: the trashed one does not count as existing.
     toggleDone(rep, true)
     const ids = vi.mocked(setTaskDone).mock.calls.at(-1)![3] as ReadonlySet<string>

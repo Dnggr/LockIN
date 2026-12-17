@@ -87,6 +87,21 @@ describe('TrashView habits, goals, quotes and templates', () => {
     usePagesStore.setState({ pages: [] })
   })
 
+  it('hides a next occurrence that Undo trashed, but lists one the user trashed', () => {
+    const t = (id: string, patch: object) => ({
+      id, title: id, notes: '', priority: 0, deadline: null, targetDate: null, estimateMin: null, limitMin: null, actualMin: null,
+      status: 'open', reminderAt: null, repeat: 'none', pageId: null, seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null,
+      deletedAt: d, ...patch,
+    })
+    useMotivationStore.setState({ habits: [], goals: [], quotes: [] })
+    useTemplatesStore.setState({ templates: [] })
+    useTasksStore.setState({ tasks: [t('Mine', {}), t('Auto', { undoTrashed: true })] as never })
+    render(<TrashView />)
+    expect(screen.getByText('Mine')).toBeTruthy()
+    expect(screen.queryByText('Auto')).toBeNull()
+    useTasksStore.setState({ tasks: [] })
+  })
+
   it('is empty when nothing is trashed', () => {
     useMotivationStore.setState({ habits: [], goals: [], quotes: [] })
     useTemplatesStore.setState({ templates: [] })

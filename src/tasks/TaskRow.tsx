@@ -6,7 +6,7 @@ import { reminderLabel } from '../reminders/reminderLabel'
 import { addDays, todayStr, type DateStr } from './dates'
 import { showToast } from '../ui/toast'
 import { markJustDone, unmarkJustDone } from './DoneGhost'
-import { setTaskDone, trashTask } from './tasksRepo'
+import { setTaskDone, trashUndoneNext } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { isOverdue, nextOccurrence, taskDay, type Task } from './taskModel'
 
@@ -28,10 +28,6 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
   return t.limitMin === null ? `${t.estimateMin} min` : `${t.estimateMin} → ${t.limitMin} min`
 }
 
-/** Next occurrences an Undo trashed: a later tick makes them again, but one the user trashed on purpose still blocks. */
-const undoneNext = new Set<string>()
-export const isUndoneNext = (id: string) => undoneNext.has(id)
-
 /**
  * Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1).
  * Ticking the task a timer runs for ends that timer as Stop does (F2b): the time is kept.
@@ -43,10 +39,9 @@ export function toggleDone(task: Task, done: boolean): void {
   }
   const { tasks, ctx } = useTasksStore.getState()
   const ids = new Set(tasks.map((t) => t.id))
-  // A next occurrence that an Undo trashed counts as absent, so this tick writes it fresh.
-  if (done) for (const t of tasks) if (undoneNext.has(t.id) && t.deletedAt !== null) ids.delete(t.id)
+  // A next occurrence that an Undo trashed (marked in its doc) counts as absent, so this tick writes it fresh.
+  if (done) for (const t of tasks) if (t.undoTrashed && t.deletedAt !== null) ids.delete(t.id)
   setTaskDone(ctx(), task, done, ids)
-  if (done) for (const id of [...undoneNext]) if (!ids.has(id)) undoneNext.delete(id)
   if (!done) return
   // Undo (Q-6) reopens the task, and trashes the next repeat this tick made, if it made one.
   const next = nextOccurrence(task, todayStr())
@@ -58,10 +53,7 @@ export function toggleDone(task: Task, done: boolean): void {
         unmarkJustDone(task.id)
         const s = useTasksStore.getState()
         setTaskDone(s.ctx(), task, false, new Set(s.tasks.map((t) => t.id)))
-        if (madeNext !== null) {
-          undoneNext.add(madeNext)
-          trashTask(s.ctx(), madeNext)
-        }
+        if (madeNext !== null) trashUndoneNext(s.ctx(), madeNext)
       },
     },
   })
