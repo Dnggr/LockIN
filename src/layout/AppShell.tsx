@@ -10,6 +10,7 @@ import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
 import { MotivationView } from '../motivation/MotivationView'
 import { NoteView } from '../notes/NoteView'
+import { noteFocusPending } from '../notes/noteFocus'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { SearchDialog } from '../notes/SearchDialog'
 import { usePagesStore } from '../notes/pagesStore'
@@ -167,6 +168,7 @@ export function AppShell() {
       go: (path) => live.current.navigate(path),
       newNote: () => live.current.newNote(),
       showHelp: () => { setHelpReturn(null); setHelpOpen(true) },
+      suspended: noteFocusPending,
     })
     window.addEventListener('keydown', h.handle)
     return () => {

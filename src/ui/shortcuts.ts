@@ -44,6 +44,8 @@ export interface ShortcutActions {
   go(path: string): void
   newNote(): void
   showHelp(): void
+  /** True while the app is about to move focus (a new note opening): keys are ignored so they are not taken as commands. */
+  suspended?(): boolean
 }
 
 /** Single-key shortcuts (`?`, `n`, `g` then a letter). Call `handle` from a keydown listener. */
@@ -58,7 +60,7 @@ export function createShortcutHandler(actions: ShortcutActions, doc: Document = 
     handle(e: KeyboardEvent) {
       if (e.key === 'Shift') return
       if (e.isComposing || e.keyCode === 229 || e.repeat) return
-      if (e.ctrlKey || e.altKey || e.metaKey || isTypingTarget(e.target) || dialogOpen(doc)) return cancel()
+      if (e.ctrlKey || e.altKey || e.metaKey || isTypingTarget(e.target) || dialogOpen(doc) || actions.suspended?.()) return cancel()
       const pending = timer !== null
       cancel()
       if (e.key === '?') return void (pending || (e.preventDefault(), actions.showHelp()))

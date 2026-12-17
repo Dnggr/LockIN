@@ -8,6 +8,7 @@ vi.mock('../../src/sync/index', async (orig) => ({ ...(await orig<typeof import(
 import { openJournal } from '../../src/journal/journal'
 import { useOpenJournal } from '../../src/journal/useOpenJournal'
 import { usePagesStore } from '../../src/notes/pagesStore'
+import { useNoteFocus } from '../../src/notes/noteFocus'
 import { usePrefsStore } from '../../src/settings/prefsStore'
 import { useTemplatesStore } from '../../src/templates/templatesStore'
 
@@ -42,6 +43,13 @@ describe('useOpenJournal', () => {
     await act(async () => { usePagesStore.setState({ serverSynced: true }) })
     await vi.waitFor(() => expect(openJournal).toHaveBeenCalledTimes(1))
     expect(screen.getByText('at /page/jid')).toBeTruthy()
+  })
+  it('asks for the journal body to be focused', async () => {
+    setPages({ loaded: true, serverSynced: true })
+    useNoteFocus.setState({ pending: null })
+    mount()
+    await act(async () => { screen.getByText('go').click() })
+    await vi.waitFor(() => expect(useNoteFocus.getState().pending).toEqual({ id: 'jid', target: 'body' }))
   })
   it('gives the template content as raw text', async () => {
     setPages({ loaded: true, serverSynced: true })

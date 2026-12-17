@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
+import { requestNoteFocus } from '../notes/noteFocus'
 import { usePagesStore } from '../notes/pagesStore'
 import { usePrefsStore } from '../settings/prefsStore'
 import { todayStr } from '../tasks/dates'
@@ -44,7 +45,9 @@ export function useOpenJournal(): (cancelled?: () => boolean) => void {
       if (cancelled?.()) return
       const { pages, ctx } = usePagesStore.getState()
       const content = resolveJournalTemplate(usePrefsStore.getState().prefs.journalTemplate, useTemplatesStore.getState().templates)
-      navigate(`/page/${openJournal(ctx(), pages, date, content)}`, { replace: true })
+      const id = openJournal(ctx(), pages, date, content)
+      requestNoteFocus(id, 'body')
+      navigate(`/page/${id}`, { replace: true })
     })
   }, [navigate])
 }

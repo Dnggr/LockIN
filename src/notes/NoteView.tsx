@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/react'
 import { Link } from 'react-router'
 import { backlinksTo } from './backlinks'
 import { autosaver } from './autosaverInstance'
+import { clearNoteFocus, useNoteFocus } from './noteFocus'
 import { NoteEditor } from './NoteEditor'
 import { hasUnknownContent } from './noteExtensions'
 import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
@@ -66,6 +67,22 @@ function OpenNote({ pageId }: { pageId: string }) {
 
   useEffect(() => () => autosaver.close(pageId), [pageId])
 
+  // A page that was just created (or the journal) takes focus, so typing goes into it, not into shortcuts.
+  const titleRef = useRef<HTMLInputElement>(null)
+  const focusReq = useNoteFocus((s) => s.pending)
+  useEffect(() => {
+    if (focusReq?.id !== pageId) return
+    if (focusReq.target === 'title') titleRef.current?.focus()
+    else {
+      const view = editorRef.current?.view
+      if (!view) return
+      // Synchronous, like the title's Enter: TipTap's focus() defers and early keystrokes would be lost.
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)))
+      view.focus()
+    }
+    clearNoteFocus()
+  }, [focusReq, pageId])
+
   // A note this version cannot read is never saved, so its title is locked too (a save writes both fields).
   const locked = useMemo(() => hasUnknownContent(storedContent), [storedContent])
 
@@ -102,6 +119,7 @@ function OpenNote({ pageId }: { pageId: string }) {
       )}
       <div className="mb-4 flex items-start gap-3">
         <input
+          ref={titleRef}
           aria-label="Title"
           className="min-w-0 flex-1 bg-transparent text-3xl font-bold outline-none"
           placeholder="Untitled"

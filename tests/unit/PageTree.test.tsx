@@ -23,6 +23,7 @@ import { createPage, trashPage } from '../../src/notes/pagesRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { PageTree, siblingDropOrder } from '../../src/notes/PageTree'
+import { useNoteFocus } from '../../src/notes/noteFocus'
 import type { Page } from '../../src/notes/pageModel'
 
 const page = (id: string, patch: Partial<Page> = {}): Page => ({
@@ -142,6 +143,16 @@ describe('PageTree', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New page' }))
     expect(vi.mocked(createPage).mock.calls[0][1]).toEqual({ parentId: null, order: 3000 })
     expect(screen.getByTestId('where')).toHaveTextContent('/page/new-id')
+  })
+
+  it('a new page, and a new subpage, ask for the title to be focused', async () => {
+    renderTree()
+    useNoteFocus.setState({ pending: null })
+    await userEvent.click(screen.getByRole('button', { name: 'New page' }))
+    expect(useNoteFocus.getState().pending).toEqual({ id: 'new-id', target: 'title' })
+    useNoteFocus.setState({ pending: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Add subpage to Beta' }))
+    expect(useNoteFocus.getState().pending).toEqual({ id: 'new-id', target: 'title' })
   })
 
   it('Move to Trash calls trashPage with that id', async () => {

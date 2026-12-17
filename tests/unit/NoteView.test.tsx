@@ -17,6 +17,7 @@ import { saveVersion } from '../../src/notes/versionsRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { autosaver } from '../../src/notes/autosaverInstance'
 import { NoteView } from '../../src/notes/NoteView'
+import { requestNoteFocus, useNoteFocus } from '../../src/notes/noteFocus'
 import type { Page } from '../../src/notes/pageModel'
 import type { Editor } from '@tiptap/react'
 
@@ -56,6 +57,21 @@ describe('NoteView', () => {
   it('renders nothing when the page is missing', () => {
     const { container } = render(<MemoryRouter><NoteView pageId="nope" /></MemoryRouter>)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('focuses the title of a page that was just created', () => {
+    requestNoteFocus('p1', 'title')
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' }))
+    expect(useNoteFocus.getState().pending).toBeNull()
+  })
+
+  it('focuses the body when asked, and ignores a request for another page', () => {
+    requestNoteFocus('other', 'body')
+    render(<MemoryRouter><NoteView pageId="p1" /></MemoryRouter>)
+    expect(document.activeElement).toBe(document.body)
+    act(() => requestNoteFocus('p1', 'body'))
+    expect(document.activeElement).toBe(document.querySelector('.ProseMirror'))
   })
 
   it('shows the stored title and content', () => {

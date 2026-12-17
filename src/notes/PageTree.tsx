@@ -20,6 +20,7 @@ import { buildTree, descendantIds, orderBetween, type Page, type TreeNode } from
 import { createPage, savePage, trashPage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { autosaver } from './autosaverInstance'
+import { requestNoteFocus } from './noteFocus'
 import { createTemplate, TEMPLATE_TOO_LARGE } from '../templates/templatesRepo'
 import { useTemplatesStore } from '../templates/templatesStore'
 import { isOnline } from '../sync/index'
@@ -54,6 +55,7 @@ export function useNewRootPage(): () => void {
     const roots = buildTree(pages)
     const last = roots[roots.length - 1]?.page
     const id = createPage(ctx(), { parentId: null, order: orderBetween(last?.order ?? null, null) })
+    requestNoteFocus(id, 'title')
     navigate(`/page/${id}`)
   }
 }
@@ -104,6 +106,7 @@ export function PageTree() {
       n.delete(node.page.id)
       return n
     })
+    requestNoteFocus(id, 'title')
     navigate(`/page/${id}`)
   }
 

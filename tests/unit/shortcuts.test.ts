@@ -125,3 +125,13 @@ describe('SHORTCUTS', () => {
     for (const k of ['t', 'n', 'k', 'c', 'f', 'h', 'a', 's']) expect(labels).toContain(`g ${k}`)
   })
 })
+
+describe('suspended', () => {
+  it('ignores single keys while a new note is waiting for focus', () => {
+    const a = { ...acts(), suspended: () => true }; const h = createShortcutHandler(a)
+    h.handle(ev('n'))
+    h.handle(ev('g')); h.handle(ev('t'))
+    expect(a.newNote).not.toHaveBeenCalled()
+    expect(a.go).not.toHaveBeenCalled()
+  })
+})
