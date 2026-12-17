@@ -208,6 +208,29 @@ describe('fix round 1', () => {
     expect(ctx().of('osc').length).toBeGreaterThan(before)
   })
 
+  it('rain droplets stop being scheduled while the context is suspended, and restart once on resume', () => {
+    const { timer, ctx } = setup('rain')
+    timer.getState().startPomodoro()
+    vi.advanceTimersByTime(2000)
+    const c = ctx()
+    c.state = 'suspended'
+    c.onstatechange?.()
+    vi.advanceTimersByTime(1000) // a timer already pending may fire once
+    const oscs = c.of('osc').length
+    const schedule = vi.spyOn(globalThis, 'setTimeout')
+    vi.advanceTimersByTime(10_000)
+    expect(schedule).not.toHaveBeenCalled()
+    expect(c.of('osc').length).toBe(oscs)
+    c.state = 'running'
+    c.onstatechange?.()
+    c.onstatechange?.() // a second event must not start a second loop
+    vi.advanceTimersByTime(10_000)
+    const gained = c.of('osc').length - oscs
+    expect(gained).toBeGreaterThan(5)
+    expect(gained).toBeLessThan(40) // one loop (~one per 0.4 s), not two
+    schedule.mockRestore()
+  })
+
   it('switching sound crossfades: old fades over ~150 ms, then is freed; new fades in', () => {
     const { timer, store, ctx } = setup('white')
     timer.getState().startPomodoro()

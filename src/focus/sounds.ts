@@ -69,7 +69,10 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
       ctx = null
     }
     if (!ctx) return null
-    ctx.onstatechange = notify
+    ctx.onstatechange = () => {
+      restartDroplets()
+      notify()
+    }
     master = ctx.createGain()
     master.gain.value = gainFor(volume)
     master.connect(ctx.destination)
@@ -124,10 +127,16 @@ export function createSoundEngine(createContext: () => AudioContext | null = def
     s.stopTimer = setTimeout(() => drop(s), ms + 30)
   }
 
+  /** Droplets only run while the context does; when it resumes, one fresh loop starts (never a burst). */
+  function restartDroplets() {
+    if (session && session.kind === 'rain' && session.stopTimer === null && session.droplets === null && ctx && ctx.state === 'running') plink(ctx, session)
+  }
+
   function plink(c: AudioContext, s: Session) {
+    if (s.droplets !== null || c.state !== 'running') return // suspended: nothing is scheduled until it resumes
     s.droplets = setTimeout(() => {
-      if (session !== s) return
-      if (!ctx || ctx.state !== 'running') return plink(c, s)
+      s.droplets = null
+      if (session !== s || !ctx || ctx.state !== 'running') return
       const t = c.currentTime
       const osc = c.createOscillator()
       const g = c.createGain()
