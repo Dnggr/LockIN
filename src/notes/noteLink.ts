@@ -116,8 +116,10 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         // Also right after a word or bracket: see[[ and ([[ count.
         allowedPrefixes: null,
         allowSpaces: true,
+        // Only while writing: opening a note that ends in a stray `[[` must not cover it with the list.
         // Not inside code: a code block, or text carrying the code mark.
         allow: ({ state, range }) => {
+          if (!this.editor.isFocused) return false
           const $from = state.doc.resolve(range.from)
           if ($from.parent.type.spec.code) return false
           return !state.doc.rangeHasMark(range.from, range.to, state.schema.marks.code)

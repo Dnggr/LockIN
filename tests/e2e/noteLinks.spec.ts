@@ -97,3 +97,21 @@ test('[[ with no match offers to create the note, and the tree shows the title a
   await expect(editor(page).locator('[data-note-link-anchor]')).toHaveCount(1)
   await expect(sidebar.getByRole('link', { name: 'Brand new idea' })).toBeVisible()
 })
+
+test('a note that ends in a stray [[ opens without the link list, which comes back when writing', async ({ browser }) => {
+  const page = await openDevice(await browser.newContext(), await createUser('stray'), 'A')
+  await newPage(page)
+  await editor(page).click()
+  await page.keyboard.type('ends in [[')
+  const list = page.getByRole('listbox', { name: 'Link to a note' })
+  await expect(editor(page)).toContainText('ends in [[')
+  await page.waitForTimeout(2500) // autosave
+  await page.reload()
+  await expect(editor(page)).toContainText('ends in [[')
+  await page.waitForTimeout(500)
+  await expect(list).toHaveCount(0)
+  await editor(page).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('new idea')
+  await expect(list).toBeVisible()
+})

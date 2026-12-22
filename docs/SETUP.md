@@ -116,6 +116,7 @@ notes stay. Uninstall from Settings → Apps.
   change its date once.)
 - "Timer running" shows only on the task being timed.
 - Each entry in a note's version history says what changed in it.
+- A note with an unfinished `[[` in it no longer opens with the link list over the text.
 - `npm run dist:win` also works when you run it on Windows.
 - Android code (not yet tried on a phone): Google login, reminders that fire with the app
   closed, export through the share sheet, the back button, long-press to drag notes, and
