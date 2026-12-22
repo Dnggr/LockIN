@@ -21,6 +21,7 @@ Write with no internet; changes sync by themselves when you are back online.
   note or, starting with `t `, a task.
 - **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
   as Markdown.
+- **Import:** restores a LockIN export, or adds Markdown and text files (Obsidian, Notion) as notes.
 - **Your own sync:** your data stays in your own Firebase project and syncs across devices.
 
 ## Install

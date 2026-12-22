@@ -8,6 +8,7 @@ import { usePagesStore } from '../notes/pagesStore'
 import { flushAll, isOnline } from '../sync/index'
 import { deleteAccount } from './deleteAccount'
 import { buildExport } from './exportData'
+import { ImportData } from './ImportData'
 import { saveExport } from './saveExport'
 
 const field =
@@ -88,6 +89,7 @@ export function YourData() {
       {exportFailed && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}
+      <ImportData />
       <div className="space-y-3 rounded border border-red-300 p-4 dark:border-red-900">
         <h3 className="font-semibold text-red-600 dark:text-red-400">Delete account</h3>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">

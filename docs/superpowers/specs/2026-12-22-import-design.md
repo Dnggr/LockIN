@@ -18,7 +18,7 @@ LockIN reads the choice, says what it found, and writes nothing until the user c
   "Imported YYYY-MM-DD", so they can be removed together. Folders become nesting. `[[Title]]` becomes a link when a note
   with that title is in the import, or else in the account.
 - One bad item or file is skipped and counted; it never stops the rest.
-- Limits: 500,000 bytes a note (the app's limit), 300 MB unpacked.
+- Limits: 500,000 bytes a note (the app's limit), 300 MB unpacked for a backup, 50 MB of text for Markdown.
 
 ## Approaches considered
 

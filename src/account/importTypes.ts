@@ -23,8 +23,10 @@ export type Found =
 
 export type ImportErrorCode = 'unreadable' | 'too-large' | 'empty' | 'offline'
 export class ImportError extends Error {
-  constructor(readonly code: ImportErrorCode) {
+  readonly code: ImportErrorCode
+  constructor(code: ImportErrorCode) {
     super(code)
+    this.code = code
     this.name = 'ImportError'
   }
 }

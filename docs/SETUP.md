@@ -97,7 +97,18 @@ restricts user namespaces.
 ## Your data
 
 Settings → Your data → **Export my data** saves one zip with everything as JSON plus
-your notes as Markdown files; it works offline. **Delete account** removes all your
+your notes as Markdown files; it works offline.
+
+**Import** takes that zip (or its `data.json`), or Markdown and text files, alone or in a zip:
+
+- A LockIN export: adds what your account is missing. It never overwrites or deletes: an item you
+  still have stays as it is, even if the backup has an older or better copy, and one in Trash stays
+  there. What was in Trash when you exported is not restored. Needs internet.
+- Markdown or text files: always new notes; works offline. Several files go under one note named
+  "Imported" and the date, folders become nesting, and `[[Title]]` becomes a link. Tables become
+  lines of text, and pictures become links.
+
+**Delete account** removes all your
 data from the cloud and this device. It needs a login within the last 5 minutes (log
 out and in again if asked) and an internet connection.
 
@@ -108,6 +119,11 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new after 1.1.3
+
+- Settings → Your data → **Import** restores a LockIN export or adds Markdown and text files as
+  notes. Choosing files on Android has not been tried on a phone.
 
 ## What's new in 1.1.3
 
