@@ -52,7 +52,7 @@ describe('VersionHistoryView', () => {
     renderView()
     expect(screen.getByText('Loading…')).toBeTruthy()
     const items = await screen.findAllByRole('button', { name: /·/ })
-    expect(items.map((b) => b.textContent)).toEqual(['Laptop · Dec 16, 3:05 PM', 'Phone · Dec 16, 9:30 AM'])
+    expect(items.map((b) => b.textContent)).toEqual(['Laptop · Dec 16, 3:05 PM Changed: newer text', 'Phone · Dec 16, 9:30 AM older text'])
   })
 
   it('a saved version with a note link shows the current title of its target', async () => {
@@ -78,8 +78,18 @@ describe('VersionHistoryView', () => {
   it('selecting an entry shows its text', async () => {
     renderView()
     expect(await screen.findByText('newer text')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
-    expect(await screen.findByText('older text')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^Phone · Dec 16, 9:30 AM/ }))
+    // The entry's summary line also reads "older text", so look for the preview paragraph.
+    expect(await screen.findByText('older text', { selector: 'p' })).toBeTruthy()
+  })
+
+  it('each entry shows its own summary line under its label', async () => {
+    renderView()
+    const laptop = await screen.findByRole('button', { name: /^Laptop · Dec 16, 3:05 PM/ })
+    const phone = screen.getByRole('button', { name: /^Phone · Dec 16, 9:30 AM/ })
+    expect(laptop.textContent).toBe('Laptop · Dec 16, 3:05 PM Changed: newer text')
+    expect(phone.textContent).toBe('Phone · Dec 16, 9:30 AM older text')
+    expect(laptop.textContent).not.toBe(phone.textContent)
   })
 
   it('Cancel on the confirm writes nothing', async () => {
@@ -96,7 +106,7 @@ describe('VersionHistoryView', () => {
   it('Confirm saves the current text as a copy, then writes the chosen version, then navigates', async () => {
     renderView()
     await screen.findByText('newer text')
-    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Phone · Dec 16, 9:30 AM/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
     await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
     expect(saveVersion).toHaveBeenCalledWith(expect.anything(), 'p1', doc('current text'), 'This laptop')
@@ -147,7 +157,7 @@ describe('VersionHistoryView', () => {
     })
     renderView()
     await screen.findByText('newer text')
-    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Phone · Dec 16, 9:30 AM/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
     await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
     expect(saveVersion).not.toHaveBeenCalled()
@@ -167,7 +177,7 @@ describe('VersionHistoryView', () => {
     autosaver.change('p1', 'Note', doc('newer text'))
     renderView()
     await screen.findByText('newer text')
-    await userEvent.click(screen.getByRole('button', { name: 'Phone · Dec 16, 9:30 AM' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Phone · Dec 16, 9:30 AM/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }))
     await userEvent.click(screen.getByRole('button', { name: 'Replace' }))
     expect(saveVersion).not.toHaveBeenCalled()
@@ -200,7 +210,7 @@ describe('VersionHistoryView', () => {
     expect(screen.queryByRole('button', { name: 'Restore this version' })).toBeNull()
     expect(container.textContent).not.toContain('Laptop')
     pending.resolve([{ id: 'x', content: doc('b text'), savedAt: at(8, 0), deviceName: 'Tablet' }])
-    expect(await screen.findByText('b text')).toBeTruthy()
+    expect(await screen.findByText('b text', { selector: 'p' })).toBeTruthy()
   })
 })
 

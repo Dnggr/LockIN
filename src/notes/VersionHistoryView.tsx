@@ -1,14 +1,16 @@
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getDeviceName } from '../platform'
 import { autosaver } from './autosaverInstance'
 import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
 import { InertNoteLinks } from './NoteLinkView'
 import { parseContent } from './NoteEditor'
+import type { TitleOf } from './searchModel'
 import { savePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { listVersions, saveVersion, type Version } from './versionsRepo'
+import { versionSummary } from './versionSummary'
 
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -45,6 +47,7 @@ function VersionHistory({ id }: { id: string }) {
   const navigate = useNavigate()
   const title = usePagesStore((s) => s.pages.find((p) => p.id === id)?.title ?? '')
   const gone = usePagesStore((s) => s.loaded && s.serverSynced && !s.pages.some((p) => p.id === id && p.deletedAt === null))
+  const allPages = usePagesStore((s) => s.pages)
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
@@ -60,6 +63,17 @@ function VersionHistory({ id }: { id: string }) {
   }, [id, gone])
 
   const current = versions?.find((v) => v.id === selected) ?? null
+
+  // One line per copy, saying what changed from the copy before it. Links show their target's current title.
+  const summaries = useMemo(() => {
+    if (!versions) return []
+    const titles = new Map(allPages.map((p) => [p.id, p]))
+    const titleOf: TitleOf = (pid) => {
+      const p = titles.get(pid)
+      return p && p.deletedAt === null ? p.title || 'Untitled' : null
+    }
+    return versions.map((v, i) => versionSummary(v.content, versions[i + 1]?.content, titleOf))
+  }, [versions, allPages])
 
   const restore = () => {
     if (!current) return
@@ -96,7 +110,7 @@ function VersionHistory({ id }: { id: string }) {
       ) : (
         <div className="flex flex-col gap-4 md:flex-row">
           <ul aria-label="Saved versions" className="flex shrink-0 flex-col gap-1 md:w-56">
-            {versions.map((v) => (
+            {versions.map((v, i) => (
               <li key={v.id}>
                 <button
                   type="button"
@@ -104,7 +118,8 @@ function VersionHistory({ id }: { id: string }) {
                   onClick={() => { setSelected(v.id); setAsking(false) }}
                   className={`w-full rounded px-2 py-1.5 text-left text-sm ${v.id === selected ? 'bg-neutral-200 font-medium dark:bg-neutral-800' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/60'}`}
                 >
-                  {label(v)}
+                  <span className="block">{label(v)}</span>{' '}
+                  <span className="block truncate text-xs font-normal text-neutral-500 dark:text-neutral-400">{summaries[i]}</span>
                 </button>
               </li>
             ))}
