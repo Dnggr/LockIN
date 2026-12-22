@@ -177,15 +177,39 @@ describe('FocusBar', () => {
 })
 
 describe('StartButton', () => {
-  it('reads Timer running and is disabled while any timer exists (R5)', () => {
-    render(<StartButton task={task({ id: 't2' })} />)
+  it('reads Timer running on the timed task and is disabled (R5)', () => {
+    render(<StartButton task={task({ id: 't1' })} />)
     expect(screen.getByRole('button', { name: 'Timer running' })).toBeDisabled()
   })
 
-  it('reads Timer paused while the timer is paused (M4)', () => {
+  it('reads Timer paused on the timed task while the timer is paused (M4)', () => {
+    act(() => useTimerStore.getState().pause())
+    render(<StartButton task={task({ id: 't1' })} />)
+    expect(screen.getByRole('button', { name: 'Timer paused' })).toBeDisabled()
+  })
+
+  it('reads Start, disabled, on another task while the timer runs', () => {
+    render(<StartButton task={task({ id: 't2' })} />)
+    const b = screen.getByRole('button', { name: 'Start' })
+    expect(b).toBeDisabled()
+    expect(b).toHaveAttribute('title', 'Another timer is running')
+  })
+
+  it('reads Start, disabled, on another task while the timer is paused', () => {
     act(() => useTimerStore.getState().pause())
     render(<StartButton task={task({ id: 't2' })} />)
-    expect(screen.getByRole('button', { name: 'Timer paused' })).toBeDisabled()
+    const b = screen.getByRole('button', { name: 'Start' })
+    expect(b).toBeDisabled()
+    expect(b).toHaveAttribute('title', 'Another timer is running')
+  })
+
+  it('reads Start, disabled, on every task while a Pomodoro runs', () => {
+    act(() => useTimerStore.setState({ timer: null }))
+    act(() => useTimerStore.getState().startPomodoro())
+    render(<StartButton task={task({ id: 't1' })} />)
+    const b = screen.getByRole('button', { name: 'Start' })
+    expect(b).toBeDisabled()
+    expect(b).toHaveAttribute('title', 'Another timer is running')
   })
 
   it('starts the task, and is hidden for a done task', () => {
