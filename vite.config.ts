@@ -12,5 +12,13 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],
+    // Fixed demo values: tests must pass on a fresh clone and never use the real project in .env.local.
+    env: {
+      VITE_USE_EMULATOR: 'true',
+      VITE_FIREBASE_API_KEY: 'demo-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'demo-lockin.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-lockin',
+      VITE_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000000000',
+    },
   },
 })
