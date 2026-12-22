@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   server: { androidScheme: 'https', hostname: 'localhost' },
   plugins: {
     FirebaseAuthentication: { skipNativeAuth: true, providers: ['google.com'] },
+    LocalNotifications: { smallIcon: 'ic_stat_lockin', iconColor: '#6366F1' },
   },
 }
 

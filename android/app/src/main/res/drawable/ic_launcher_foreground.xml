@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lock of build/icon.png, inside the adaptive icon's safe area. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.15" android:scaleY="0.15" android:translateX="15.6" android:translateY="14.6">
+        <path android:pathData="M185,250v-65a72,72 0 0 1 144,0v65" android:strokeColor="#FAFAFA" android:strokeWidth="36" />
+        <path android:pathData="M164,236h184a37,37 0 0 1 37,37v119a37,37 0 0 1 -37,37h-184a37,37 0 0 1 -37,-37v-119a37,37 0 0 1 37,-37z" android:fillColor="#6366F1" />
+        <path android:pathData="M256.500,296a21,21 0 0 1 9,40v41h-18v-41a21,21 0 0 1 9,-40z" android:fillColor="#18181A" />
+    </group>
+</vector>

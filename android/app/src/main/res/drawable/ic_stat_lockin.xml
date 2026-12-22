@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: Android uses only its shape, so the keyhole is a hole. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.06" android:scaleY="0.06" android:translateX="-3.4" android:translateY="-3.8">
+        <path android:pathData="M185,250v-65a72,72 0 0 1 144,0v65" android:strokeColor="#FFFFFF" android:strokeWidth="36" />
+        <path android:pathData="M164,236h184a37,37 0 0 1 37,37v119a37,37 0 0 1 -37,37h-184a37,37 0 0 1 -37,-37v-119a37,37 0 0 1 37,-37zM256.500,296a21,21 0 0 1 9,40v41h-18v-41a21,21 0 0 1 9,-40z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+    </group>
+</vector>
