@@ -20,10 +20,11 @@ this except Node and Java.
 Google Cloud console, **Google Auth Platform, Clients, Create client, Desktop app**.
 Copy the client ID and client secret.
 
-**P4. Android toolchain** (not yet needed; for the later Android build). Android
-Studio with the SDK and its bundled JBR 21, the project's `google-services.json`
-(from Firebase, Android app), and your debug keystore's SHA-1 added to that Firebase
-Android app.
+**P4. Android toolchain** (only to build the Android app). JDK 21 and the Android SDK
+(Android Studio, or its command-line tools) with platform 37. In the Firebase console add
+an **Android app** with the package name `com.lockin.app`, add your debug keystore's SHA-1
+to it, and save its `google-services.json` as `android/app/google-services.json`
+(gitignored). Then `npm run android:sync` copies the web build into the `android/` project.
 
 ## `.env.local`
 
@@ -70,6 +71,7 @@ projects**.
 | `npm run dist:linux` | Linux installers (AppImage and .deb) into `release/` |
 | `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
 | `npm run dist:desktop` | Both of the above |
+| `npm run android:sync` | Web build, copied into the Android project |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
 | `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
 | `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |
@@ -115,6 +117,9 @@ notes stay. Uninstall from Settings → Apps.
 - "Timer running" shows only on the task being timed.
 - Each entry in a note's version history says what changed in it.
 - `npm run dist:win` also works when you run it on Windows.
+- Android code (not yet tried on a phone): Google login, reminders that fire with the app
+  closed, export through the share sheet, the back button, long-press to drag notes, and
+  the LockIN icon.
 
 ## What's new in 1.1.2
 
@@ -191,6 +196,9 @@ edit this note" instead.
 
 ## Known limits
 
+- Android: reminders are set while the app is open, so a change made on another device
+  reaches the phone's alarms the next time LockIN opens there. The phone's battery saver can
+  still delay or block them.
 - The first login on each device needs internet. After that you stay logged in offline.
 - Uploading needs the app open. If it was closed, sync happens the next time it opens.
 - Uninstalling or clearing app data before syncing deletes the unsynced changes.
