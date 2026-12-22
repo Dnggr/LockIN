@@ -14,7 +14,8 @@ function run(cmd, argv) {
   process.exit(r.status ?? 1)
 }
 
-if (process.platform === 'win32' || has('wine')) run('npx', args)
+// Through Node, not npx: on Windows npx is a .cmd file, which spawnSync cannot start without a shell.
+if (process.platform === 'win32' || has('wine')) run(process.execPath, [join('node_modules', 'electron-builder', 'cli.js'), ...args.slice(1)])
 
 if (!has('docker')) {
   console.error('dist:win needs Wine or Docker on Linux. Install either one, then run it again.')
