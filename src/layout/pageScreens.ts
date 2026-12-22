@@ -1,0 +1,11 @@
+/** Every page but Today and the note tree: loaded after the first screen shows, see screens.ts. */
+export { CalendarView } from '../calendar/CalendarView'
+export { FocusView } from '../focus/FocusView'
+export { HealthView } from '../health/HealthView'
+export { MotivationView } from '../motivation/MotivationView'
+export { TrashView } from '../notes/TrashView'
+export { ReviewView } from '../review/ReviewView'
+export { StatsView } from '../stats/StatsView'
+export { TasksView } from '../tasks/TasksView'
+export { TemplatesView } from '../templates/TemplatesView'
+export { SettingsView } from './SettingsView'

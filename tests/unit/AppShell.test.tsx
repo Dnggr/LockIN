@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -29,6 +29,7 @@ vi.mock('../../src/settings/prefsRepo', async (importOriginal) => ({
 }))
 
 import { AppShell } from '../../src/layout/AppShell'
+import { preloadScreens } from '../../src/layout/screens'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import type { Page } from '../../src/notes/pageModel'
 import { useTasksStore } from '../../src/tasks/tasksStore'
@@ -48,6 +49,8 @@ const task = (id: string, patch: Partial<Task> = {}): Task => ({
 })
 const show = (path = '/') => render(<MemoryRouter initialEntries={[path]}><AppShell /></MemoryRouter>)
 
+// As in the app moments after its start: every screen is loaded.
+beforeAll(preloadScreens)
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers({ shouldAdvanceTime: true })

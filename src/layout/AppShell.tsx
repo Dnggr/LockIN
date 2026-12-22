@@ -1,32 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, useMatch, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
-import { CalendarView } from '../calendar/CalendarView'
 import { FocusBar } from '../focus/FocusBar'
-import { FocusView } from '../focus/FocusView'
 import { startFocusSound, useSoundStore } from '../focus/sounds'
 import { useTimerStore } from '../focus/timerStore'
-import { HealthView } from '../health/HealthView'
 import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
-import { MotivationView } from '../motivation/MotivationView'
-import { NoteView } from '../notes/NoteView'
 import { noteFocusPending } from '../notes/noteFocus'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { SearchDialog } from '../notes/SearchDialog'
 import { usePagesStore } from '../notes/pagesStore'
-import { VersionHistoryView } from '../notes/VersionHistoryView'
-import { TrashView } from '../notes/TrashView'
 import { syncTracker } from '../sync/index'
 import { SyncBadge, useSyncStatus } from '../sync/SyncBadge'
-import { TasksView } from '../tasks/TasksView'
 import { TodayView } from '../today/TodayView'
-import { ReviewView } from '../review/ReviewView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
-import { StatsView } from '../stats/StatsView'
-import { TemplatesView } from '../templates/TemplatesView'
 import { usePendingNoteRecovery } from '../notes/usePendingNoteRecovery'
 import { useCaptureRequests } from './captureRequests'
-import { SettingsView } from './SettingsView'
+import {
+  CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadAfterPaint, ReviewView, SettingsView, StatsView,
+  TasksView, TemplatesView, TrashView, VersionHistoryView,
+} from './screens'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
 import { Toaster } from '../ui/Toaster'
 import { createShortcutHandler } from '../ui/shortcuts'
@@ -180,6 +172,7 @@ export function AppShell() {
   useSundayAutoOpen()
   useCaptureRequests()
   usePendingNoteRecovery()
+  useEffect(() => preloadAfterPaint(), [])
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
