@@ -74,6 +74,22 @@ describe('tasksRepo', () => {
     l.unsub()
   })
 
+  it('a monthly task keeps its day of month through a short month', { timeout: 20000 }, async () => {
+    const d = await openDevice(uniqueEmail('tmonth'), true)
+    const id = createTask(d.ctx, { title: 'Rent', repeat: 'monthly', deadline: '2027-01-31', estimateMin: 15 })
+    await d.flush()
+    const l = localTasks(d)
+    const tick = async (taskId: string) => {
+      await waitFor(() => l.state.tasks.some((t) => t.id === taskId), 5000, `${taskId} local`)
+      setTaskDone(d.ctx, l.state.tasks.find((t) => t.id === taskId)!, true, new Set(l.state.tasks.map((t) => t.id)))
+      await d.flush()
+    }
+    await tick(id)
+    await tick(`${id}_2027-02-28`)
+    expect((await getDoc(taskRef(d, `${id}_2027-03-31`))).data()).toMatchObject({ status: 'open', deadline: '2027-03-31' })
+    l.unsub()
+  })
+
   it('two devices completing the same task offline produce one next task', { timeout: 30000 }, async () => {
     const email = uniqueEmail('tdup')
     const a = await openDevice(email, true)

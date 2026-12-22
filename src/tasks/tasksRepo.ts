@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore'
 import { listenLocal, type RepoCtx } from '../sync/collectionSync'
 import { todayStr } from './dates'
-import { nextOccurrence, TITLE_MAX, type Repeat, type Task } from './taskModel'
+import { nextOccurrence, TITLE_MAX, type MonthDay, type MonthDays, type Repeat, type Task } from './taskModel'
 
 export type { RepoCtx }
 
@@ -110,8 +110,21 @@ const REPEATS: readonly Repeat[] = ['none', 'daily', 'weekly', 'monthly']
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
+function monthDay(v: unknown): MonthDay | null {
+  const { day, on } = (v ?? {}) as Record<string, unknown>
+  return typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31 && typeof on === 'string' ? { day, on } : null
+}
+
+function toMonthDays(v: unknown): MonthDays | null {
+  const { deadline, targetDate } = (v ?? {}) as Record<string, unknown>
+  const d = monthDay(deadline)
+  const t = monthDay(targetDate)
+  return d || t ? { ...(d ? { deadline: d } : {}), ...(t ? { targetDate: t } : {}) } : null
+}
+
 export function toTask(snap: QueryDocumentSnapshot): Task {
   const d = snap.data({ serverTimestamps: 'none' })
+  const monthDays = toMonthDays(d.monthDays)
   return {
     id: snap.id,
     title: typeof d.title === 'string' ? d.title : '',
@@ -133,6 +146,7 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     deletedAt: num(d.deletedAt),
     // The marker only means something on a trashed doc.
     ...(d.undoTrashed === true && num(d.deletedAt) !== null ? { undoTrashed: true } : {}),
+    ...(monthDays ? { monthDays } : {}),
   }
 }
 

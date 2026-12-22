@@ -22,8 +22,10 @@ export function addDays(d: DateStr, n: number): DateStr {
   return fmt(new Date(y, m, day + n))
 }
 
-export function addMonthsClamped(d: DateStr, n: number): DateStr {
-  const [y, m, day] = parse(d)
+/** `wantedDay`: the day of month to land on when the month has it (default: the day of `d`). */
+export function addMonthsClamped(d: DateStr, n: number, wantedDay?: number): DateStr {
+  const [y, m, own] = parse(d)
+  const day = wantedDay ?? own
   const total = y * 12 + m + n
   const ny = Math.floor(total / 12)
   const nm = total - ny * 12

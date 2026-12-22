@@ -93,6 +93,35 @@ describe('nextOccurrence', () => {
     expect(n.data.deadline).toBe('2027-02-28')
     expect(n.id).toBe('a_2027-02-28')
   })
+  const tick = (t: Task): Task => ({ ...nextOccurrence(t, '2027-01-01')!.data, id: 'n', syncedAt: null })
+  it('monthly returns to its own day after a short month', () => {
+    const jan = mk({ id: 'a', repeat: 'monthly', targetDate: '2027-01-30', deadline: '2027-01-31', estimateMin: 15 })
+    const feb = tick(jan)
+    expect([feb.targetDate, feb.deadline]).toEqual(['2027-02-28', '2027-02-28'])
+    const mar = tick(feb)
+    expect([mar.targetDate, mar.deadline]).toEqual(['2027-03-30', '2027-03-31'])
+    expect(mar).not.toHaveProperty('monthDays')
+    const apr = tick(mar)
+    expect([apr.targetDate, apr.deadline]).toEqual(['2027-04-30', '2027-04-30'])
+    expect(tick(apr).deadline).toBe('2027-05-31')
+  })
+  it('monthly follows a date edited after a short month moved it', () => {
+    const feb = tick(mk({ id: 'a', repeat: 'monthly', deadline: '2027-01-31', estimateMin: 15 }))
+    expect(tick({ ...feb, deadline: '2027-02-10' }).deadline).toBe('2027-03-10')
+  })
+  it('a task clamped before this existed keeps its current day', () => {
+    expect(tick(mk({ id: 'a', repeat: 'monthly', deadline: '2027-02-28', estimateMin: 15 })).deadline).toBe('2027-03-28')
+  })
+  it('changing the repeat drops the kept day', () => {
+    const feb = tick(mk({ id: 'a', repeat: 'monthly', deadline: '2027-01-31', estimateMin: 15 }))
+    expect(tick({ ...feb, repeat: 'weekly' })).not.toHaveProperty('monthDays')
+  })
+  it('a monthly reminder stays the same number of days from the task day', () => {
+    const at = (m: number, d: number) => new Date(2027, m, d, 9, 30).getTime()
+    const feb = tick(mk({ id: 'a', repeat: 'monthly', deadline: '2027-01-31', estimateMin: 15, reminderAt: at(0, 30) }))
+    expect(feb.reminderAt).toBe(at(1, 27))
+    expect(tick(feb).reminderAt).toBe(at(2, 30))
+  })
   it('undated monthly uses today shifted', () => {
     expect(nextOccurrence(mk({ id: 'a', repeat: 'monthly' }), '2026-01-31')!.id).toBe('a_2026-02-28')
   })
