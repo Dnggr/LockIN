@@ -1,3 +1,4 @@
+import { App as CapApp } from '@capacitor/app'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -9,6 +10,7 @@ import { flushAppHidden, installExitFlush } from './notes/autosaver'
 import { autosaver } from './notes/autosaverInstance'
 import { clearStashed, stashPending } from './notes/pendingNotes'
 import { usePagesStore } from './notes/pagesStore'
+import { getPlatform } from './platform'
 import { flushAll, waitForLocalCommit } from './sync'
 import './index.css'
 
@@ -28,6 +30,8 @@ installExitFlush(
   // The server's acknowledgement, not the local commit: a tab on the memory cache (second tab, fallback) commits in memory only.
   () => waitForPendingWrites(db),
 )
+// Android's WebView does not reliably fire visibilitychange when the app is backgrounded; pause does.
+if (getPlatform() === 'android') void CapApp.addListener('pause', () => flushAppHidden(autosaver))
 // Electron holds the window close until pending edits are in the local Firestore queue.
 window.lockin?.onBeforeClose(async () => {
   flushAll()

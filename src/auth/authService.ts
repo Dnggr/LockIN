@@ -1,3 +1,4 @@
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication'
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -37,7 +38,13 @@ export async function signInGoogle(): Promise<void> {
     await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
     return
   }
-  if (platform === 'android') throw new Error('Google sign-in on Android arrives in a later step.')
+  if (platform === 'android') {
+    const result = await FirebaseAuthentication.signInWithGoogle()
+    const idToken = result.credential?.idToken
+    if (!idToken) throw new Error('Google sign-in returned no ID token. Try again.')
+    await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
+    return
+  }
   throw new Error('Google sign-in is only in the desktop and Android apps.')
 }
 
