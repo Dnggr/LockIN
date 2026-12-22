@@ -80,7 +80,7 @@ replaces the old one cleanly (`apt` skips a package with the same version).
 ## Linux: install and update
 
 ```bash
-sudo apt install ./release/LockIN-1.1.2-amd64.deb
+sudo apt install ./release/LockIN-1.1.3-amd64.deb
 sudo apt remove lockin        # uninstall
 ```
 
@@ -106,6 +106,15 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.1.3
+
+- A monthly task keeps its day: 31 January, 28 February, then 31 March again. Its reminder
+  moves with it. (A monthly task that had already slipped to the 28th stays there until you
+  change its date once.)
+- "Timer running" shows only on the task being timed.
+- Each entry in a note's version history says what changed in it.
+- `npm run dist:win` also works when you run it on Windows.
 
 ## What's new in 1.1.2
 
