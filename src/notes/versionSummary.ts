@@ -23,6 +23,19 @@ function missingFrom(a: string[], b: string[]): string[] {
   return out
 }
 
+/** The edited line from the word where it starts to differ, so edits late in a long paragraph do not all read the same. */
+function changed(from: string, to: string): string {
+  let i = 0
+  while (i < to.length && i < from.length && to[i] === from[i]) i++
+  if (i === to.length) return `Removed: …${fromWord(from, i).slice(0, MAX)}`
+  return `Changed: ${i < KEEP ? to.slice(0, MAX) : `…${fromWord(to, i).slice(0, MAX)}`}`
+}
+
+/** Up to this many equal characters at the start, the whole line is short enough to show. */
+const KEEP = 15
+
+const fromWord = (line: string, i: number) => (line[i] === ' ' ? line.slice(i + 1) : line.slice(line.lastIndexOf(' ', i - 1) + 1))
+
 /**
  * One line saying what changed from the next older version. `older` is undefined for the oldest version.
  * Invalid content counts as an empty note.
@@ -34,7 +47,7 @@ export function versionSummary(content: string, older: string | undefined, title
   const before = linesOf(older, titleOf)
   const added = missingFrom(lines, before)
   const removed = missingFrom(before, lines)
-  if (added.length > 0 && removed.length > 0) return `Changed: ${added[0].slice(0, MAX)}`
+  if (added.length > 0 && removed.length > 0) return changed(removed[0], added[0])
   if (added.length > 0) return `Added: ${added[0].slice(0, MAX)}`
   if (removed.length > 0) return `Removed: ${removed[0].slice(0, MAX)}`
   return 'Formatting or order only'

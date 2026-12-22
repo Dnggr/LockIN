@@ -32,6 +32,13 @@ describe('versionSummary', () => {
     expect(versionSummary(doc('shared', 'new text'), doc('shared', 'old text'))).toBe('Changed: new text')
   })
 
+  it('starts at the word where a long line changed', () => {
+    const base = 'Goals for this month: finish the onboarding docs.'
+    expect(versionSummary(doc(`${base} Also book lunch.`), doc(base))).toBe('Changed: …Also book lunch.')
+    expect(versionSummary(doc('Goals for this month: finish the report.'), doc(base))).toBe('Changed: …report.')
+    expect(versionSummary(doc(base), doc(`${base} Also book lunch.`))).toBe('Removed: …Also book lunch.')
+  })
+
   it('says Formatting or order only when the same lines are present', () => {
     expect(versionSummary(doc('b', 'a'), doc('a', 'b'))).toBe('Formatting or order only')
     expect(versionSummary(doc('a'), doc('a'))).toBe('Formatting or order only')
