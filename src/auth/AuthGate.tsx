@@ -4,6 +4,7 @@ import { useHealthStore } from '../health/healthStore'
 import { useMotivationStore } from '../motivation/motivationStore'
 import { usePagesStore } from '../notes/pagesStore'
 import { getPlatform } from '../platform'
+import { clearAndroidReminders, startAndroidReminders } from '../reminders/androidReminders'
 import { startReminderSync } from '../reminders/reminderSync'
 import { usePrefsStore } from '../settings/prefsStore'
 import { useTasksStore } from '../tasks/tasksStore'
@@ -17,6 +18,11 @@ import { LoginScreen } from './LoginScreen'
 export function AuthGate({ children }: { children: ReactNode }) {
   const { user, ready } = useAuthUser()
   useEffect(() => startAuthWatch(), [])
+  const signedOut = ready && !user
+  useEffect(() => {
+    // Android keeps alarms after a logout or a revoked login: they belong to the old account.
+    if (signedOut && getPlatform() === 'android') void clearAndroidReminders()
+  }, [signedOut])
   if (!ready) return <div className="min-h-screen bg-neutral-950" />
   return user ? (
     <PagesSession key={user.uid} uid={user.uid}>
@@ -28,7 +34,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Starts the pages, tasks, health, motivation, templates, hours, focus and prefs stores (and, on Electron, reminder sync) for the signed-in user. Children render only once start() has run,
+ * Starts the pages, tasks, health, motivation, templates, hours, focus and prefs stores (and, on Electron and Android, reminder sync) for the signed-in user. Children render only once start() has run,
  * so the sync badge never paints `Synced` before writes queued by an earlier session are known.
  * Until the first cache snapshot the tree is simply empty.
  */
@@ -47,6 +53,7 @@ function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
       usePrefsStore.getState().start(uid),
     ]
     if (getPlatform() === 'electron') stops.push(startReminderSync())
+    if (getPlatform() === 'android') stops.push(startAndroidReminders())
     setStarted(true)
     return () => stops.forEach((stop) => stop())
   }, [uid])

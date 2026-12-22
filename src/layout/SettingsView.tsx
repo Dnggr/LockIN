@@ -11,6 +11,7 @@ import { estimateRatio, learningMessage } from '../tasks/taskModel'
 import { templateExists } from '../journal/journal'
 import { BUILTIN_NOTE_TEMPLATES } from '../templates/noteTemplates'
 import { useTemplatesStore } from '../templates/templatesStore'
+import { AndroidReminderTest } from './AndroidReminderTest'
 import { DesktopSettings } from './DesktopSettings'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
 import { applyTheme, getTheme, THEME_EVENT, type Theme } from './theme'
@@ -118,6 +119,7 @@ export function SettingsView() {
         <span className="mt-1 block text-xs text-neutral-500">Shown on the history copies saved from this device.</span>
       </label>
       {getPlatform() === 'electron' && <DesktopSettings />}
+      {getPlatform() === 'android' && <AndroidReminderTest />}
       {getPlatform() === 'electron' && (
         <button
           type="button"
