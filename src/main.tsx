@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { waitForPendingWrites } from 'firebase/firestore'
 import { db } from './firebase/app'
+import { installAndroidBack } from './layout/androidBack'
 import { initTheme } from './layout/theme'
 import { initMotion } from './ui/motion'
 import { flushAppHidden, installExitFlush } from './notes/autosaver'
@@ -32,6 +33,7 @@ installExitFlush(
 )
 // Android's WebView does not reliably fire visibilitychange when the app is backgrounded; pause does.
 if (getPlatform() === 'android') void CapApp.addListener('pause', () => flushAppHidden(autosaver))
+installAndroidBack()
 // Electron holds the window close until pending edits are in the local Firestore queue.
 window.lockin?.onBeforeClose(async () => {
   flushAll()
