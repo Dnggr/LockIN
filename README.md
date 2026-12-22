@@ -1,192 +1,124 @@
 # LockIN
 
-Notes, tasks, calendar, health and motivation in one app that works offline.
-You can write with no internet; changes upload by themselves when the connection
-comes back and appear on your other devices.
+LockIN is an offline-first app for notes, tasks, calendar, health and motivation.
+Write with no internet; changes sync by themselves when you are back online.
 
-> **Status: Phase 2 done.** Login, nested notes, autosave, sync status, Trash and
-> Settings (Phase 1), plus tasks and a calendar (Phase 2), work in a web browser
-> and in the **Linux desktop app** (`.deb` and `.AppImage`, built with
-> `npm run dist:linux`; see `docs/SETUP.md`). The Android app (`.apk`) and the
-> Windows installer are not built yet: Android is still pending, Windows comes
-> in Phase 6.
+## About
 
-## What it does
-
-- **Notes:** nested pages, autosave, last 10 versions kept, Trash with
-  restore (automatic clean-up after 30 days comes in a later update).
-- **Tasks:** quick add, priority, deadline and target date, repeat (daily, weekly,
-  monthly), and Today / Upcoming / No date / Done lists.
-- **Estimates and time limits:** a dated task needs an estimate (15, 25, 45, 60, 90
-  minutes or custom). The time limit is pre-filled a bit shorter (75% by default;
-  50% or 100% in Settings) and you can edit it.
+- **Notes:** nested pages, autosave, links with `[[`, pinned notes, version history,
+  Trash, and search.
+- **Tasks:** natural-language quick add (for example `Call mom tomorrow 3pm`), repeats,
+  estimates with time limits, and reminders.
 - **Calendar:** month and week views; drag a task to another day to reschedule it.
-- **Make task:** turns a note line into a checkbox linked to a real task. Ticking
-  it in the note marks the task done, and the other way round. Press
-  `Ctrl+Shift+T` (works in the desktop app; a browser may take that shortcut) or use
-  the **Make task** button in the note toolbar, which always works.
-- **Offline:** all of it works with no internet and syncs when you are back online.
+- **Focus:** a focus timer with white noise, brown noise, rain and an end chime.
+- **Health:** water, mood and sleep, with charts.
+- **Habits and goals:** daily habit toggles and a goal list.
+- **Stats:** charts for focus minutes, tasks done, sleep, mood and habits.
+- **Journal and templates:** a daily journal note, note templates, email drafts, an OJT hours
+  log, and a weekly review.
+- **Command palette:** `Ctrl+K` searches notes and runs commands; `?` lists the keyboard shortcuts.
+- **Quick capture (desktop):** `Ctrl+Alt+Space` opens a small box from anywhere to save a
+  note or, starting with `t `, a task.
+- **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
+  as Markdown.
+- **Your own sync:** your data stays in your own Firebase project and syncs across devices.
 
----
+## Install
 
-## Two ways to run it
+Installers are not published for download. You build them from source.
 
-| Mode | Needs an account? | Where your notes live | Use it to |
-|---|---|---|---|
-| **Demo** (`npm run emulators` + `npm run dev:demo`) | No | A local copy of Firebase on your computer. **Wiped when you stop it.** | Try the app right now |
-| **Your Firebase project** (`npm run dev`) | Yes, a free Firebase project | Your Firebase project (synced across devices) | Real daily use |
+### Try it without an account (demo mode)
 
-Start with **Demo**. Setting up your own Firebase project is at the end.
+Demo mode runs a local copy of Firebase on your computer. Nothing is sent anywhere, and
+the data is lost when you stop it.
 
-## What you need
+Needs Git, Node.js 24 and Java 21 or newer.
 
-- **Git**
-- **Node.js 24** (the repo has an `.nvmrc` that says `24`)
-- **Java 21 or newer**: only for Demo mode and the tests (the local Firebase runs on Java)
-
----
-
-## Install and run: Linux (terminal)
+**Linux (terminal)**
 
 ```bash
-# 1. Node 24 (with nvm; skip if `node -v` already prints v24)
+# Node 24 via nvm (skip if `node -v` prints v24); Java 21 on Ubuntu/Debian
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
-source ~/.nvm/nvm.sh
-nvm install 24
-
-# 2. Java 21 (Ubuntu/Debian; skip if `java -version` prints 21 or newer)
+source ~/.nvm/nvm.sh && nvm install 24
 sudo apt install openjdk-21-jre
 
-# 3. Get the code and install
-git clone <repo-url> LockIN
+git clone https://github.com/Dnggr/LockIN.git LockIN
 cd LockIN
-nvm use            # reads .nvmrc -> Node 24
+nvm use            # reads .nvmrc (Node 24)
 npm install
 
-# 4. Run Demo mode: two terminals, both inside the LockIN folder
-npm run emulators  # terminal 1: local Firebase, wait for "All emulators ready"
+npm run emulators  # terminal 1: wait for "All emulators ready"
 npm run dev:demo   # terminal 2: the app
 ```
 
-Open **http://localhost:5173**, choose **Create account**, and use any email and
-password (for example `me@example.com` / `secret123`). Nothing is sent anywhere.
-
-Stop with `Ctrl+C` in both terminals.
-
-## Install and run: Windows (cmd)
+**Windows (cmd)**
 
 ```bat
-:: 1. Tools (winget is built into Windows 10/11). Close and reopen cmd afterwards.
+:: Tools via winget (reopen cmd afterwards), then Node 24
 winget install Git.Git
 winget install CoreyButler.NVMforWindows
 winget install EclipseAdoptium.Temurin.21.JDK
+nvm install 24 && nvm use 24
 
-:: 2. Node 24
-nvm install 24
-nvm use 24
-
-:: 3. Get the code and install
-git clone <repo-url> LockIN
+git clone https://github.com/Dnggr/LockIN.git LockIN
 cd LockIN
 npm install
 
-:: 4. Run Demo mode: two cmd windows, both inside the LockIN folder
+:: Two cmd windows, both inside the LockIN folder
 npm run emulators
 npm run dev:demo
 ```
 
-Open **http://localhost:5173**, choose **Create account**, and use any email and
-password. Stop with `Ctrl+C` in both windows.
+Open **http://localhost:5173**, choose **Create account**, and use any email and password.
+Stop with `Ctrl+C` in both terminals.
 
-> If Windows Firewall asks about Java or Node, **Private networks** is enough.
+### Use your own Firebase project
 
-## Android
+For real daily use with sync between devices. The free Spark plan is enough.
 
-**The real Android app will be an `.apk` you install** (built later in Phase 1).
-It runs fully offline, works with the app closed for reminders, and uses your
-phone's Google account. When it exists, this section will say where to download
-it. Until then there is no Android app to install.
-
-### Termux (experimental, untested)
-
-Termux can run LockIN the same way a computer does, and you open it in your
-phone's browser. It is a way to try the app on a phone, **not** a replacement
-for the APK: it is a browser tab, the local Firebase only runs while Termux is
-open, and Demo mode data is wiped when you stop it.
-
-Install Termux from **F-Droid** (the Play Store version is outdated), then:
-
-```bash
-pkg update
-pkg install git nodejs openjdk-21
-
-git clone <repo-url> LockIN
-cd LockIN
-node -v            # must be v24 or newer
-npm install
-
-npm run emulators  # session 1 (wait for "All emulators ready")
-```
-
-Swipe in from the left edge → **New session**, then:
-
-```bash
-cd LockIN
-npm run dev:demo   # session 2
-```
-
-Open **http://localhost:5173** in Chrome on the same phone.
-
-If `npm install` or `npm run emulators` fails on your phone, use a computer for
-now; Termux support is best-effort until the APK ships.
-
----
-
-## Use your own Firebase project (real sync between devices)
-
-1. Create a project at https://console.firebase.google.com (the free Spark plan is enough).
-2. **Authentication** → enable **Email/Password** (and **Google** if you want it later).
-3. **Firestore Database** → create it in **production mode**.
-4. **Project settings → Your apps → Web app** → copy the config values.
-5. Copy the env file and fill it in:
-   - Linux / Termux: `cp .env.example .env.local`
-   - Windows: `copy .env.example .env.local`
-
-   Fill `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
-   `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`. Leave `VITE_USE_EMULATOR`
-   **empty** (if it says `true`, the app talks to the local Demo Firebase instead).
-6. Upload the security rules (each user can only read their own data):
+1. Create a project at https://console.firebase.google.com.
+2. **Authentication:** enable **Email/Password** and **Google**.
+3. **Firestore Database:** create it in **production mode**.
+4. **Project settings, Your apps:** register a **Web app** and copy its config values.
+5. In the repo folder, copy `.env.example` to `.env.local` (Windows: `copy .env.example .env.local`)
+   and fill in `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`
+   and `VITE_FIREBASE_APP_ID`. Leave `VITE_USE_EMULATOR` empty.
+6. Upload the security rules, so each user can only read their own data:
    ```bash
    npx firebase login
    npx firebase use --add          # pick your project
    npx firebase deploy --only firestore:rules
    ```
-7. Run it: `npm run dev`, then open http://localhost:5173.
+7. Run `npm run dev` and open http://localhost:5173.
 
-The first login on each device needs internet. After that it works offline.
+The first login on each device needs internet.
+
+**Desktop builds** also need a Google **Desktop app** OAuth client (Google Auth Platform,
+Clients). Put its values in `.env.local` as `GOOGLE_DESKTOP_CLIENT_ID` and
+`GOOGLE_DESKTOP_CLIENT_SECRET`. They are baked into the installers, so keep those private.
+
+### Linux desktop app
+
+With the steps above done, build the installers into `release/`:
+
+```bash
+npm run dist:linux
+sudo apt install ./release/LockIN-<version>-amd64.deb
+```
+
+Or run the AppImage without installing: `chmod +x release/LockIN-<version>-x86_64.AppImage`,
+then start it.
+
+### Windows desktop app
+
+```bat
+npm run dist:win
+```
+
+Run `release/LockIN-Setup-<version>-x64.exe` (copy it to the PC if you built elsewhere). It
+installs for the current user, with no admin prompt. The installer is not code-signed, so
+SmartScreen may say "Windows protected your PC"; choose **More info, Run anyway**.
 
 ---
 
-Full setup details (Google desktop login, installers, known limits): [`docs/SETUP.md`](docs/SETUP.md).
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | App, connected to your Firebase project (`.env.local`) |
-| `npm run dev:demo` | App, connected to the local Demo Firebase |
-| `npm run emulators` | Starts the local Demo Firebase (needs Java) |
-| `npm run build` | Production build into `dist/` |
-| `npm test` | Unit tests |
-| `npm run test:emu` | Data-layer and security-rule tests against the local Firebase (needs Java) |
-| `npm run test:e2e` | Offline tests in a real browser (first run: `npx playwright install chromium`; not on Termux) |
-
-## Good to know
-
-- **Sync label** (bottom of the sidebar, or **More** on a phone):
-  `Synced` · `Saving` · `Offline, changes saved on this device` · `Sync error` (with **Retry**).
-- Uploading needs the app to be open. If it was closed, sync happens the next time it opens.
-- Uninstalling or clearing browser/app data **before syncing** deletes the unsynced changes.
-- Logging out with unsynced changes warns you first. Logging out clears this device's local copy.
-- The local copy is **not encrypted**: anyone who can use this computer account could read it.
-- Each note keeps its last 10 versions; viewing them comes in a later update.
+Full setup details and known limits: [`docs/SETUP.md`](docs/SETUP.md).
