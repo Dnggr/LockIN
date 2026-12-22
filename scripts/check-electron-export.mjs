@@ -14,7 +14,7 @@ if (!res.ok) throw new Error(`signUp failed: ${res.status}`)
 
 const home = mkdtempSync(join(tmpdir(), 'lockin-export-'))
 const out = join(home, 'export.zip')
-const app = await electron.launch({ args: ['.', '--no-sandbox'], env: { ...process.env, XDG_CONFIG_HOME: home } })
+const app = await electron.launch({ args: ['.', '--no-sandbox'], env: { ...process.env, XDG_CONFIG_HOME: home, LOCKIN_NO_SHORTCUT: '1' } })
 try {
   // Stand in for the user's choice in the save dialog: same code path, no dialog.
   await app.evaluate(({ session }, file) => {

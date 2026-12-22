@@ -16,7 +16,7 @@ import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { usePendingNoteRecovery } from '../notes/usePendingNoteRecovery'
 import { useCaptureRequests } from './captureRequests'
 import {
-  CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadAfterPaint, ReviewView, SettingsView, StatsView,
+  CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadWhenIdle, ReviewView, SettingsView, StatsView,
   TasksView, TemplatesView, TrashView, VersionHistoryView,
 } from './screens'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
@@ -172,7 +172,9 @@ export function AppShell() {
   useSundayAutoOpen()
   useCaptureRequests()
   usePendingNoteRecovery()
-  useEffect(() => preloadAfterPaint(), [])
+  // The notes list first: loading the editor at the same moment would hold it up.
+  const notesLoaded = usePagesStore((s) => s.loaded)
+  useEffect(() => (notesLoaded ? preloadWhenIdle() : undefined), [notesLoaded])
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])

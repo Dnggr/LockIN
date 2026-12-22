@@ -25,7 +25,8 @@ app.commandLine.appendSwitch('enable-features', mergeFeatures(app.commandLine.ge
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'app',
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    // codeCache: Chromium keeps the compiled scripts between starts, as it does for websites (about 50 ms sooner).
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true },
   },
 ])
 
@@ -380,6 +381,8 @@ function captureContents(): Electron.WebContents | null {
 
 /** Registers or unregisters the shortcut to match the setting (a failed registration is retried on the next change). */
 function applyShortcut(): void {
+  // Test runs: on GNOME every registration opens an "Add Keyboard Shortcuts" dialog that outlives the app.
+  if (!app.isPackaged && process.env.LOCKIN_NO_SHORTCUT === '1') return
   if (quickCapture && !shortcutRegistered) {
     try {
       shortcutRegistered = globalShortcut.register(CAPTURE_SHORTCUT, toggleCapture)

@@ -14,7 +14,7 @@ const res = await fetch(AUTH, { method: 'POST', headers: { 'content-type': 'appl
 if (!res.ok) throw new Error(`signUp failed: ${res.status}`)
 
 const home = mkdtempSync(join(tmpdir(), 'lockin-capture-'))
-const app = await electron.launch({ args: ['.', '--no-sandbox'], env: { ...process.env, XDG_CONFIG_HOME: home, LOCKIN_E2E_CAPTURE: '1' } })
+const app = await electron.launch({ args: ['.', '--no-sandbox'], env: { ...process.env, XDG_CONFIG_HOME: home, LOCKIN_NO_SHORTCUT: '1', LOCKIN_E2E_CAPTURE: '1' } })
 const fail = (m) => { throw new Error(m) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const captureWindow = async () => {

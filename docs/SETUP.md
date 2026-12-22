@@ -125,8 +125,8 @@ notes stay. Uninstall from Settings → Apps.
 
 - Settings → Your data → **Import** restores a LockIN export or adds Markdown and text files as
   notes. Choosing files on Android has not been tried on a phone.
-- The app starts with less to load: the note editor and most pages load right after the first
-  screen shows.
+- The app starts sooner: the note editor and most pages load right after your notes show, and the
+  desktop app keeps its compiled code between starts.
 
 ## What's new in 1.1.3
 

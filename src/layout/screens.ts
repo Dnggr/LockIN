@@ -23,16 +23,16 @@ export async function preloadScreens(): Promise<void> {
 }
 
 /**
- * Loads every screen as soon as the first one has been painted, so opening one later never waits, and works
- * offline or after an update replaced the files on disk. A failure is left to the screen itself, which can retry.
+ * Loads every screen once the app has nothing better to do, so opening one later never waits, and works offline
+ * or after an update replaced the files on disk. Not on a paint signal: a window started in the tray never paints.
+ * A failure is left to the screen itself, which can retry.
  */
-export function preloadAfterPaint(): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const frame = requestAnimationFrame(() => {
-    timer = setTimeout(() => void preloadScreens().catch(() => {}), 0)
-  })
-  return () => {
-    cancelAnimationFrame(frame)
-    clearTimeout(timer)
+export function preloadWhenIdle(): () => void {
+  const start = () => void preloadScreens().catch(() => {})
+  if (typeof requestIdleCallback !== 'function') {
+    const timer = setTimeout(start, 200)
+    return () => clearTimeout(timer)
   }
+  const idle = requestIdleCallback(start, { timeout: 2000 })
+  return () => cancelIdleCallback(idle)
 }
