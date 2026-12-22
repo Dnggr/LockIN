@@ -8,6 +8,7 @@ import { usePagesStore } from '../notes/pagesStore'
 import { flushAll, isOnline } from '../sync/index'
 import { deleteAccount } from './deleteAccount'
 import { buildExport } from './exportData'
+import { saveExport } from './saveExport'
 
 const field =
   'mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
@@ -18,23 +19,6 @@ const ERRORS = {
   offline: 'You are offline. Connect to the internet to delete your account.',
   relogin: 'For your safety, log out and log in again, then delete your account.',
 } as const
-
-const today = () => {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-function download(bytes: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/zip' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `lockin-export-${today()}.zip`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
 
 export function YourData() {
   const [exporting, setExporting] = useState(false)
@@ -47,7 +31,7 @@ export function YourData() {
     setExporting(true)
     setExportFailed(false)
     try {
-      download(await buildExport(usePagesStore.getState().ctx()))
+      await saveExport(await buildExport(usePagesStore.getState().ctx()))
     } catch (err) {
       console.error('Export failed', err)
       setExportFailed(true)
