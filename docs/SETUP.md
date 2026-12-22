@@ -111,13 +111,17 @@ notes stay. Uninstall from Settings → Apps.
 
 ## What's new in 1.1.3
 
+Update every device: an older version still moves a monthly task to the 28th, so ticking it on
+both can leave two next tasks.
+
 - A monthly task keeps its day: 31 January, 28 February, then 31 March again. Its reminder
   moves with it. (A monthly task that had already slipped to the 28th stays there until you
   change its date once.)
 - "Timer running" shows only on the task being timed.
 - Each entry in a note's version history says what changed in it.
 - A note with an unfinished `[[` in it no longer opens with the link list over the text.
-- `npm run dist:win` also works when you run it on Windows.
+- `npm run dist:win` no longer depends on a command that Windows cannot start directly (not
+  yet tried on a Windows PC).
 - Android code (not yet tried on a phone): Google login, reminders that fire with the app
   closed, export through the share sheet, the back button, long-press to drag notes, and
   the LockIN icon.
