@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import { strFromU8, unzipSync } from 'fflate'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 
@@ -117,7 +117,7 @@ it('one damaged item does not stop the rest', { timeout: 30000 }, async () => {
     ],
     tasks: [{ id: 't', title: 't' }],
   }))
-  expect(r).toEqual({ added: { notes: 2, tasks: 1, other: 0 }, existing: 0, inTrash: 0, failed: 4 })
+  expect(r).toEqual({ added: { notes: 3, tasks: 1, other: 0 }, existing: 0, inTrash: 0, failed: 3 })
   expect((await getDocs(collection(d.db, 'users', d.uid, 'pages', 'ok', 'versions'))).size).toBe(2)
 })
 
@@ -125,7 +125,10 @@ it('an item the server refuses is counted, and the rest of its commit still goes
   const d = await openDevice(uniqueEmail('imp-refused'), true)
   const data = backupOf({ tasks: [{ id: 't1', title: 'a' }, { id: 't2', title: 'b' }] })
   data.goals = [{ id: 'g', name: 'g' }]
-  data.tasks.push({ id: 'nested', title: 'deep', deep: deep(25) })
+  const nested = { id: 'nested', title: 'deep', deep: deep(25) }
+  data.tasks.push(nested)
+  // Only the server says no, so this goes through the item by item retry.
+  expect(() => writeBatch(d.db).set(at(d, 'tasks', 'nested'), nested)).not.toThrow()
   const r = await restoreBackup(d.ctx, data)
   expect(r).toEqual({ added: { notes: 0, tasks: 2, other: 1 }, existing: 0, inTrash: 0, failed: 1 })
 })

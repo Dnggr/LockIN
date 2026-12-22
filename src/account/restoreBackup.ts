@@ -1,5 +1,4 @@
 import { collection, doc, getDocsFromServer, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore'
-import { contentBytes, NOTE_LIMIT_BYTES } from '../notes/pageModel'
 import { MAX_VERSIONS } from '../notes/versionsRepo'
 import type { RepoCtx } from '../sync/collectionSync'
 import { isOnline } from '../sync/index'
@@ -88,8 +87,8 @@ export async function restoreBackup(
       }
       // A new server time is what tells the other devices, as for every write.
       const write: Write = { ref: doc(ctx.db, 'users', ctx.uid, kind, id), data: { ...fields, syncedAt: serverTimestamp() }, bytes: sizeOf(fields) }
-      const tooLong = kind === 'pages' && typeof fields.content === 'string' && contentBytes(fields.content) > NOTE_LIMIT_BYTES
-      if (tooLong || write.bytes > MAX_DOC_BYTES || !isWritable(ctx, write)) {
+      // Only what Firestore cannot hold: a note a little over the app's own limit was in the account, so it goes back.
+      if (write.bytes > MAX_DOC_BYTES || !isWritable(ctx, write)) {
         result.failed++
         continue
       }

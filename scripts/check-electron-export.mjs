@@ -1,5 +1,5 @@
 // Drives the Electron app (built in e2e mode, against the emulators) through Settings → Export my data
-// and checks the download really lands as a non-empty zip. Run via: npm run check:export
+// and checks the download really lands as a non-empty zip, then imports a Markdown file and that zip. Run via: npm run check:export
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, statSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -49,6 +49,16 @@ try {
   const len = note ? strFromU8(note[1]).length : 0
   if (len <= 200_000) throw new Error(`note markdown too short: ${len} chars in ${Object.keys(files).join(', ')}`)
   console.log(`PASS: export saved a ${size}-byte zip (note of ${len} chars) from the Electron app`)
+
+  // Import, whose code the app loads only now, through app://.
+  const choose = async (file, button, done) => {
+    await win.getByLabel('Files to import').setInputFiles(file)
+    await win.getByRole('button', { name: button, exact: true }).click()
+    await win.getByText(done).waitFor({ timeout: 15_000 })
+  }
+  await choose({ name: 'Hello.md', mimeType: '', buffer: Buffer.from('**Hi**') }, 'Add note', 'Added 1 note.')
+  await choose({ name: 'export.zip', mimeType: 'application/zip', buffer: readFileSync(out) }, 'Restore', 'Everything in this backup is already here.')
+  console.log('PASS: import added a Markdown note and read the export back in the Electron app')
 } finally {
   await app.close()
   rmSync(home, { recursive: true, force: true })
