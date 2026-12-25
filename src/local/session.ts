@@ -5,10 +5,10 @@ import { PENDING_NOTES_PREFIX } from '../notes/pendingNotes'
 import { AUTO_OPEN_KEY } from '../review/autoOpenKey'
 import { REVIEW_DRAFT_PREFIX } from '../review/reviewDraft'
 import { flushAll, waitForLocalCommit } from '../sync/flushRegistry'
+import { LAST_EXPORT_KEY, NEXT_NUDGE_KEY } from './keys'
 import { deleteLocalDbs, LOCAL_DB_KEY } from './localDb'
 import { WRITES_KEY } from './writeCount'
 
-export const LAST_EXPORT_KEY = 'lockin.lastExport'
 
 /** A running timer points at a task of the data being left. */
 function forgetSession(): void {
@@ -35,6 +35,9 @@ export async function forgetLocalData(): Promise<void> {
   localStorage.removeItem(LOCAL_DB_KEY)
   localStorage.removeItem(WRITES_KEY)
   localStorage.removeItem(LAST_EXPORT_KEY)
+  localStorage.removeItem(NEXT_NUDGE_KEY)
+  // The desktop app's daily copies hold the same data.
+  await window.lockin?.deleteBackups?.()
 }
 
 /** Without an account: deletes all data and goes back to the first screen. */

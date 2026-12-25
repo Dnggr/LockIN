@@ -21,6 +21,13 @@ export interface DesktopSettings {
   registered: boolean
 }
 
+/** Mirrors BackupInfo in electron/backups.ts. */
+export interface BackupInfo {
+  dir: string
+  last: number | null
+  count: number
+}
+
 /** Mirrors CaptureResult in electron/captureLogic.ts. */
 export type CaptureResult = { ok: true; where: 'note' | 'task'; label: string } | { ok: false; message: string }
 
@@ -41,6 +48,11 @@ export interface DesktopBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
   onHidden(cb: () => void): void
+  /** Daily copies of the data on this computer (no account). */
+  getBackupInfo(): Promise<BackupInfo>
+  saveBackup(zip: Uint8Array): Promise<BackupInfo>
+  deleteBackups(): Promise<void>
+  openBackups(): void
   /** Register while signed in, clear (null) on logout. */
   onCapture(cb: ((text: string) => Promise<CaptureResult>) | null): void
 }

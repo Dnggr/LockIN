@@ -13,6 +13,7 @@ import { estimateRatio, learningMessage } from '../tasks/taskModel'
 import { templateExists } from '../journal/journal'
 import { BUILTIN_NOTE_TEMPLATES } from '../templates/noteTemplates'
 import { useTemplatesStore } from '../templates/templatesStore'
+import { About } from './About'
 import { AndroidReminderTest } from './AndroidReminderTest'
 import { DesktopSettings } from './DesktopSettings'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
@@ -144,6 +145,7 @@ export function SettingsView() {
       )}
       {confirmLogout && <LogoutDialog onCancel={() => setConfirmLogout(false)} onDiscard={() => void signOutAndClear()} />}
       <YourData />
+      <About />
     </div>
   )
 }

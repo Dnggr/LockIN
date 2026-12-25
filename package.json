@@ -2,7 +2,7 @@
   "name": "lockin",
   "productName": "LockIN",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Offline-first notes",
   "author": {
     "name": "LockIN",
@@ -28,6 +28,7 @@
     "android:apk": "npm run android:sync && node scripts/build-apk.mjs",
     "check:linux": "bash scripts/check-linux-install.sh",
     "tour": "vite build --mode e2e --outDir dist-e2e && firebase emulators:exec --project demo-lockin --only firestore,auth \"playwright test -c playwright.tour.config.ts\"",
+    "check:local": "node scripts/check-electron-local.mjs",
     "check:start-size": "node scripts/check-start-size.mjs",
     "check:export": "vite build --mode e2e && node scripts/gen-electron-config.mjs && tsc -p electron && firebase emulators:exec --project demo-lockin --only firestore,auth \"node scripts/check-electron-export.mjs\"; s=$?; vite build >/dev/null; exit $s",
     "check:capture": "vite build --mode e2e && node scripts/gen-electron-config.mjs && tsc -p electron && firebase emulators:exec --project demo-lockin --only firestore,auth \"node scripts/check-electron-capture.mjs\"; s=$?; vite build >/dev/null; exit $s"

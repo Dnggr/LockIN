@@ -7,6 +7,7 @@ import { WaterControl } from '../health/WaterControl'
 import { GoalList, ProgressBar } from '../motivation/GoalList'
 import { HabitList } from '../motivation/HabitList'
 import { QuoteCard } from '../motivation/QuoteCard'
+import { BackupNotice } from '../local/BackupNotice'
 import { isOnline } from '../sync/index'
 import type { DateStr } from '../tasks/dates'
 import { GhostRow, useDoneGhosts, withGhosts } from '../tasks/DoneGhost'
@@ -100,6 +101,7 @@ export function TodayView() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-6 py-8 md:max-w-5xl">
       <h1 className="text-2xl font-bold">{todayHeading(today)}</h1>
+      <BackupNotice />
       <QuoteCard date={today} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-x-8">

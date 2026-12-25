@@ -6,6 +6,7 @@ import { useTimerStore } from '../focus/timerStore'
 import { isLocalMode } from '../firebase/mode'
 import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
+import { useAutoBackup } from '../local/autoBackup'
 import { MoveLocalDataBanner } from '../local/MoveLocalData'
 import { noteFocusPending } from '../notes/noteFocus'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
@@ -184,6 +185,7 @@ export function AppShell() {
   useSundayAutoOpen()
   useCaptureRequests()
   usePendingNoteRecovery()
+  useAutoBackup()
   // The notes list first: loading the editor at the same moment would hold it up.
   const notesLoaded = usePagesStore((s) => s.loaded)
   useEffect(() => (notesLoaded ? preloadWhenIdle() : undefined), [notesLoaded])

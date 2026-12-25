@@ -9,6 +9,7 @@ export interface Shortcut {
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['Ctrl', 'K'], label: 'Search notes or run a command', group: 'General' },
+  { keys: ['Ctrl', 'F'], label: 'Find in the open note', group: 'General' },
   { keys: ['?'], label: 'Show keyboard shortcuts', group: 'General' },
   { keys: ['n'], label: 'New note', group: 'General' },
   { keys: ['Esc'], label: 'Close a dialog', group: 'General' },
@@ -39,7 +40,7 @@ export function isTypingTarget(t: EventTarget | null): boolean {
 export const shortcutFor = (label: string): readonly string[] | undefined => SHORTCUTS.find((s) => s.label === label)?.keys
 
 /** Anything that counts as an open dialog or menu (Escape closes it). */
-export const OPEN_DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"],dialog[open]'
+export const OPEN_DIALOG_SELECTOR = '[role="dialog"],[role="search"],[role="alertdialog"],[role="menu"],dialog[open]'
 
 const dialogOpen = (doc: Document) => doc.querySelector(OPEN_DIALOG_SELECTOR) !== null
 

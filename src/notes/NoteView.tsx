@@ -11,6 +11,8 @@ import { hasUnknownContent } from './noteExtensions'
 import { contentBytes, MAX_TITLE_LENGTH, sizeState } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
+import { shareNote } from './shareNote'
+import { getPlatform } from '../platform'
 
 function Backlinks({ pageId }: { pageId: string }) {
   const pages = usePagesStore((s) => s.pages)
@@ -133,7 +135,7 @@ function OpenNote({ pageId }: { pageId: string }) {
           </button>
         </div>
       )}
-      <div className="mb-4 flex items-start gap-3">
+      <div className="mb-4 flex items-start gap-1">
         <textarea
           ref={titleRef}
           rows={1}
@@ -158,6 +160,14 @@ function OpenNote({ pageId }: { pageId: string }) {
             }
           }}
         />
+        <button
+          type="button"
+          title={getPlatform() === 'android' ? undefined : 'Copy this note as Markdown text'}
+          onClick={() => void shareNote(latest.current.title, latest.current.content)}
+          className="mt-2 shrink-0 rounded px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        >
+          {getPlatform() === 'android' ? 'Share' : 'Copy'}
+        </button>
         <Link
           to={`/page/${pageId}/history`}
           className="mt-2 shrink-0 rounded px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"

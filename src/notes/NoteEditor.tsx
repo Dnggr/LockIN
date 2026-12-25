@@ -6,7 +6,10 @@ import { useTasksStore } from '../tasks/tasksStore'
 import { MAKE_TASK } from './linkedTask'
 import { createRootPage } from './newPage'
 import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
+import { getPlatform } from '../platform'
 import { Icon } from '../ui/icons'
+import { FindBar } from './FindBar'
+import { FindInNote } from './findInNote'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
 import type { SuggestState } from './noteLink'
 import { usePagesStore } from './pagesStore'
@@ -96,6 +99,22 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
+  // A browser has its own find; the desktop and phone apps have none.
+  const [finding, setFinding] = useState(false)
+  useEffect(() => {
+    if (getPlatform() === 'web') return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
+      if (document.querySelector('[aria-modal="true"]')) return
+      e.preventDefault()
+      setFinding(true)
+      findRef.current?.querySelector('input')?.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const findRef = useRef<HTMLDivElement>(null)
+
   // The `[[` list: the editor reports it, the list component owns the highlighted row and the keys.
   const [suggest, setSuggest] = useState<SuggestState | null>(null)
   const suggestKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
@@ -121,6 +140,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
           onSuggestKey: (e) => suggestKeyRef.current(e),
         },
       }),
+      FindInNote,
       sizeGuard({ isFull: () => fullRef.current, onRejected: () => setRejected(true) }),
     ],
     content: parseContent(content),
@@ -231,7 +251,17 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             <Icon name={k} className="h-4 w-4" />
           </button>
         ))}
+        <button
+          type="button"
+          aria-label="Find in this note"
+          title={getPlatform() === 'web' ? 'Find in this note' : 'Find in this note (Ctrl+F)'}
+          onClick={() => setFinding(true)}
+          className="shrink-0 rounded px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        >
+          <Icon name="search" className="h-4 w-4" />
+        </button>
       </div>
+      {finding && editor && <div ref={findRef} className="contents"><FindBar editor={editor} onClose={() => setFinding(false)} /></div>}
       <EditorContent editor={editor} />
       <NoteLinkSuggest state={suggest} keyHandlerRef={suggestKeyRef} />
     </div>

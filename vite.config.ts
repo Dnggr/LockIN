@@ -1,12 +1,17 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import { offlinePlugin } from './scripts/offlinePlugin.ts'
 
+const { version } = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')) as { version: string }
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
+  resolve: { alias: { re2js: resolve(import.meta.dirname, 'src/stubs/re2js.ts') } },
   // Two pages: the app, and the tiny global quick-capture window (it must not load the app).
   build: { rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), capture: resolve(import.meta.dirname, 'capture.html') } } },
   plugins: [react(), tailwindcss(), offlinePlugin(resolve(import.meta.dirname, 'public'))],

@@ -3,7 +3,7 @@
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 
-const MAIN_LIMIT_BYTES = 1_200_000 // minified static JS of the main page
+const MAIN_LIMIT_BYTES = 1_060_000 // minified static JS of the main page
 
 const isEditor = (pkg) => pkg.startsWith('@tiptap/') || pkg.startsWith('prosemirror-') || pkg === 'linkifyjs' || pkg === 'marked'
 const isHeavyForCapture = (pkg) => pkg === 'firebase' || pkg.startsWith('@firebase/') || pkg.startsWith('@tiptap/')

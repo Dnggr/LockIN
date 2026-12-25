@@ -5,8 +5,9 @@ import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
 import { auth, db } from '../firebase/app'
 import { isLocalMode } from '../firebase/mode'
-import { LAST_EXPORT_KEY } from '../local/session'
+import { LAST_EXPORT_KEY } from '../local/keys'
 import { EraseLocal } from '../local/LocalAccount'
+import { DesktopBackups } from '../layout/DesktopBackups'
 import { MoveLocalData } from '../local/MoveLocalData'
 import { usePagesStore } from '../notes/pagesStore'
 import { flushAll, isOnline } from '../sync/index'
@@ -100,6 +101,7 @@ export function YourData() {
             : 'You have not exported yet. This device has the only copy, so an export is your backup.'}
         </p>
       )}
+      {isLocalMode() && <DesktopBackups />}
       {exportFailed && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}

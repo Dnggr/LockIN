@@ -20,6 +20,13 @@ interface DesktopSettings {
 
 type CaptureResult = { ok: true; where: 'note' | 'task'; label: string } | { ok: false; message: string }
 
+/** Mirrors BackupInfo in electron/backups.ts. */
+interface BackupInfo {
+  dir: string
+  last: number | null
+  count: number
+}
+
 /** Mirrors DesktopBridge in src/platform.ts. */
 interface DesktopBridge {
   hostname: string
@@ -31,6 +38,10 @@ interface DesktopBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
   onHidden(cb: () => void): void
+  getBackupInfo(): Promise<BackupInfo>
+  saveBackup(zip: Uint8Array): Promise<BackupInfo>
+  deleteBackups(): Promise<void>
+  openBackups(): void
   onCapture(cb: ((text: string) => Promise<CaptureResult>) | null): void
 }
 
@@ -104,6 +115,18 @@ const bridge: DesktopBridge = {
   },
   setDesktopSettings(patch) {
     return ipcRenderer.invoke('settings:set', patch) as Promise<DesktopSettings>
+  },
+  getBackupInfo() {
+    return ipcRenderer.invoke('backup:info') as Promise<BackupInfo>
+  },
+  saveBackup(zip) {
+    return ipcRenderer.invoke('backup:save', zip) as Promise<BackupInfo>
+  },
+  deleteBackups() {
+    return ipcRenderer.invoke('backup:delete') as Promise<void>
+  },
+  openBackups() {
+    ipcRenderer.send('backup:open')
   },
   onHidden(cb) {
     hidden = cb

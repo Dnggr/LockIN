@@ -4,6 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
+import { backupInfo, deleteBackups, isZip, saveBackup } from './backups'
 import { isAppUrl, resolveAppFile } from './appUrls'
 import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, mergeFeatures, shouldHideOnBlur, toggleAction, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
 import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings, type StoredSettings } from './desktopSettings'
@@ -115,6 +116,17 @@ function registerIpc(): void {
   ipcMain.on('capture:reply', (event, id: unknown, result: unknown) => {
     if (isSender(event.sender, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null)) captureReplies.reply(id, result)
   })
+  ipcMain.handle('backup:info', () => backupInfo(backupDir()))
+  ipcMain.handle('backup:save', (event, zip: unknown) => {
+    if (event.sender !== mainWindow?.webContents || !isZip(zip)) throw new Error('Not a backup')
+    return saveBackup(backupDir(), zip, new Date())
+  })
+  ipcMain.handle('backup:delete', (event) => {
+    if (event.sender === mainWindow?.webContents) deleteBackups(backupDir())
+  })
+  ipcMain.on('backup:open', (event) => {
+    if (event.sender === mainWindow?.webContents) void shell.openPath(backupDir())
+  })
   ipcMain.handle('settings:get', () => getSettings())
   ipcMain.handle('settings:set', (event, patch: Partial<DesktopSettings> | null) => {
     if (event.sender !== mainWindow?.webContents) return getSettings()
@@ -131,6 +143,11 @@ function registerIpc(): void {
     if (typeof patch?.openAtLogin === 'boolean') setOpenAtLogin(patch.openAtLogin)
     return getSettings()
   })
+}
+
+// In the app's own folder, not Documents: Windows often uploads that one to OneDrive.
+function backupDir(): string {
+  return path.join(app.getPath('userData'), 'backups')
 }
 
 // Device settings (R10): close-to-tray in <userData>/desktop-settings.json, autostart read from the OS.
@@ -195,6 +212,19 @@ function createTray(): void {
   } catch (err) {
     console.error('Could not create the tray icon', err)
   }
+}
+
+/** The first time closing only hides the window, say so: otherwise LockIN seems to have quit. */
+function explainTray(): void {
+  const file = path.join(app.getPath('userData'), 'tray-explained')
+  if (existsSync(file)) return
+  try {
+    writeFileAtomic(file, '')
+  } catch (err) {
+    console.error('Could not save that the tray was explained', err)
+    return
+  }
+  showNotification('LockIN is still running', 'It stays in the tray so reminders work. To exit, choose Quit in its menu. You can change this in Settings.')
 }
 
 /** Quit runs the close handshake (pending edits flushed), then window-all-closed quits. */
@@ -334,6 +364,7 @@ function createWindow(show = true): void {
     if (!quitting && keepInTray && tray) {
       win.hide()
       win.webContents.send('app:hidden')
+      explainTray()
       return
     }
     if (closeRequested) return
