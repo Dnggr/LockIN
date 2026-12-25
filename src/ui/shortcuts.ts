@@ -10,6 +10,7 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['Ctrl', 'K'], label: 'Search notes or run a command', group: 'General' },
   { keys: ['Ctrl', 'F'], label: 'Find in the open note', group: 'General' },
+  { keys: ['Ctrl', 'Click'], label: 'Open a web link in a note', group: 'General' },
   { keys: ['?'], label: 'Show keyboard shortcuts', group: 'General' },
   { keys: ['n'], label: 'New note', group: 'General' },
   { keys: ['Esc'], label: 'Close a dialog', group: 'General' },

@@ -39,9 +39,20 @@ export LOCKIN_KEYSTORE=/full/path/lockin-release.jks LOCKIN_KEYSTORE_PASSWORD=yo
 npm run android:apk      # release/LockIN-<version>.apk
 ```
 
-The published APK is built **without** `.env.local`, so it holds no Firebase project. To publish a new
-version: raise `version` in `package.json`, build, and copy the file over
-`downloads/LockIN.apk` (the README links to it), and commit it. It has not been tried on a physical phone yet.
+The published APK has not been tried on a physical phone yet.
+
+## Publish a new version
+
+The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
+
+1. Raise `version` in `package.json`.
+2. Build: `npm run android:apk` (with the key set, see above) and `npm run dist:desktop`.
+3. Check the desktop app: `npm run check:local`, and `npm run check:linux` for a clean install.
+4. Copy the files from `release/` over the ones in `downloads/`, set the version in `downloads/version.json`
+   (that is what **Check for updates** reads) and in the README, and commit.
+
+GitHub takes no file over 100 MB, and every version committed stays in the history: about 200 MB each time. A GitHub
+release has neither limit, so from the next version on it is the better home; then point the README's links at it.
 
 ## `.env.local`
 
@@ -91,6 +102,7 @@ projects**.
 | `npm run android:sync` | Web build, copied into the Android project |
 | `npm run android:apk` | The Android release APK into `release/` (signed when the key is set, see above) |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb, starts it without an account and checks a note is kept (run `dist:linux` first) |
+| `npm run check:local` | Runs the packaged Linux app without an account: a note, find, copy, the daily backup, the tray, delete everything (run `dist:linux` first; with no screen, under `xvfb-run -a`) |
 | `npm run check:start-size` | Fails if the note editor, or too much else, is back in the code that loads at start |
 | `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
 | `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |
@@ -138,6 +150,20 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.3.0
+
+- **Fixed: a note could go back to old text.** Reopening a note right after leaving it, and typing at once, could
+  save its old title and text over the new ones. Update every device.
+- **Windows and Linux installers** to download, see the README. They need no Firebase or Google keys.
+- **Web links in notes** open: click one and choose Open, or Ctrl+click it. The link button adds one.
+- **Find in note** (Ctrl+F, or the magnifier above the note).
+- **Copy** (Share on Android) gives a note as Markdown text.
+- **Desktop, without an account:** a copy of everything for each of the last 7 days used, in the app's own folder.
+  Today also reminds you once a month to export.
+- **Settings, About:** the version, and Check for updates. LockIN asks GitHub only when you press it.
+- The first time closing the window only hides LockIN to the tray, it says so.
+- An eighth less code to load at start.
 
 ## What's new in 1.2.0
 

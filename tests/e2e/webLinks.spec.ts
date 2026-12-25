@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+import { editor, newPage, typeInEditor } from './helpers'
+
+test('a web link in a note can be added, opened, changed and removed; find marks the text', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  await ctx.addInitScript(() => {
+    localStorage.setItem('lockin.mode', 'local')
+    const n = new Date()
+    localStorage.setItem('lockin.review.autoOpened', `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`)
+  })
+  await ctx.route(/site\.test/, (r) => r.fulfill({ body: 'outside' }))
+  const page = await ctx.newPage()
+  await page.goto('/')
+  await newPage(page)
+  await typeInEditor(page, 'read ')
+  await page.getByRole('button', { name: 'Link', exact: true }).click()
+  const address = page.getByRole('textbox', { name: 'Link address' })
+  await address.fill('not an address')
+  await page.keyboard.press('Enter')
+  await expect(address).toHaveAttribute('aria-invalid', 'true')
+  await address.fill('site.test/a')
+  await page.keyboard.press('Enter')
+  const link = editor(page).locator('a')
+  await expect(link).toHaveAttribute('href', 'https://site.test/a')
+
+  // A click only places the cursor and offers the buttons.
+  await link.click()
+  const [opened] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Open site.test/a' }).click()])
+  expect(opened.url()).toBe('https://site.test/a')
+  await opened.close()
+  const [again] = await Promise.all([ctx.waitForEvent('page'), link.click({ modifiers: ['Control'] })])
+  await again.close()
+  expect(ctx.pages()).toHaveLength(1)
+
+  await link.click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await address.fill('https://site.test/b')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(link).toHaveAttribute('href', 'https://site.test/b')
+  await link.click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(link).toHaveCount(0)
+  await expect(editor(page)).toHaveText(/read site\.test\/a/)
+
+  await page.getByRole('button', { name: 'Find in this note' }).click()
+  await page.getByRole('textbox', { name: 'Find in this note' }).fill('SITE')
+  await expect(page.getByText('1 of 1')).toBeVisible()
+  await expect(page.locator('.find-current')).toHaveText('site')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.find-hit')).toHaveCount(0)
+})

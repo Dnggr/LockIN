@@ -315,7 +315,7 @@ function isScheduleItem(x: unknown): x is ScheduleItem {
 }
 
 function openInBrowser(url: string): void {
-  if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) void shell.openExternal(url)
 }
 
 function createWindow(show = true): void {

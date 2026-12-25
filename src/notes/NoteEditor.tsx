@@ -10,6 +10,8 @@ import { getPlatform } from '../platform'
 import { Icon } from '../ui/icons'
 import { FindBar } from './FindBar'
 import { FindInNote } from './findInNote'
+import { LinkPopover } from './LinkPopover'
+import { openWebLink } from './webLink'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
 import type { SuggestState } from './noteLink'
 import { usePagesStore } from './pagesStore'
@@ -101,6 +103,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
 
   // A browser has its own find; the desktop and phone apps have none.
   const [finding, setFinding] = useState(false)
+  const [addingLink, setAddingLink] = useState(false)
   useEffect(() => {
     if (getPlatform() === 'web') return
     const onKey = (e: KeyboardEvent) => {
@@ -144,7 +147,15 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
       sizeGuard({ isFull: () => fullRef.current, onRejected: () => setRejected(true) }),
     ],
     content: parseContent(content),
-    editorProps: { attributes: { class: 'prose-lockin min-h-[50vh] outline-none' } },
+    editorProps: {
+      attributes: { class: 'prose-lockin min-h-[50vh] outline-none' },
+      // A plain click places the cursor, which shows the link's own buttons.
+      handleClick: (_view, _pos, e) => {
+        if (!e.ctrlKey && !e.metaKey) return false
+        const href = (e.target as Element | null)?.closest?.('a:not([data-note-link-anchor], [data-task-link])')?.getAttribute('href')
+        return href ? openWebLink(href) : false
+      },
+    },
     onUpdate: ({ editor: e }) => {
       if (unreadableRef.current) return
       setRejected(false)
@@ -236,6 +247,17 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             {f.glyph}
           </button>
         ))}
+        <button
+          type="button"
+          aria-label="Link"
+          title="Link to a website"
+          disabled={unreadable || readOnly}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setAddingLink(true)}
+          className="shrink-0 rounded px-2 py-1 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
+        >
+          <Icon name="link" className="h-4 w-4" />
+        </button>
         {/* A phone keyboard has no Ctrl+Z. */}
         {(['undo', 'redo'] as const).map((k) => (
           <button
@@ -263,6 +285,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
       </div>
       {finding && editor && <div ref={findRef} className="contents"><FindBar editor={editor} onClose={() => setFinding(false)} /></div>}
       <EditorContent editor={editor} />
+      {editor && <LinkPopover editor={editor} adding={addingLink} onDone={() => setAddingLink(false)} />}
       <NoteLinkSuggest state={suggest} keyHandlerRef={suggestKeyRef} />
     </div>
   )
