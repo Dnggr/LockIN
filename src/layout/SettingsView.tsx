@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { YourData } from '../account/YourData'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
+import { isLocalMode } from '../firebase/mode'
+import { LocalAccount } from '../local/LocalAccount'
 import { getDeviceName, getPlatform, setDeviceName } from '../platform'
 import type { Prefs } from '../settings/prefsRepo'
 import { usePrefsStore } from '../settings/prefsStore'
@@ -129,13 +131,17 @@ export function SettingsView() {
           Test reminder
         </button>
       )}
-      <button
-        type="button"
-        onClick={logOut}
-        className="rounded border border-red-500 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-      >
-        Log out
-      </button>
+      {isLocalMode() ? (
+        <LocalAccount />
+      ) : (
+        <button
+          type="button"
+          onClick={logOut}
+          className="rounded border border-red-500 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+        >
+          Log out
+        </button>
+      )}
       {confirmLogout && <LogoutDialog onCancel={() => setConfirmLogout(false)} onDiscard={() => void signOutAndClear()} />}
       <YourData />
     </div>

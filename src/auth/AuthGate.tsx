@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { isLocalMode, LOCAL_UID } from '../firebase/mode'
 import { useFocusStore } from '../focus/focusStore'
 import { useHealthStore } from '../health/healthStore'
 import { useMotivationStore } from '../motivation/motivationStore'
@@ -16,6 +17,10 @@ import { useAuthUser } from './authService'
 import { LoginScreen } from './LoginScreen'
 
 export function AuthGate({ children }: { children: ReactNode }) {
+  return isLocalMode() ? <PagesSession uid={LOCAL_UID}>{children}</PagesSession> : <CloudGate>{children}</CloudGate>
+}
+
+function CloudGate({ children }: { children: ReactNode }) {
   const { user, ready } = useAuthUser()
   useEffect(() => startAuthWatch(), [])
   const signedOut = ready && !user

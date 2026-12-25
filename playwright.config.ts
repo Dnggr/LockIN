@@ -9,6 +9,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // A machine with its own Chromium (no `playwright install`) points here.
+    launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined },
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

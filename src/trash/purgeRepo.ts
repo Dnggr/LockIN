@@ -1,4 +1,6 @@
-import { collection, doc, getDoc, getDocs, getDocsFromServer, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { isLocalMode } from '../firebase/mode'
+import { readAuthority, settled } from '../sync/authority'
 import type { RepoCtx } from '../sync/collectionSync'
 
 export const TRASH_DAYS = 30
@@ -29,23 +31,25 @@ async function remove(ctx: RepoCtx, items: Removal[], now: number): Promise<void
       if (tombstone) batch.set(ref, { purgedAt: now, updatedAt: now, syncedAt: serverTimestamp() })
       else batch.delete(ref)
     }
-    await batch.commit()
+    await settled(ctx.db, batch.commit())
   }
 }
 
 /**
  * Expired only if BOTH the client deletedAt and the server syncedAt are older than the cutoff: the server
  * time cannot be skewed by the trashing device's clock. A doc with no server syncedAt yet is not expired.
+ * Without an account there is no server time and no other device: this device's own clock decides.
  */
 function isExpired(d: QueryDocumentSnapshot, cutoff: number): boolean {
   const deletedAt: unknown = d.get('deletedAt')
   const syncedAt: unknown = d.get('syncedAt', { serverTimestamps: 'none' })
-  return typeof deletedAt === 'number' && deletedAt < cutoff && syncedAt instanceof Timestamp && syncedAt.toMillis() < cutoff
+  if (typeof deletedAt !== 'number' || deletedAt >= cutoff) return false
+  return isLocalMode() || (syncedAt instanceof Timestamp && syncedAt.toMillis() < cutoff)
 }
 
 /** A page's history copies, then the page doc itself last, so a failure never leaves history behind a deleted page. */
 async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
-  const versions = await getDocsFromServer(collection(ctx.db, 'users', ctx.uid, 'pages', id, 'versions'))
+  const versions = await readAuthority(collection(ctx.db, 'users', ctx.uid, 'pages', id, 'versions'))
   return [...versions.docs.map((d) => ({ ref: d.ref, tombstone: false })), { ref: doc(ctx.db, 'users', ctx.uid, 'pages', id), tombstone: true }]
 }
 
@@ -55,14 +59,14 @@ async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
  * (a failure here leaves them trashed, and the normal purge takes them later). Returns the refs of that one read.
  */
 async function trashLogEntries(ctx: RepoCtx, logId: string, deletedAt: number, room: number): Promise<{ take: DocumentReference[]; total: number }> {
-  const snap = await getDocsFromServer(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
+  const snap = await readAuthority(query(col(ctx, 'hoursEntries'), where('logId', '==', logId)))
   // Only the chunk this run will tombstone is trashed; the rest stay as they are for a later run.
   const chunk = snap.docs.slice(0, room)
   const live = chunk.filter((d) => typeof d.get('deletedAt') !== 'number')
   for (let i = 0; i < live.length; i += 400) {
     const batch = writeBatch(ctx.db)
     for (const d of live.slice(i, i + 400)) batch.set(d.ref, { deletedAt, updatedAt: Date.now(), syncedAt: serverTimestamp() }, { merge: true })
-    await batch.commit()
+    await settled(ctx.db, batch.commit())
   }
   return { take: chunk.map((d) => d.ref), total: snap.docs.length }
 }
@@ -76,7 +80,7 @@ export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): 
   let deleted = 0
   for (const kind of PURGE_COLLECTIONS) {
     if (deleted >= cap) break
-    const snap = await getDocsFromServer(query(col(ctx, kind), where('deletedAt', '<', cutoff)))
+    const snap = await readAuthority(query(col(ctx, kind), where('deletedAt', '<', cutoff)))
     for (const d of snap.docs) {
       // Re-checked on the data: the query alone must never be the only guard for a permanent delete.
       if (!isExpired(d, cutoff)) continue

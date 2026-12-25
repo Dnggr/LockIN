@@ -4,6 +4,9 @@ import { waitForPendingWrites } from 'firebase/firestore'
 import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
 import { auth, db } from '../firebase/app'
+import { isLocalMode } from '../firebase/mode'
+import { EraseLocal } from '../local/LocalAccount'
+import { MoveLocalData } from '../local/MoveLocalData'
 import { usePagesStore } from '../notes/pagesStore'
 import { flushAll, isOnline } from '../sync/index'
 import { deleteAccount } from './deleteAccount'
@@ -90,6 +93,8 @@ export function YourData() {
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}
       <ImportData />
+      {!isLocalMode() && <MoveLocalData />}
+      {isLocalMode() ? <EraseLocal /> : (
       <div className="space-y-3 rounded border border-red-300 p-4 dark:border-red-900">
         <h3 className="font-semibold text-red-600 dark:text-red-400">Delete account</h3>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -113,6 +118,7 @@ export function YourData() {
           </p>
         )}
       </div>
+      )}
     </section>
   )
 }

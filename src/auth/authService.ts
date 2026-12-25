@@ -125,6 +125,20 @@ export function friendlyAuthError(code: string): string {
       return 'Password must be at least 6 characters.'
     case 'auth/invalid-email':
       return 'That email address is not valid.'
+    case 'auth/missing-email':
+      return 'Type your email first.'
+    case 'auth/missing-password':
+      return 'Type a password.'
+    case 'auth/too-many-requests':
+      return 'Too many tries. Wait a few minutes, or reset your password.'
+    case 'auth/user-disabled':
+      return 'This account is turned off.'
+    case 'auth/operation-not-allowed':
+    case 'auth/configuration-not-found':
+      return 'This Firebase project does not allow email logins yet. In the Firebase console, open Authentication and enable Email/Password.'
+    case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+    case 'auth/invalid-api-key':
+      return 'Firebase does not accept this API key. Check your Firebase project settings.'
     default:
       return 'Something went wrong. Try again.'
   }

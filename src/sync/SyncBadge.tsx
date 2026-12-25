@@ -20,6 +20,7 @@ const LABELS = {
   synced: 'Synced',
   saving: 'Saving',
   offline: 'Offline, changes saved on this device',
+  local: 'Saved on this device',
   error: 'Sync error',
 } as const
 
@@ -27,6 +28,7 @@ const DOTS = {
   synced: 'bg-green-500',
   saving: 'bg-amber-400',
   offline: 'bg-zinc-400',
+  local: 'bg-green-500',
   error: 'bg-red-500',
 } as const
 

@@ -1,4 +1,5 @@
 import { writeBatch, type DocumentData, type DocumentReference, type Firestore } from 'firebase/firestore'
+import { settled } from '../sync/authority'
 
 export interface Write { ref: DocumentReference; data: DocumentData; bytes: number }
 
@@ -30,5 +31,5 @@ export function toBatches(writes: Write[]): Write[][] {
 export function commit(db: Firestore, writes: Write[]): Promise<void> {
   const batch = writeBatch(db)
   for (const { ref, data } of writes) batch.set(ref, data)
-  return batch.commit()
+  return settled(db, batch.commit())
 }

@@ -3,8 +3,10 @@ import { Link, NavLink, Navigate, useMatch, Route, Routes, useLocation, useNavig
 import { FocusBar } from '../focus/FocusBar'
 import { startFocusSound, useSoundStore } from '../focus/sounds'
 import { useTimerStore } from '../focus/timerStore'
+import { isLocalMode } from '../firebase/mode'
 import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
+import { MoveLocalDataBanner } from '../local/MoveLocalData'
 import { noteFocusPending } from '../notes/noteFocus'
 import { PageTree, useNewRootPage } from '../notes/PageTree'
 import { SearchDialog } from '../notes/SearchDialog'
@@ -262,6 +264,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <PhoneSyncNotice />
+        {!isLocalMode() && <MoveLocalDataBanner />}
         <FocusBar />
         <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
           <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>

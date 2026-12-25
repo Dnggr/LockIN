@@ -18,6 +18,9 @@ vi.mock('../../src/auth/authHealth', async () => ({
   peekSignedOutNotice: () => sessionStorage.getItem('lockin.signedOutNotice') === '1',
 }))
 
+const switchMode = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../../src/local/session', () => ({ switchMode }))
+
 import { LoginScreen } from '../../src/auth/LoginScreen'
 
 describe('LoginScreen', () => {
@@ -75,5 +78,39 @@ describe('LoginScreen signed-out notice', () => {
     sessionStorage.setItem('lockin.signedOutNotice', '1')
     render(<LoginScreen />)
     expect(screen.getByRole('status')).toHaveTextContent('You were signed out. Log in again to keep syncing.')
+  })
+})
+
+describe('LoginScreen choices', () => {
+  beforeEach(() => { cleanup(); vi.clearAllMocks(); plat.getPlatform.mockReturnValue('electron') })
+
+  it('can be skipped: use without an account', async () => {
+    render(<LoginScreen />)
+    await userEvent.click(screen.getByRole('button', { name: 'Use without an account' }))
+    expect(switchMode).toHaveBeenCalledWith('local')
+  })
+
+  it('with no Firebase project offers Start, and no login that could not work', async () => {
+    vi.stubEnv('VITE_FIREBASE_API_KEY', '')
+    try {
+      render(<LoginScreen />)
+      expect(screen.queryByLabelText('Email')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+      expect(switchMode).toHaveBeenCalledWith('local')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('hides Google when connected to an own project', () => {
+    localStorage.setItem('lockin.firebaseConfig', JSON.stringify({ apiKey: 'a', authDomain: 'b', projectId: 'c', appId: 'd' }))
+    try {
+      render(<LoginScreen />)
+      expect(screen.getByLabelText('Email')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+    } finally {
+      localStorage.clear()
+    }
   })
 })

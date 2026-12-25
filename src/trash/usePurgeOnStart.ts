@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { db } from '../firebase/app'
+import { isLocalMode } from '../firebase/mode'
 import { usePagesStore } from '../notes/pagesStore'
 import { isOnline } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
@@ -17,7 +18,7 @@ export function usePurgeOnStart(uid: string): void {
     if (!ready || done.current) return
     const timer = setTimeout(() => {
       done.current = true
-      if (!isOnline()) return
+      if (!isOnline() && !isLocalMode()) return
       // Writes are awaited here (network-only), so the sync tracker is bypassed on purpose.
       purgeExpired({ db, uid, run: (op) => void op() }, Date.now()).catch(() => {})
     }, PURGE_DELAY_MS)

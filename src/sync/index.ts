@@ -1,5 +1,7 @@
 import { disableNetwork, enableNetwork, waitForPendingWrites } from 'firebase/firestore'
 import { db } from '../firebase/app'
+import { isLocalMode } from '../firebase/mode'
+import { countLocalWrite } from '../local/writeCount'
 import { flushAll, waitForLocalCommit } from './flushRegistry'
 import { createSyncTracker } from './syncTracker'
 
@@ -11,6 +13,8 @@ const E2E_OFFLINE_KEY = 'lockin.e2e.offline'
  * replace MODE with a constant and drop the branch.
  */
 export function isOnline(): boolean {
+  // Without an account nothing is ever waited for from a server: every screen may trust what is on the device.
+  if (isLocalMode()) return false
   if (import.meta.env.MODE === 'e2e' && localStorage.getItem(E2E_OFFLINE_KEY) === '1') return false
   return navigator.onLine
 }
@@ -18,6 +22,7 @@ export function isOnline(): boolean {
 export const syncTracker = createSyncTracker({
   waitForPendingWrites: () => waitForPendingWrites(db),
   isOnline,
+  onLocalWrite: isLocalMode() ? countLocalWrite : undefined,
   onOnlineChange: (cb) => {
     window.addEventListener('online', cb)
     window.addEventListener('offline', cb)

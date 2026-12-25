@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
+import { isLocalMode } from '../firebase/mode'
 import { usePagesStore } from '../notes/pagesStore'
 import { getPlatform } from '../platform'
 import { isOnline } from '../sync/index'
@@ -85,7 +86,7 @@ export function ImportData() {
   const restoring = busy === 'writing' && found?.kind === 'backup'
   // A write made offline waits instead of failing, so say what it is waiting for.
   const online = useSyncExternalStore(restoring ? watchOnline : watchNothing, isOnline)
-  const step = restoring ? (online ? 'Restoring…' : 'Waiting for internet…') : 'Adding…'
+  const step = restoring ? (online || isLocalMode() ? 'Restoring…' : 'Waiting for internet…') : 'Adding…'
 
   useEffect(() => {
     if (found) heading.current?.focus()
@@ -177,7 +178,7 @@ export function ImportData() {
           </h3>
           <p className={muted}>
             {found.kind === 'backup'
-              ? `It has ${listCounts(found.counts) || 'no items'}. Only what is missing from your account is added. Nothing here is overwritten or deleted.`
+              ? `It has ${listCounts(found.counts) || 'no items'}. Only what is missing here is added. Nothing here is overwritten or deleted.`
               : one
                 ? 'It is added as a new note.'
                 : `They are added as new notes under “Imported ${todayStr()}”.`}

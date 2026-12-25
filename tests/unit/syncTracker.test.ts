@@ -87,3 +87,20 @@ describe('syncTracker', () => {
     expect(seen).toContain('saving')
   })
 })
+
+describe('without an account', () => {
+  it('counts writes, never waits for a server, and still reports a failed write', async () => {
+    const onLocalWrite = vi.fn()
+    const waitForPendingWrites = vi.fn(() => new Promise<void>(() => {}))
+    const t = createSyncTracker({ waitForPendingWrites, isOnline: () => false, onOnlineChange: () => () => {}, onLocalWrite })
+    expect(t.getStatus()).toEqual({ kind: 'local' })
+    t.run(() => new Promise(() => {}))
+    t.notifyPending()
+    expect(onLocalWrite).toHaveBeenCalledTimes(1)
+    expect(t.getStatus()).toEqual({ kind: 'local' })
+    expect(t.hasUnsynced()).toBe(false)
+    expect(waitForPendingWrites).not.toHaveBeenCalled()
+    t.run(() => { throw new Error('too big') })
+    expect(t.getStatus()).toEqual({ kind: 'error', message: 'too big' })
+  })
+})

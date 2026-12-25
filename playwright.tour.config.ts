@@ -7,7 +7,11 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 15_000 },
   reporter: 'list',
-  use: { baseURL: 'http://localhost:4173' },
+  use: {
+    baseURL: 'http://localhost:4173',
+    // A machine with its own Chromium (no `playwright install`) points here.
+    launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined },
+  },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'npx vite preview --outDir dist-e2e --port 4173 --strictPort',

@@ -1,5 +1,7 @@
-import { collection, doc, getDocsFromServer, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore'
+import { collection, doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore'
 import { MAX_VERSIONS } from '../notes/versionsRepo'
+import { isLocalMode } from '../firebase/mode'
+import { readAuthority } from '../sync/authority'
 import type { RepoCtx } from '../sync/collectionSync'
 import { isOnline } from '../sync/index'
 import { commit, MAX_DOC_BYTES, sizeOf, toBatches, type Write } from './batches'
@@ -9,7 +11,7 @@ import { ImportError, type BackupData, type RestoreResult } from './importTypes'
 
 /** The collections as the server has them now. Never the cache: one that lags would make newer items look missing. */
 async function currentState(ctx: RepoCtx, kind: string): Promise<Map<string, 'live' | 'trash' | 'gone'>> {
-  const snap = await getDocsFromServer(collection(ctx.db, 'users', ctx.uid, kind))
+  const snap = await readAuthority(collection(ctx.db, 'users', ctx.uid, kind))
   return new Map(
     snap.docs.map((d) => [
       d.id,
@@ -62,7 +64,7 @@ export async function restoreBackup(
   data: BackupData,
   onProgress: (done: number, total: number) => void = () => {},
 ): Promise<RestoreResult> {
-  if (!isOnline()) throw new ImportError('offline')
+  if (!isOnline() && !isLocalMode()) throw new ImportError('offline')
   const result: RestoreResult = { added: { notes: 0, tasks: 0, other: 0 }, existing: 0, inTrash: 0, failed: 0 }
   const writes: Write[] = []
   /** Only the items: a history copy is not counted on its own. */

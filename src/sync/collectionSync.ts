@@ -8,6 +8,7 @@ import {
   type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { isLocalMode } from '../firebase/mode'
 import { reportListenError } from './authErrorHook'
 import { createSyncCursor, type SyncCursor } from './syncCursor'
 
@@ -109,7 +110,7 @@ export function startCollectionSync<T>(opts: CollectionSyncOptions<T>): () => vo
   // Remote first: the local callback may restart it.
   const cursor = createSyncCursor(opts.storage ?? localStorage, uid, opts.collection)
   let retry: ReturnType<typeof setTimeout> | null = null
-  let stopRemote = subscribeRemote()
+  let stopRemote = isLocalMode() ? () => {} : subscribeRemote()
 
   function subscribeRemote() {
     return remote(
@@ -148,7 +149,8 @@ export function startCollectionSync<T>(opts: CollectionSyncOptions<T>): () => vo
       if (items.length === 0 && cursor.get().toMillis() > 0) resubscribeFromZero()
     }
     opts.onItems(items)
-    if (items.length > 0 && !isOnline()) markSynced()
+    // Without an account this device is the whole truth, an empty list included.
+    if (isLocalMode() || (items.length > 0 && !isOnline())) markSynced()
     if (hasPendingWrites) notifyPending()
   })
 

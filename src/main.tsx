@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { waitForPendingWrites } from 'firebase/firestore'
 import { db } from './firebase/app'
+import { isLocalMode } from './firebase/mode'
+import { tidyLocalDb } from './local/tidy'
 import { installAndroidBack } from './layout/androidBack'
 import { initTheme } from './layout/theme'
 import { initMotion } from './ui/motion'
@@ -29,7 +31,7 @@ installExitFlush(
   },
   (ids, s) => clearStashed(s.uid, ids, s.token),
   // The server's acknowledgement, not the local commit: a tab on the memory cache (second tab, fallback) commits in memory only.
-  () => waitForPendingWrites(db),
+  () => (isLocalMode() ? waitForLocalCommit(db) : waitForPendingWrites(db)),
 )
 // Android's WebView does not reliably fire visibilitychange when the app is backgrounded; pause does.
 if (getPlatform() === 'android') void CapApp.addListener('pause', () => flushAppHidden(autosaver))
@@ -41,6 +43,9 @@ window.lockin?.onBeforeClose(async () => {
 })
 // Hidden to the tray or minimized: no visibility change fires on the desktop, so flush here.
 window.lockin?.onHidden(() => flushAppHidden(autosaver))
+
+// Before the first render, so nothing can be typed while the local database is rewritten.
+if (isLocalMode()) await tidyLocalDb()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

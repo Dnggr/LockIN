@@ -2,6 +2,8 @@ export type SyncStatus =
   | { kind: 'synced' }
   | { kind: 'saving' }
   | { kind: 'offline' }
+  /** No account: on this device is where it belongs. */
+  | { kind: 'local' }
   | { kind: 'error'; message: string }
 
 export interface SyncTracker {
@@ -17,22 +19,27 @@ export interface SyncTrackerDeps {
   waitForPendingWrites: () => Promise<void>
   isOnline: () => boolean
   onOnlineChange: (cb: () => void) => () => void
+  /** Set only without an account: called for each write, and nothing waits for a server. */
+  onLocalWrite?: () => void
 }
 
 const SYNCED: SyncStatus = { kind: 'synced' }
 const SAVING: SyncStatus = { kind: 'saving' }
 const OFFLINE: SyncStatus = { kind: 'offline' }
+const LOCAL: SyncStatus = { kind: 'local' }
 
 export function createSyncTracker(deps: SyncTrackerDeps): SyncTracker {
   let generation = 0
   let pending = false
   let failed: Array<() => Promise<unknown>> = []
   let lastError = ''
-  let status: SyncStatus = SYNCED
+  const local = deps.onLocalWrite !== undefined
+  let status: SyncStatus = local ? LOCAL : SYNCED
   const subs = new Set<(s: SyncStatus) => void>()
 
   function compute(): SyncStatus {
     if (failed.length > 0) return { kind: 'error', message: lastError }
+    if (local) return LOCAL
     if (pending) return deps.isOnline() ? SAVING : OFFLINE
     return SYNCED
   }
@@ -46,6 +53,7 @@ export function createSyncTracker(deps: SyncTrackerDeps): SyncTracker {
   }
 
   function notifyPending() {
+    if (local) return update()
     const gen = ++generation
     pending = true
     deps.waitForPendingWrites().then(
@@ -77,6 +85,7 @@ export function createSyncTracker(deps: SyncTrackerDeps): SyncTracker {
 
   return {
     run(op) {
+      deps.onLocalWrite?.()
       execute(op) // start the write first so the wait below covers it
       notifyPending()
     },

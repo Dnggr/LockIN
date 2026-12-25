@@ -16,6 +16,8 @@ export const EXPORT_COLLECTIONS = [
   'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
 ] as const
 
+type Item = { id: string } & Record<string, unknown>
+
 /** Firestore Timestamps become ISO strings, recursively. */
 function plain(v: unknown): unknown {
   if (v instanceof Timestamp) return v.toDate().toISOString()
@@ -25,22 +27,28 @@ function plain(v: unknown): unknown {
 }
 
 /** Reads one collection. Tombstones of purged items (numeric purgedAt) are not data and are skipped. */
-async function readAll(ctx: RepoCtx, ...path: string[]): Promise<Record<string, unknown>[]> {
+async function readAll(ctx: RepoCtx, ...path: string[]): Promise<Item[]> {
   const snap = await getDocs(collection(ctx.db, 'users', ctx.uid, ...(path as [string])))
   return snap.docs
     .filter((d) => typeof d.get('purgedAt') !== 'number')
     .map((d) => ({ id: d.id, ...(plain(d.data({ serverTimestamps: 'estimate' }) as DocumentData) as object) }))
 }
 
-/** The whole account as one zip: data.json plus a Markdown file per live note. Works offline (cache). */
-export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
-  const data: Record<string, Record<string, unknown>[]> = {}
+/** Everything the user has, as it goes into data.json: plain values, tombstones and orphans left out. */
+export async function collectData(ctx: RepoCtx): Promise<Record<string, Item[]>> {
+  const data: Record<string, Item[]> = {}
   for (const kind of EXPORT_COLLECTIONS) data[kind] = await readAll(ctx, kind)
   await inChunks(data.pages, async (page) => void (page.versions = await readAll(ctx, 'pages', page.id as string, 'versions')))
 
   // An entry whose log is gone (purged) is an orphan, not data.
   const logIds = new Set(data.hoursLogs.map((l) => l.id))
   data.hoursEntries = data.hoursEntries.filter((e) => typeof e.logId === 'string' && logIds.has(e.logId))
+  return data
+}
+
+/** The whole account as one zip: data.json plus a Markdown file per live note. Works offline (cache). */
+export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
+  const data = await collectData(ctx)
 
   // Fields coerced as the app's own reader does: one malformed page must not fail the whole export.
   const pages: Page[] = data.pages.map((d) => ({

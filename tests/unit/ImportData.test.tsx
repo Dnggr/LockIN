@@ -162,7 +162,7 @@ it('describes a backup, focuses the heading, writes nothing, and Cancel closes i
   show()
   await choose()
   expect(await screen.findByRole('heading', { name: 'Restore this backup?' })).toHaveFocus()
-  expect(screen.getByText('It has 42 notes, 10 tasks and 7 other items. Only what is missing from your account is added. Nothing here is overwritten or deleted.')).toBeInTheDocument()
+  expect(screen.getByText('It has 42 notes, 10 tasks and 7 other items. Only what is missing here is added. Nothing here is overwritten or deleted.')).toBeInTheDocument()
   expect(screen.queryByText(/left out/)).not.toBeInTheDocument()
   expect(button('Restore')).toBeEnabled()
   expect(restoreBackup).not.toHaveBeenCalled()

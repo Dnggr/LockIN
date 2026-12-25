@@ -11,16 +11,17 @@ import { descendantIds, trashRoots, type Page } from './pageModel'
 import { restorePage } from './pagesRepo'
 import { usePagesStore } from './pagesStore'
 import { pageLabel } from './PageTree'
+import { isLocalMode } from '../firebase/mode'
 import { isOnline } from '../sync/index'
 import { deleteForever, type TrashKind } from '../trash/purgeRepo'
 
 const restoreButton =
   'shrink-0 rounded border border-neutral-300 px-2.5 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
 
-/** Inline confirm, then fire and forget: the store listeners remove the item once the delete lands. Network-only, so not offered offline. */
+/** Inline confirm, then fire and forget: the store listeners remove the item once the delete lands. With an account it is network-only, so not offered offline. */
 function DeleteForever({ onConfirm }: { onConfirm: () => Promise<void> }) {
   const [state, setState] = useState<'idle' | 'asking' | 'offline' | 'failed'>('idle')
-  const open = () => setState(isOnline() ? 'asking' : 'offline')
+  const open = () => setState(isOnline() || isLocalMode() ? 'asking' : 'offline')
   const confirm = () => {
     setState('idle')
     onConfirm().catch((e) => {
