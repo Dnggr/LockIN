@@ -20,11 +20,28 @@ this except Node and Java.
 Google Cloud console, **Google Auth Platform, Clients, Create client, Desktop app**.
 Copy the client ID and client secret.
 
-**P4. Android toolchain** (only to build the Android app). JDK 21 and the Android SDK
-(Android Studio, or its command-line tools) with platform 37. In the Firebase console add
-an **Android app** with the package name `com.lockin.app`, add your debug keystore's SHA-1
-to it, and save its `google-services.json` as `android/app/google-services.json`
-(gitignored). Then `npm run android:sync` copies the web build into the `android/` project.
+**P4. Android toolchain** (only to build the Android app). JDK 21, and the Android SDK
+(Android Studio, or its command-line tools) with platform 37. Set `ANDROID_HOME` to the SDK folder.
+
+For **Google login** in your own build, also add an **Android app** with the package name
+`com.lockin.app` in the Firebase console, add your signing key's SHA-1 to it, and save its
+`google-services.json` as `android/app/google-services.json` (gitignored). Without it, email login
+and use without an account work; the Google button does not.
+
+## Android: build and sign the APK
+
+Android installs only signed APKs, and an update only if it is signed with the **same key** as the
+installed app. Create a key once, keep it and its password somewhere safe, and never commit it:
+
+```bash
+keytool -genkeypair -keystore lockin-release.jks -alias lockin -keyalg RSA -keysize 4096 -validity 10950
+export LOCKIN_KEYSTORE=/full/path/lockin-release.jks LOCKIN_KEYSTORE_PASSWORD=your-password
+npm run android:apk      # release/LockIN-<version>.apk
+```
+
+The published APK is built **without** `.env.local`, so it holds no Firebase project. To publish a new
+version: raise `version` in `package.json`, build, and attach the file to a GitHub release under the name
+`LockIN.apk` (the README links to the latest one).
 
 ## `.env.local`
 
@@ -72,6 +89,7 @@ projects**.
 | `npm run dist:win` | Windows installer (`LockIN-Setup-<version>-x64.exe`) into `release/`; on Linux it uses Wine, or Docker if Wine is missing |
 | `npm run dist:desktop` | Both of the above |
 | `npm run android:sync` | Web build, copied into the Android project |
+| `npm run android:apk` | The Android release APK into `release/` (signed when the key is set, see above) |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
 | `npm run check:start-size` | Fails if the note editor, or too much else, is back in the code that loads at start |
 | `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
@@ -121,7 +139,16 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
-## What's new after 1.1.3
+## What's new in 1.2.0
+
+- **Use without an account:** everything stays on the device and nothing is sent. Settings, **Set up sync**
+  moves to an account later and offers to bring the notes along.
+- **Your own Firebase, set up in the app:** a downloaded LockIN can sync without building it from source.
+- **Android APK** to download, see the README.
+- The web app opens with no internet and can be installed from the browser.
+- Phone: icons in the bottom bar and in More, Undo and Redo above a note, and the page stays clear of the
+  notch and the gesture bar.
+- The login screen says what to fix when a Firebase project is not set up completely.
 
 - Settings → Your data → **Import** restores a LockIN export or adds Markdown and text files as
   notes. Choosing files on Android has not been tried on a phone.
@@ -220,6 +247,10 @@ edit this note" instead.
 
 ## Known limits
 
+- Without an account the device has the only copy. Uninstalling the app or clearing its data deletes it:
+  use Settings, Export my data as a backup.
+- Google login works only with the Firebase project the app was built with. With your own project, use
+  email and password.
 - Android: reminders are set while the app is open, so a change made on another device
   reaches the phone's alarms the next time LockIN opens there. The phone's battery saver can
   still delay or block them.

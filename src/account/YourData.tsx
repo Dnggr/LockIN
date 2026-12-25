@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { signOutAndClear } from '../auth/authService'
 import { auth, db } from '../firebase/app'
 import { isLocalMode } from '../firebase/mode'
+import { LAST_EXPORT_KEY } from '../local/session'
 import { EraseLocal } from '../local/LocalAccount'
 import { MoveLocalData } from '../local/MoveLocalData'
 import { usePagesStore } from '../notes/pagesStore'
@@ -27,6 +28,7 @@ const ERRORS = {
 export function YourData() {
   const [exporting, setExporting] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
+  const [lastExport, setLastExport] = useState(() => Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0)
   const [confirm, setConfirm] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<keyof typeof ERRORS | 'failed' | null>(null)
@@ -35,7 +37,9 @@ export function YourData() {
     setExporting(true)
     setExportFailed(false)
     try {
-      await saveExport(await buildExport(usePagesStore.getState().ctx()))
+      if (!(await saveExport(await buildExport(usePagesStore.getState().ctx())))) return
+      localStorage.setItem(LAST_EXPORT_KEY, String(Date.now()))
+      setLastExport(Date.now())
     } catch (err) {
       console.error('Export failed', err)
       setExportFailed(true)
@@ -89,6 +93,13 @@ export function YourData() {
       <button type="button" onClick={() => void onExport()} disabled={exporting} className={btn}>
         {exporting ? 'Preparing…' : 'Export my data'}
       </button>
+      {isLocalMode() && (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          {lastExport
+            ? `Last exported on ${new Date(lastExport).toLocaleDateString()}.`
+            : 'You have not exported yet. This device has the only copy, so an export is your backup.'}
+        </p>
+      )}
       {exportFailed && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}

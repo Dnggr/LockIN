@@ -75,7 +75,7 @@ it('android: writes base64 of a >100 KB array to the cache, then shares the retu
 it('android: a cancelled share sheet is not an error', async () => {
   platform.value = 'android'
   share.mockRejectedValueOnce(new Error('Share canceled'))
-  await expect(saveExport(new Uint8Array([1]))).resolves.toBeUndefined()
+  await expect(saveExport(new Uint8Array([1]))).resolves.toBe(false)
 })
 
 it('android: other share errors are rethrown', async () => {

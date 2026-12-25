@@ -8,6 +8,8 @@ import { flushAll, waitForLocalCommit } from '../sync/flushRegistry'
 import { deleteLocalDbs, LOCAL_DB_KEY } from './localDb'
 import { WRITES_KEY } from './writeCount'
 
+export const LAST_EXPORT_KEY = 'lockin.lastExport'
+
 /** A running timer points at a task of the data being left. */
 function forgetSession(): void {
   localStorage.removeItem('lockin.timer')
@@ -32,6 +34,7 @@ export async function forgetLocalData(): Promise<void> {
   }
   localStorage.removeItem(LOCAL_DB_KEY)
   localStorage.removeItem(WRITES_KEY)
+  localStorage.removeItem(LAST_EXPORT_KEY)
 }
 
 /** Without an account: deletes all data and goes back to the first screen. */

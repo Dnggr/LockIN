@@ -36,12 +36,13 @@ function download(bytes: Uint8Array, name: string) {
 /**
  * Hands the export to the user. On Android a blob download does nothing in the WebView,
  * so the zip is written to the app cache and the system share sheet is opened instead.
+ * False when the user closed the share sheet: nothing was saved.
  */
-export async function saveExport(bytes: Uint8Array): Promise<void> {
+export async function saveExport(bytes: Uint8Array): Promise<boolean> {
   const name = `lockin-export-${today()}.zip`
   if (getPlatform() !== 'android') {
     download(bytes, name)
-    return
+    return true
   }
   // Cache file is left in place after sharing: the receiving app may still be reading it.
   // The same-day name is overwritten on the next export.
@@ -58,7 +59,8 @@ export async function saveExport(bytes: Uint8Array): Promise<void> {
     })
   } catch (err) {
     // Closing the share sheet rejects; that is the user's choice, not a failure.
-    if (err instanceof Error && err.message === SHARE_CANCELLED) return
+    if (err instanceof Error && err.message === SHARE_CANCELLED) return false
     throw err
   }
+  return true
 }

@@ -67,9 +67,11 @@ test('without an account: history, delete forever, export and restore work', asy
   const page = await startLocal(ctx)
   await writeNote(page, 'Keep', 'version one')
   await page.goto('/#/settings')
+  await expect(page.getByText('You have not exported yet.')).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export my data' }).click()
   const zip = await (await download).path()
+  await expect(page.getByText(/^Last exported on /)).toBeVisible()
 
   await sidebar(page).getByText('Keep').click()
   await sidebar(page).getByText('Keep').click({ button: 'right' })
