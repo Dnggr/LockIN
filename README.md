@@ -3,6 +3,18 @@
 LockIN is an offline-first app for notes, tasks, calendar, health and motivation.
 Write with no internet; changes sync by themselves when you are back online.
 
+## Download for Android
+
+**[Download LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk)** (version 1.2.0, Android 8.0 or newer)
+
+1. Open the link on your phone and tap the downloaded file.
+2. Android asks once whether your browser may install apps: allow it, then go back and tap **Install**.
+3. Open LockIN and tap **Start**. No account is needed.
+
+Your notes stay on the phone. To sync them with other devices, open **Settings, Set up sync**: LockIN has no
+server of its own, so it walks you through connecting a free Firebase project that belongs to you, and brings
+your notes along. To update, install the newer APK over the old one; your notes stay.
+
 ## About
 
 - **Notes:** nested pages, autosave, links with `[[`, pinned notes, version history,
@@ -22,11 +34,12 @@ Write with no internet; changes sync by themselves when you are back online.
 - **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
   as Markdown.
 - **Import:** restores a LockIN export, or adds Markdown and text files (Obsidian, Notion) as notes.
+- **No account needed:** everything can stay on your device. You can add sync later and keep your notes.
 - **Your own sync:** your data stays in your own Firebase project and syncs across devices.
 
 ## Install
 
-Installers are not published for download. You build them from source.
+The Android app is above. The desktop installers are not published: you build them from source.
 
 ### Try it without an account (demo mode)
 
@@ -70,7 +83,8 @@ npm run emulators
 npm run dev:demo
 ```
 
-Open **http://localhost:5173**, choose **Create account**, and use any email and password.
+Open **http://localhost:5173** and choose **Use without an account**, or **Create account** with any
+email and password to try sync.
 Stop with `Ctrl+C` in both terminals.
 
 ### Use your own Firebase project
@@ -109,6 +123,14 @@ sudo apt install ./release/LockIN-<version>-amd64.deb
 
 Or run the AppImage without installing: `chmod +x release/LockIN-<version>-x86_64.AppImage`,
 then start it.
+
+### Android app
+
+Needs JDK 21 and the Android SDK (see [`docs/SETUP.md`](docs/SETUP.md), P4).
+
+```bash
+npm run android:apk   # release/LockIN-<version>.apk
+```
 
 ### Windows desktop app
 

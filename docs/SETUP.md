@@ -40,8 +40,8 @@ npm run android:apk      # release/LockIN-<version>.apk
 ```
 
 The published APK is built **without** `.env.local`, so it holds no Firebase project. To publish a new
-version: raise `version` in `package.json`, build, and attach the file to a GitHub release under the name
-`LockIN.apk` (the README links to the latest one).
+version: raise `version` in `package.json`, build, and copy the file over
+`downloads/LockIN.apk` (the README links to it), and commit it. It has not been tried on a physical phone yet.
 
 ## `.env.local`
 
