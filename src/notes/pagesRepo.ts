@@ -1,3 +1,4 @@
+import { rememberSave } from './recentSaves'
 import {
   collection,
   doc,
@@ -44,8 +45,10 @@ export function savePage(ctx: RepoCtx, id: string, patch: PagePatch): void {
   for (const [k, v] of Object.entries(patch)) if (v !== undefined) fields[k] = v
   if (typeof fields.title === 'string') fields.title = fields.title.slice(0, MAX_TITLE_LENGTH)
   const ref = pageRef(ctx, id)
-  const data = { ...fields, ...stamp() }
+  const now = Date.now()
+  const data = { ...fields, ...stamp(now) }
   ctx.run(() => setDoc(ref, data, { merge: true }))
+  rememberSave(id, fields, now)
 }
 
 function commitPatches(ctx: RepoCtx, patches: Array<[string, DocumentData]>): void {

@@ -3,6 +3,7 @@ import { db } from '../firebase/app'
 import { isOnline, syncTracker } from '../sync/index'
 import { startCollectionSync } from '../sync/collectionSync'
 import type { Page } from './pageModel'
+import { onRecentSaves, withRecentSaves } from './recentSaves'
 import { listenLocalPages, listenRemoteChanges, type RepoCtx } from './pagesRepo'
 
 export { REMOTE_RETRY_MS } from '../sync/collectionSync'
@@ -37,11 +38,18 @@ export const usePagesStore = create<PagesState>()((set, get) => ({
     const ctx = get().ctx()
     let active = true
 
+    let listed: Page[] | null = null
+    const show = () => { if (listed) set({ pages: withRecentSaves(listed), loaded: true }) }
+    const stopRecent = onRecentSaves(show)
+
     const stopSync = startCollectionSync<Page>({
       ctx,
       uid,
       collection: 'pages',
-      onItems: (pages) => set({ pages, loaded: true }),
+      onItems: (pages) => {
+        listed = pages
+        show()
+      },
       onServerSynced: () => { if (!get().serverSynced) set({ serverSynced: true }) },
       isOnline,
       notifyPending: () => syncTracker.notifyPending(),
@@ -53,6 +61,7 @@ export const usePagesStore = create<PagesState>()((set, get) => ({
       if (!active) return // already stopped (e.g. by a later start)
       active = false
       stopSync()
+      stopRecent()
       if (stopCurrent === stop) {
         stopCurrent = null
         set({ uid: null, pages: [], loaded: false, serverSynced: false })
