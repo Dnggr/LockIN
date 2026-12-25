@@ -1,3 +1,5 @@
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+
 export type Theme = 'dark' | 'light' | 'system'
 
 export const THEME_KEY = 'lockin.theme'
@@ -18,6 +20,11 @@ function paint(t: Theme) {
   document.documentElement.classList.toggle('dark', dark)
   // Native scrollbars, checkboxes and date/time pickers follow this, not the class.
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff')
+  // The clock and battery sit on the page itself: they follow LockIN's theme, not the phone's.
+  if (Capacitor.getPlatform() === 'android') {
+    void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {})
+  }
 }
 
 /** Stores the choice and applies it. */

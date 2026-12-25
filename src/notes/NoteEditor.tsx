@@ -6,6 +6,7 @@ import { useTasksStore } from '../tasks/tasksStore'
 import { MAKE_TASK } from './linkedTask'
 import { createRootPage } from './newPage'
 import { hasUnknownContent, NEWER_NOTE_NOTICE, noteExtensions } from './noteExtensions'
+import { Icon } from '../ui/icons'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
 import type { SuggestState } from './noteLink'
 import { usePagesStore } from './pagesStore'
@@ -152,6 +153,11 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
     }),
   })
 
+  const can = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({ undo: e?.can().undo() ?? false, redo: e?.can().redo() ?? false }),
+  })
+
   const canMakeTask = useEditorState({
     editor,
     selector: ({ editor: e }) => (e ? e.isFocused && e.can().makeTask() : false),
@@ -208,6 +214,21 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             }`}
           >
             {f.glyph}
+          </button>
+        ))}
+        {/* A phone keyboard has no Ctrl+Z. */}
+        {(['undo', 'redo'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-label={k === 'undo' ? 'Undo' : 'Redo'}
+            title={k === 'undo' ? 'Undo' : 'Redo'}
+            disabled={!can[k] || unreadable || readOnly}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor?.chain().focus()[k]().run()}
+            className="shrink-0 rounded px-2 py-1 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
+          >
+            <Icon name={k} className="h-4 w-4" />
           </button>
         ))}
       </div>

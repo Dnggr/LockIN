@@ -21,6 +21,7 @@ import {
   CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadWhenIdle, ReviewView, SettingsView, StatsView,
   TasksView, TemplatesView, TrashView, VersionHistoryView,
 } from './screens'
+import { Icon, type IconName } from '../ui/icons'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
 import { Toaster } from '../ui/Toaster'
 import { createShortcutHandler } from '../ui/shortcuts'
@@ -131,11 +132,25 @@ export function barTabFor(pathname: string): 'today' | 'notes' | 'tasks' | 'cale
 function BarLink({ to, tab, children }: { to: string; tab: NonNullable<ReturnType<typeof barTabFor>>; children: string }) {
   const active = barTabFor(useLocation().pathname) === tab
   return (
-    <Link to={to} aria-current={active ? 'page' : undefined} className={`flex flex-1 items-center justify-center text-sm ${active ? 'font-semibold' : 'text-neutral-500'}`}>
+    <Link to={to} aria-current={active ? 'page' : undefined} className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-semibold text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
+      <Icon name={tab} />
       {children}
     </Link>
   )
 }
+
+const MORE: [to: string, icon: IconName, label: string][] = [
+  ['/focus', 'focus', 'Focus'],
+  ['/health', 'health', 'Health'],
+  ['/motivation', 'motivation', 'Motivation'],
+  ['/review', 'review', 'Weekly review'],
+  ['/stats', 'stats', 'Stats'],
+  ['/templates', 'templates', 'Templates'],
+  ['/trash', 'trash', 'Trash'],
+  ['/settings', 'settings', 'Settings'],
+]
+
+const moreItem = (state: { isActive: boolean }) => `${navItem(state)} !flex min-h-11 items-center gap-3 !text-base`
 
 /** Phone only: what the desktop sidebar holds below the tree. */
 function More() {
@@ -143,15 +158,10 @@ function More() {
     <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
-        <JournalLink />
-        <NavLink to="/focus" className={navItem}>Focus</NavLink>
-        <NavLink to="/health" className={navItem}>Health</NavLink>
-        <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
-        <NavLink to="/review" className={navItem}>Weekly review</NavLink>
-        <NavLink to="/stats" className={navItem}>Stats</NavLink>
-        <NavLink to="/templates" className={navItem}>Templates</NavLink>
-        <NavLink to="/trash" className={navItem}>Trash</NavLink>
-        <NavLink to="/settings" className={navItem}>Settings</NavLink>
+        <Link to="/journal" className={moreItem({ isActive: false })}><Icon name="journal" />Journal</Link>
+        {MORE.map(([to, icon, label]) => (
+          <NavLink key={to} to={to} className={moreItem}><Icon name={icon} />{label}</NavLink>
+        ))}
       </nav>
       <div className="px-3">
         <Badge />
@@ -217,7 +227,7 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
   return (
-    <div className="flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="safe-area flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       {/* First tab stop. The app routes with #, so a plain anchor would navigate: focus the pane instead. */}
       <a
         href="#main"
@@ -266,7 +276,7 @@ export function AppShell() {
         <PhoneSyncNotice />
         {!isLocalMode() && <MoveLocalDataBanner />}
         <FocusBar />
-        <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-14 [scrollbar-gutter:stable] md:pb-0">
+        <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-(--bar-h) [scrollbar-gutter:stable] md:pb-0">
           <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
@@ -294,7 +304,7 @@ export function AppShell() {
 
       <nav
         aria-label="Bottom bar"
-        className="fixed inset-x-0 bottom-0 flex h-14 border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
+        className="bottom-bar fixed inset-x-0 bottom-0 flex border-t border-neutral-200 bg-white md:hidden dark:border-neutral-800 dark:bg-neutral-950"
       >
         <BarLink to="/today" tab="today">Today</BarLink>
         <BarLink to="/notes" tab="notes">Notes</BarLink>

@@ -3,6 +3,7 @@ import rules from '../../firestore.rules?raw'
 import { builtInConfig, ownConfig, parseFirebaseConfig, saveOwnConfig, type CloudConfig } from '../firebase/config'
 
 const btn = 'rounded bg-neutral-700 px-3 py-2 text-neutral-100 hover:bg-neutral-600'
+const primary = 'rounded bg-blue-600 px-3 py-2 text-white hover:bg-blue-500 disabled:opacity-50'
 
 const SAMPLE = `const firebaseConfig = {
   apiKey: "…",
@@ -71,7 +72,7 @@ export function FirebaseSetup({ onClose, reload = () => location.reload() }: { o
       </label>
       {error && <p role="alert" className="text-red-400">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onSave} disabled={!text.trim()} className={`${btn} bg-blue-600 hover:bg-blue-500 disabled:opacity-50`}>Connect</button>
+        <button type="button" onClick={onSave} disabled={!text.trim()} className={primary}>Connect</button>
         <button type="button" onClick={onClose} className={btn}>Back</button>
         {own && (
           <button type="button" onClick={() => apply(null)} className={btn}>

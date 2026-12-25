@@ -47,12 +47,13 @@ export function LoginScreen() {
   }
 
   const input = 'mt-1 w-full rounded border border-neutral-600 bg-neutral-800 px-3 py-2 text-neutral-100'
-  const btn = 'rounded bg-neutral-700 px-3 py-2 text-neutral-100 hover:bg-neutral-600 disabled:opacity-60'
-  const primary = 'bg-blue-600 hover:bg-blue-500'
+  const base = 'rounded px-3 py-2 text-neutral-100 disabled:opacity-60'
+  const btn = `${base} bg-neutral-700 hover:bg-neutral-600`
+  const primary = `${base} bg-blue-600 hover:bg-blue-500`
   const useLocal = () => void run(() => switchMode('local'))
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-neutral-950 p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-neutral-950 px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="w-full max-w-sm space-y-4 py-6">
         <header className="flex items-center gap-3">
           <img src="favicon.png" alt="" className="h-11 w-11 rounded-lg" />
@@ -79,7 +80,7 @@ export function LoginScreen() {
               {error && <p role="alert" className="text-red-400">{error}</p>}
               {info && <p role="status" className="text-green-400">{info}</p>}
               <div className="flex gap-2">
-                <button type="submit" disabled={busy} className={`${btn} flex-1 ${primary}`}>Log in</button>
+                <button type="submit" disabled={busy} className={`${primary} flex-1`}>Log in</button>
                 <button type="button" disabled={busy} className={`${btn} flex-1`} onClick={() => void run(() => signUpEmail(email, password))}>
                   Create account
                 </button>
@@ -107,7 +108,7 @@ export function LoginScreen() {
           </>
         ) : (
           <div className="space-y-3">
-            <button type="button" disabled={busy} className={`${btn} w-full ${primary}`} onClick={useLocal}>Start</button>
+            <button type="button" disabled={busy} className={`${primary} w-full`} onClick={useLocal}>Start</button>
             <p className="text-sm text-neutral-400">No account needed. Everything stays on this device, and you can add sync later.</p>
             <button type="button" className={`${btn} w-full`} onClick={() => setSetup(true)}>Set up sync between devices</button>
             {error && <p role="alert" className="text-red-400">{error}</p>}

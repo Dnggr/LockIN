@@ -13,6 +13,7 @@ import { flushAppHidden, installExitFlush } from './notes/autosaver'
 import { autosaver } from './notes/autosaverInstance'
 import { clearStashed, stashPending } from './notes/pendingNotes'
 import { usePagesStore } from './notes/pagesStore'
+import { keepAppOffline } from './offlineApp'
 import { getPlatform } from './platform'
 import { flushAll, waitForLocalCommit } from './sync'
 import './index.css'
@@ -36,6 +37,7 @@ installExitFlush(
 // Android's WebView does not reliably fire visibilitychange when the app is backgrounded; pause does.
 if (getPlatform() === 'android') void CapApp.addListener('pause', () => flushAppHidden(autosaver))
 installAndroidBack()
+keepAppOffline()
 // Electron holds the window close until pending edits are in the local Firestore queue.
 window.lockin?.onBeforeClose(async () => {
   flushAll()

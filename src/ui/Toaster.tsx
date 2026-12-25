@@ -4,7 +4,7 @@ import { dismissToast, pauseToast, resumeToast, useToastStore } from './toast'
 export function Toaster() {
   const { message, seq, action } = useToastStore()
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bar-h)+1.5rem)] z-50 flex justify-center px-4 md:bottom-6">
       {message && (
         <span
           key={seq}
