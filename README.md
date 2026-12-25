@@ -3,22 +3,35 @@
 LockIN is an offline-first app for notes, tasks, calendar, health and motivation.
 Write with no internet; changes sync by themselves when you are back online.
 
-## Download for Android
+## Download
 
-**[Download LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk)** (version 1.2.0, Android 8.0 or newer)
+Version 1.3.0. No account is needed: open LockIN and press **Start**.
 
-1. Open the link on your phone and tap the downloaded file.
-2. Android asks once whether your browser may install apps: allow it, then go back and tap **Install**.
-3. Open LockIN and tap **Start**. No account is needed.
+| | Download | Size |
+|---|---|---|
+| **Windows** 10 or newer | [LockIN-Setup.exe](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN-Setup.exe) | 103 MB |
+| **Linux** (Ubuntu, Debian, Mint) | [LockIN.deb](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.deb) | 100 MB |
+| **Android** 8.0 or newer | [LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk) | 2.6 MB |
 
-Your notes stay on the phone. To sync them with other devices, open **Settings, Set up sync**: LockIN has no
-server of its own, so it walks you through connecting a free Firebase project that belongs to you, and brings
-your notes along. To update, install the newer APK over the old one; your notes stay.
+**Windows:** run the file. It installs for you only, with no admin prompt. It is not code-signed, so Windows may say
+"Windows protected your PC": choose **More info**, then **Run anyway**.
+
+**Linux:** `sudo apt install ./LockIN.deb` in the folder you downloaded it to.
+
+**Android:** open the link on your phone and tap the downloaded file. Android asks once whether your browser may
+install apps: allow it, go back and tap **Install**.
+
+The Linux app was tested on a clean Ubuntu 24.04. The Windows app was installed and tested under Wine, not on a real
+PC, and the Android app has not been tried on a real phone yet; please report anything odd under Issues.
+
+Your notes stay on the device. To sync them with other devices, open **Settings, Set up sync**: LockIN has no server
+of its own, so it walks you through connecting a free Firebase project that belongs to you, and brings your notes
+along. To update, install the newer file over the old one; your notes stay. **Settings, About** checks for one.
 
 ## About
 
-- **Notes:** nested pages, autosave, links with `[[`, pinned notes, version history,
-  Trash, and search.
+- **Notes:** nested pages, autosave, links with `[[`, web links, pinned notes, find in note, version
+  history, Trash, and search.
 - **Tasks:** natural-language quick add (for example `Call mom tomorrow 3pm`), repeats,
   estimates with time limits, and reminders.
 - **Calendar:** month and week views; drag a task to another day to reschedule it.
@@ -33,13 +46,14 @@ your notes along. To update, install the newer APK over the old one; your notes 
   note or, starting with `t `, a task.
 - **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
   as Markdown.
+- **Backups (desktop, no account):** a copy for each of the last 7 days used, on your computer.
 - **Import:** restores a LockIN export, or adds Markdown and text files (Obsidian, Notion) as notes.
 - **No account needed:** everything can stay on your device. You can add sync later and keep your notes.
 - **Your own sync:** your data stays in your own Firebase project and syncs across devices.
 
-## Install
+## Build from source
 
-The Android app is above. The desktop installers are not published: you build them from source.
+Only needed to change LockIN, or to build in your own Firebase project with Google login.
 
 ### Try it without an account (demo mode)
 
@@ -108,7 +122,7 @@ For real daily use with sync between devices. The free Spark plan is enough.
 
 The first login on each device needs internet.
 
-**Desktop builds** also need a Google **Desktop app** OAuth client (Google Auth Platform,
+**Desktop builds** with your Firebase project also need a Google **Desktop app** OAuth client (Google Auth Platform,
 Clients). Put its values in `.env.local` as `GOOGLE_DESKTOP_CLIENT_ID` and
 `GOOGLE_DESKTOP_CLIENT_SECRET`. They are baked into the installers, so keep those private.
 
