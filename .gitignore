@@ -8,6 +8,8 @@ release
 *.local
 .env.local
 android/app/google-services.json
+*.keystore
+*.jks
 *.log
 .DS_Store
 test-results

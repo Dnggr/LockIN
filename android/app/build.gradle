@@ -12,6 +12,10 @@ def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json'))
 def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
 def appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
+// The release key is never in the repository. These come from the environment (see docs/SETUP.md, Android);
+// without them the release APK is built unsigned.
+def keystorePath = System.getenv('LOCKIN_KEYSTORE')
+
 android {
     namespace = "com.lockin.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -27,8 +31,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('LOCKIN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('LOCKIN_KEY_ALIAS') ?: 'lockin'
+                keyPassword System.getenv('LOCKIN_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
