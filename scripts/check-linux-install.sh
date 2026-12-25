@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clean-install check: installs the built .deb into a fresh Ubuntu 24.04 container under Xvfb
-# and checks the app renders the login screen. Needs Docker and `npm run dist:linux` first.
+# and checks the app starts without an account and keeps a note. Needs Docker and `npm run dist:linux` first.
 # CDP_PORT (default 9222) is the remote-debugging port; --network host shares it with the host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,7 +41,7 @@ while kill -0 "$CHECK_PID" 2>/dev/null; do
   if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || echo false)" != "true" ]; then
     kill "$CHECK_PID" 2>/dev/null || true
     wait "$CHECK_PID" 2>/dev/null || true
-    echo "FAIL: the container stopped before the app showed the login screen" >&2
+    echo "FAIL: the container stopped before the check finished" >&2
     echo "--- container log ---" >&2
     docker logs --tail 40 "$NAME" >&2 || true
     exit 1

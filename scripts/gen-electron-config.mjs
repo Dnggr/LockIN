@@ -24,7 +24,11 @@ function readEnvFile(file) {
 const fileEnv = readEnvFile(join(root, '.env.local'))
 const values = Object.fromEntries(KEYS.map((k) => [k, process.env[k] || fileEnv[k] || '']))
 const missing = KEYS.filter((k) => !values[k])
-if (missing.length) {
+// Google login needs the Firebase project the app is built with. Without one (the public download) it is hidden.
+const builtInProject = ['.env', '.env.local', '.env.production', '.env.production.local'].some(
+  (f) => readEnvFile(join(root, f)).VITE_FIREBASE_API_KEY,
+) || process.env.VITE_FIREBASE_API_KEY
+if (missing.length && builtInProject) {
   console.error(
     `gen-electron-config: missing ${missing.join(' and ')} in .env.local.\n` +
       'Create a Google OAuth client of type "Desktop app" (see docs/SETUP.md, prerequisite P3) and add both keys.',
@@ -45,4 +49,5 @@ const distElectron = join(root, 'dist-electron')
 mkdirSync(distElectron, { recursive: true })
 writeFileSync(join(distElectron, 'package.json'), '{ "type": "commonjs" }\n')
 
+if (missing.length) console.log('gen-electron-config: no Firebase project built in, so no Google login (own project: email and password)')
 console.log('gen-electron-config: wrote electron/generated/config.ts and dist-electron/package.json')

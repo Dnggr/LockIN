@@ -90,7 +90,7 @@ projects**.
 | `npm run dist:desktop` | Both of the above |
 | `npm run android:sync` | Web build, copied into the Android project |
 | `npm run android:apk` | The Android release APK into `release/` (signed when the key is set, see above) |
-| `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb and checks the login screen renders (run `dist:linux` first) |
+| `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb, starts it without an account and checks a note is kept (run `dist:linux` first) |
 | `npm run check:start-size` | Fails if the note editor, or too much else, is back in the code that loads at start |
 | `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
 | `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |

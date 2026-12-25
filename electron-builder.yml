@@ -12,6 +12,10 @@ files:
   # The tray icon, loaded at runtime from the app path.
   - build/icon.png
   - "!node_modules/**"
+# LockIN is in English only; the other 50 or so Chromium language packs only make the download bigger.
+electronLanguages:
+  - en-US
+compression: maximum
 linux:
   target:
     - AppImage
@@ -38,6 +42,8 @@ win:
   target: nsis
   artifactName: ${productName}-Setup-${version}-${arch}.${ext}
 nsis:
+  # Only auto-updates use this, and LockIN has none; without it the installer is about a tenth smaller.
+  differentialPackage: false
   # Per-user install (no admin prompt), with Start menu and desktop shortcuts.
   oneClick: true
   perMachine: false
