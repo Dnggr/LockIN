@@ -159,3 +159,8 @@ SmartScreen may say "Windows protected your PC"; choose **More info, Run anyway*
 ---
 
 Full setup details and known limits: [`docs/SETUP.md`](docs/SETUP.md).
+
+## License
+
+[MIT](LICENSE). You may use, change and share LockIN, also commercially, as long as the license text stays with it.
+The licenses of the software it is built with are in the app: **Settings, About, Show licenses**.

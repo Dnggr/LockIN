@@ -39,3 +39,19 @@ it('says when there is none, and when it could not check', async () => {
   await check()
   expect(await screen.findByText(/Could not check/)).toBeInTheDocument()
 })
+
+it('shows the licenses, and hides them again', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => 'LockIN\n\nMIT License' })))
+  render(<About />)
+  await userEvent.click(screen.getByRole('button', { name: 'Show licenses' }))
+  expect(await screen.findByLabelText('Licenses')).toHaveTextContent('MIT License')
+  await userEvent.click(screen.getByRole('button', { name: 'Hide licenses' }))
+  expect(screen.queryByLabelText('Licenses')).toBeNull()
+})
+it('does not show some other page as the licenses', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => '<!doctype html>' })))
+  render(<About />)
+  await userEvent.click(screen.getByRole('button', { name: 'Show licenses' }))
+  expect(await screen.findByLabelText('Licenses')).toHaveTextContent('could not be loaded')
+})
