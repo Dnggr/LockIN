@@ -1,5 +1,5 @@
 // Drives the packaged Linux app without an account: a note, find (Ctrl+F), copy, the daily backup, and closing to the
-// tray. Run `npm run dist:linux` first, then: npm run check:local (on a machine with no screen: xvfb-run -a npm run check:local)
+// tray. APP is another program to check, such as the Windows one. Run `npm run dist:linux` first, then: npm run check:local (on a machine with no screen: xvfb-run -a npm run check:local)
 import { _electron as electron } from 'playwright'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +9,7 @@ import { strFromU8, unzipSync } from 'fflate'
 const home = mkdtempSync(join(tmpdir(), 'lockin-local-'))
 const dir = join(home, 'data')
 const app = await electron.launch({
-  executablePath: 'release/linux-unpacked/lockin',
+  executablePath: process.env.APP ?? 'release/linux-unpacked/lockin',
   args: ['--no-sandbox', `--user-data-dir=${dir}`],
   env: { ...process.env, XDG_CONFIG_HOME: home },
 })

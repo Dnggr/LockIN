@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # No job launches Electron, so skip its binary download during npm ci.
+  # Only the Windows job launches Electron, and electron-builder fetches its own: skip the download during npm ci.
   ELECTRON_SKIP_BINARY_DOWNLOAD: 1
 
 jobs:
@@ -94,3 +94,79 @@ jobs:
       - run: npm ci
       # Unsigned: the release key is not on GitHub. This proves that the app still builds, minified.
       - run: npm run android:apk
+      # Android installs only signed files, so sign it with a throwaway key and hand it to the next job.
+      - name: Sign with a test key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testtest -alias t -keyalg RSA -validity 2 -dname CN=test
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testtest --out release/test.apk release/*-unsigned.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-apk
+          path: release/test.apk
+          retention-days: 1
+
+  android-run:
+    name: Android app on an emulator
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 10 (an old WebView) and 15.
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-apk
+          path: release
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | "$T/sdkmanager" --install emulator platform-tools "$I" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$T/avdmanager" create avd -n t -k "$I" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          "$ANDROID_HOME/platform-tools/adb" shell 'dumpsys package com.google.android.webview | grep -m1 versionName' || true
+      - run: node scripts/check-android-install.mjs release/test.apk ${{ matrix.api }}-new
+      - name: The published APK
+        if: success() || failure()
+        run: node scripts/check-android-install.mjs downloads/LockIN.apk ${{ matrix.api }}-published
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.api }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows installer
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Fast compression: this file is only installed here, never published.
+      - run: npm run build:electron && node node_modules/electron-builder/cli.js --win nsis --x64 -c.compression=store
+      - run: npm run check:windows
+      - run: npm run check:local
+        env:
+          APP: release/win-unpacked/LockIN.exe
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
