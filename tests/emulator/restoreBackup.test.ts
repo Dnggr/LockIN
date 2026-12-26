@@ -36,7 +36,7 @@ async function fill(d: Device) {
   await setDoc(at(d, 'pages', 'root'), { ...base, title: 'Root', content: link('kid'), parentId: null, order: 1, pinned: true })
   await setDoc(at(d, 'pages', 'kid'), { ...base, title: 'Kid', content: text('hello'), parentId: 'root', order: 2 })
   await setDoc(at(d, 'pages', 'old'), { ...base, title: 'Old', content: '', parentId: null, order: 3, deletedAt: 5 })
-  await setDoc(at(d, 'tasks', 't1'), { ...base, title: 'Rent', status: 'open', repeat: 'monthly', deadline: '2027-02-28', monthDays: { deadline: { day: 31, on: '2027-02-28' } } })
+  await setDoc(at(d, 'tasks', 't1'), { ...base, title: 'Rent', status: 'open', subtasks: { a: { title: 'Ask', done: true, order: 1 } }, repeat: 'monthly', deadline: '2027-02-28', monthDays: { deadline: { day: 31, on: '2027-02-28' } } })
   await setDoc(at(d, 'habits', 'h1'), { ...base, name: 'Read', days: [1, 2], checkins: { '2026-12-16': true } })
   await setDoc(at(d, 'health', '2026-12-16'), { ...base, date: '2026-12-16', water: 3 })
   await setDoc(at(d, 'hoursLogs', 'l1'), { ...base, name: 'OJT', targetHours: 10 })

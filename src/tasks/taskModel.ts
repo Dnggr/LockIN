@@ -25,9 +25,18 @@ export interface Task {
   deletedAt: number | null
   /** Set when Undo on a repeating task trashed the next occurrence it had made: hidden from Trash, and a later tick may make it again. */
   undoTrashed?: boolean
+  subtasks?: Subtasks
   /** Monthly and yearly repeats: the day of month a date had before a short month moved it earlier. */
   monthDays?: MonthDays
 }
+
+export interface Subtask { title: string; done: boolean; order: number }
+/** By id, not a list: ticking one on the phone and adding one on the PC both stay after a sync. */
+export type Subtasks = Record<string, Subtask>
+export const MAX_SUBTASKS = 100
+
+export const subtaskList = (t: Pick<Task, 'subtasks'>): (Subtask & { id: string })[] =>
+  Object.entries(t.subtasks ?? {}).map(([id, s]) => ({ id, ...s })).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
 
 /** `on` is the clamped date the wanted `day` belongs to: once that date is edited, the note no longer applies. */
 export interface MonthDay { day: number; on: DateStr }
@@ -176,6 +185,7 @@ export function nextOccurrence(t: Task, today: DateStr): { id: string; data: Omi
       status: 'open',
       completedAt: null,
       actualMin: null,
+      ...(t.subtasks ? { subtasks: Object.fromEntries(Object.entries(t.subtasks).map(([id, s]) => [id, { ...s, done: false }])) } : {}),
       pageId: null,
       // It keeps its distance to the task's day, so it follows the day through short months.
       reminderAt: t.reminderAt === null ? null : shiftReminderDays(t.reminderAt, daysBetween(from ?? today, day)),

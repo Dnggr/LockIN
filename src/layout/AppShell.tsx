@@ -208,6 +208,7 @@ export function AppShell() {
     const h = createShortcutHandler({
       go: (path) => live.current.navigate(path),
       newNote: () => live.current.newNote(),
+      newTask: () => live.current.navigate('/tasks', { state: { focusAdd: true } }),
       showHelp: () => { setHelpReturn(null); setHelpOpen(true) },
       suspended: noteFocusPending,
     })

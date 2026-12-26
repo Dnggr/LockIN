@@ -13,7 +13,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ['Ctrl', 'Click'], label: 'Open a web link in a note', group: 'General' },
   { keys: ['?'], label: 'Show keyboard shortcuts', group: 'General' },
   { keys: ['n'], label: 'New note', group: 'General' },
-  { keys: ['Esc'], label: 'Close a dialog', group: 'General' },
+  { keys: ['t'], label: 'New task', group: 'General' },
+  { keys: ['Esc'], label: 'Close a dialog or the open task', group: 'General' },
   { keys: ['g', 't'], label: 'Go to Today', group: 'Go to', go: '/today' },
   { keys: ['g', 'j'], label: "Open today's journal", group: 'Go to', go: '/journal' },
   { keys: ['g', 'n'], label: 'Go to Notes', group: 'Go to', go: '/notes' },
@@ -48,12 +49,13 @@ const dialogOpen = (doc: Document) => doc.querySelector(OPEN_DIALOG_SELECTOR) !=
 export interface ShortcutActions {
   go(path: string): void
   newNote(): void
+  newTask(): void
   showHelp(): void
   /** True while the app is about to move focus (a new note opening): keys are ignored so they are not taken as commands. */
   suspended?(): boolean
 }
 
-/** Single-key shortcuts (`?`, `n`, `g` then a letter). Call `handle` from a keydown listener. */
+/** Single-key shortcuts (`?`, `n`, `t`, `g` then a letter). Call `handle` from a keydown listener. */
 export function createShortcutHandler(actions: ShortcutActions, doc: Document = document) {
   const goKeys = new Map(SHORTCUTS.filter((s) => s.go).map((s) => [s.keys[1], s.go!]))
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -83,6 +85,9 @@ export function createShortcutHandler(actions: ShortcutActions, doc: Document = 
       else if (key === 'n') {
         e.preventDefault()
         actions.newNote()
+      } else if (key === 't') {
+        e.preventDefault()
+        actions.newTask()
       }
     },
     dispose: cancel,

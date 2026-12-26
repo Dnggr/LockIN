@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
@@ -6,10 +7,10 @@ import { reminderLabel } from '../reminders/reminderLabel'
 import { addDays, todayStr, type DateStr } from './dates'
 import { showToast } from '../ui/toast'
 import { markJustDone, unmarkJustDone } from './DoneGhost'
-import { setTaskDone, trashUndoneNext } from './tasksRepo'
+import { patchSubtask, setTaskDone, trashUndoneNext } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { repeatLabel } from './repeat'
-import { isOverdue, nextOccurrence, taskDay, type Task } from './taskModel'
+import { isOverdue, nextOccurrence, subtaskList, taskDay, type Task } from './taskModel'
 
 export const PRIORITY_NAMES = ['None', 'Low', 'Medium', 'High'] as const
 const PRIORITY_DOT = ['', 'bg-sky-500', 'bg-amber-500', 'bg-red-500']
@@ -73,22 +74,27 @@ export function NoteLink({ pageId }: { pageId: string }) {
   )
 }
 
+/** The label around the box is only a bigger place to press. */
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
+  return (
+    <label className="-m-2.5 flex shrink-0 cursor-pointer p-2.5">
+      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 cursor-pointer" />
+    </label>
+  )
+}
+
 /** `hideDay`: the heading above says it. `replaceState`: open the task in place of the current entry (an editor is already open). */
 export function TaskRow({ task, today, href, replaceState, hideDay = false }: { task: Task; today: DateStr; href: string; replaceState?: object; hideDay?: boolean }) {
   const done = task.status === 'done'
   const day = taskDay(task)
   const overdue = isOverdue(task, today)
+  const subtasks = subtaskList(task)
+  const [open, setOpen] = useState(false)
   const chip = estimateChip(task)
   const actual = done && task.actualMin !== null && task.actualMin > 0 ? `actual ${task.actualMin} min` : null
   return (
     <li aria-label={task.title} data-task-id={task.id} className="@container flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-      <input
-        type="checkbox"
-        aria-label={`Done: ${task.title}`}
-        checked={done}
-        onChange={(e) => toggleDone(task, e.target.checked)}
-        className="size-4 shrink-0"
-      />
+      <Check label={`Done: ${task.title}`} checked={done} onChange={(on) => toggleDone(task, on)} />
       {task.priority > 0 && (
         <span
           aria-label={`Priority: ${PRIORITY_NAMES[task.priority]}`}
@@ -106,6 +112,17 @@ export function TaskRow({ task, today, href, replaceState, hideDay = false }: { 
       {/* Narrow row (phone, or a half-width column): title and Start keep the first line, the meta wraps onto its own. */}
       <span className="order-last flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pl-7 empty:hidden @xl:contents">
       {task.pageId && <NoteLink pageId={task.pageId} />}
+      {subtasks.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`Subtasks: ${subtasks.filter((s) => s.done).length} of ${subtasks.length} done`}
+          onClick={() => setOpen(!open)}
+          className="-my-1 shrink-0 rounded py-1 text-xs text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
+        >
+          <span aria-hidden="true" className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}>›</span> {subtasks.filter((s) => s.done).length}/{subtasks.length} subtasks
+        </button>
+      )}
       {[chip, actual].map((text) => text && (
         <span key={text} className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
           {text}
@@ -128,6 +145,16 @@ export function TaskRow({ task, today, href, replaceState, hideDay = false }: { 
       )}
       </span>
       <StartButton task={task} />
+      {open && subtasks.length > 0 && (
+        <ul aria-label={`Subtasks of ${task.title}`} className="order-last basis-full space-y-1.5 pb-1 pl-7">
+          {subtasks.map((s) => (
+            <li key={s.id} className="flex items-start gap-2.5 text-sm">
+              <span className="mt-0.5 flex"><Check label={s.title} checked={s.done} onChange={(on) => patchSubtask(useTasksStore.getState().ctx(), task.id, s.id, { done: on })} /></span>
+              <span className={`min-w-0 break-words ${s.done ? 'text-neutral-500 line-through' : ''}`}>{s.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   )
 }

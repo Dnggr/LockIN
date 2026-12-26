@@ -86,6 +86,10 @@ describe('searchTasks', () => {
     expect(searchTasks(tasks, 'sam cafe', 5).map((h) => [h.id, h.snippet])).toEqual([['a', ''], ['b', 'about the Cafe on Main street']])
     expect(searchTasks(tasks, '  ', 5)).toEqual([])
   })
+  it('finds a task by a subtask', () => {
+    const tasks = [t('a', 'Trip', 'Cebu', { subtasks: { x: { title: 'Book the ferry', done: false, order: 1 } } })]
+    expect(searchTasks(tasks, 'ferry trip', 5).map((h) => h.snippet)).toEqual(['Book the ferry Cebu'])
+  })
   it('puts titles before notes and open before done, also when only a few are shown', () => {
     const tasks = [t('n', 'x', 'rent'), t('d', 'rent', '', { status: 'done' }), t('o', 'Rent')]
     expect(searchTasks(tasks, 'rent', 2).map((h) => h.id)).toEqual(['o', 'd'])

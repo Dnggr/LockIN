@@ -12,6 +12,7 @@ vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/tasks/tasksRepo')>()),
   createTask: vi.fn(() => 'new-task'),
   updateTask: vi.fn(),
+  patchSubtask: vi.fn(),
   setTaskDone: vi.fn(),
   trashTask: vi.fn(),
   trashUndoneNext: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
 
 import { dismissToast, useToastStore } from '../../src/ui/toast'
 import { isOnline } from '../../src/sync/index'
-import { createTask, setTaskDone, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, setTaskDone, trashUndoneNext, patchSubtask, updateTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { TasksView } from '../../src/tasks/TasksView'
@@ -550,6 +551,17 @@ describe('TasksView groups', () => {
     vi.mocked(updateTask).mockClear()
     useToastStore.getState().action!.run()
     expect(vi.mocked(updateTask).mock.calls.map((c) => c.slice(1))).toEqual([['One', { targetDate: late, deadline: addDays(today, -2) }], ['Pills', { deadline: late }]])
+  })
+  it('a row shows how many subtasks are done, and opens to tick them', async () => {
+    useTasksStore.setState({ tasks: [task('Trip', { targetDate: today, subtasks: { b: { title: 'Pack', done: false, order: 2 }, a: { title: 'Book', done: true, order: 1 } } })] })
+    show()
+    const chip = screen.getByRole('button', { name: 'Subtasks: 1 of 2 done' })
+    expect(screen.queryByRole('list', { name: 'Subtasks of Trip' })).toBeNull()
+    await userEvent.click(chip)
+    expect(within(screen.getByRole('list', { name: 'Subtasks of Trip' })).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Book', 'Pack'])
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pack' }))
+    expect(vi.mocked(patchSubtask).mock.calls[0].slice(1)).toEqual(['Trip', 'b', { done: true }])
+    expect(setTaskDone).not.toHaveBeenCalled()
   })
   it('a row says how it repeats', () => {
     useTasksStore.setState({ tasks: [task('Gym', { targetDate: today, repeat: 'on 1,3' })] })

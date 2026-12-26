@@ -8,12 +8,13 @@ import { addDays, type DateStr } from './dates'
 import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
 import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
+import { SubtaskField } from './SubtaskField'
 import { RepeatField } from './RepeatField'
 import { dayLabel, NoteLink, PRIORITY_NAMES } from './TaskRow'
-import { createTask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
+import { createTask, patchSubtask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { showToast } from '../ui/toast'
-import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, nextOccurrence, REMINDER_CLEARED, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
+import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, nextOccurrence, REMINDER_CLEARED, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Subtask, type Subtasks, type Task } from './taskModel'
 
 const CHIPS = [15, 25, 30, 45, 60, 90] as const
 const ESTIMATE_MSG = 'How long should this take? Dated tasks need an estimate.'
@@ -223,8 +224,8 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   }
 
   const ctx = () => useTasksStore.getState().ctx()
-  // A new task is a draft (R7): priority and repeat are held here until Save creates it.
-  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt })
+  // A new task is a draft (R7): priority, repeat and subtasks are held here until Save creates it.
+  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt, subtasks: {} as Subtasks })
 
   // The reminder as typed (F1). The input reports every segment while a time is typed (editing
   // 09:00 to 11:45 passes 01:00), so it is saved only on blur or Enter, and only once complete.
@@ -423,6 +424,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       // Save clicked straight from the field (no blur): a complete typed reminder counts.
       reminderAt: typedReminder !== null && typedReminder > Date.now() ? typedReminder : extra.reminderAt,
       repeat: hasDate ? extra.repeat : 'none',
+      ...(Object.keys(extra.subtasks).length > 0 ? { subtasks: extra.subtasks } : {}),
       ...draft,
     })
     navigate(`/tasks/${id}?tab=${tab}`, { replace: true, state: replaceState(canGoBack, true) })
@@ -465,6 +467,13 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
     if (isNew) setExtra((x) => ({ ...x, repeat: value }))
     else saveNow({ repeat: value })
   }
+  const onSubtask = (id: string, patch: Partial<Subtask> | null) => {
+    if (!isNew) return patchSubtask(ctx(), task.id, id, patch)
+    setExtra((x) => {
+      const { [id]: was, ...others } = x.subtasks
+      return { ...x, subtasks: patch ? { ...x.subtasks, [id]: { ...was, ...patch } as Subtask } : others }
+    })
+  }
   const after = nextOccurrence({ ...task, ...draft, repeat }, today)?.data
   const next = after ? taskDay(after) : null
   const suggested = !targetTouched && draft.targetDate !== null
@@ -472,6 +481,11 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   return (
     <aside
       aria-label="Task editor"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return
+        e.preventDefault()
+        close()
+      }}
       className="fx-panel w-full shrink-0 overflow-y-auto border-neutral-200 bg-white md:w-[26rem] md:border-l dark:border-neutral-800 dark:bg-neutral-950"
     >
       <div className="space-y-5 px-6 py-6">
@@ -497,6 +511,8 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
             }}
           />
         </Field>
+
+        <SubtaskField subtasks={isNew ? extra.subtasks : task.subtasks} onPatch={onSubtask} />
 
         <Field label="Priority" id={ids.priority}>
           <select
@@ -591,7 +607,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           )}
           <Err msg={draftError === ESTIMATE_MSG ? draftError : null} />
           {needsSplit(draft.estimateMin) && (
-            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Over 90 minutes. Consider splitting it into smaller tasks.</p>
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Over 90 minutes. Consider splitting it: add subtasks above.</p>
           )}
         </div>
 

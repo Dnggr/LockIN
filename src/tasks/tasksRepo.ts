@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   serverTimestamp,
   setDoc,
@@ -11,7 +12,7 @@ import {
 } from 'firebase/firestore'
 import { listenLocal, type RepoCtx } from '../sync/collectionSync'
 import { todayStr } from './dates'
-import { nextOccurrence, TITLE_MAX, type MonthDay, type MonthDays, type Task } from './taskModel'
+import { nextOccurrence, TITLE_MAX, type MonthDay, type MonthDays, type Subtask, type Subtasks, type Task } from './taskModel'
 import { toRepeat } from './repeat'
 
 export type { RepoCtx }
@@ -62,6 +63,13 @@ export function updateTask(ctx: RepoCtx, id: string, patch: Partial<TaskInput>):
   if (typeof fields.title === 'string') fields.title = fields.title.slice(0, TITLE_MAX)
   const ref = taskRef(ctx, id)
   const data = { ...fields, ...stamp() }
+  ctx.run(() => setDoc(ref, data, { merge: true }))
+}
+
+/** Writes only these fields of one subtask, so changes to the others on another device stay. Null removes it. */
+export function patchSubtask(ctx: RepoCtx, taskId: string, id: string, patch: Partial<Subtask> | null): void {
+  const ref = taskRef(ctx, taskId)
+  const data = { subtasks: { [id]: patch ?? deleteField() }, ...stamp() }
   ctx.run(() => setDoc(ref, data, { merge: true }))
 }
 
@@ -122,9 +130,19 @@ function toMonthDays(v: unknown): MonthDays | null {
   return d || t ? { ...(d ? { deadline: d } : {}), ...(t ? { targetDate: t } : {}) } : null
 }
 
+function toSubtasks(v: unknown): Subtasks | null {
+  const out: Subtasks = {}
+  for (const [id, s] of Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>)) {
+    // No title: removed on one device while it was ticked on another. It stays removed.
+    if (typeof s?.title === 'string') out[id] = { title: s.title, done: s.done === true, order: num(s.order) ?? 0 }
+  }
+  return Object.keys(out).length > 0 ? out : null
+}
+
 export function toTask(snap: QueryDocumentSnapshot): Task {
   const d = snap.data({ serverTimestamps: 'none' })
   const monthDays = toMonthDays(d.monthDays)
+  const subtasks = toSubtasks(d.subtasks)
   return {
     id: snap.id,
     title: typeof d.title === 'string' ? d.title : '',
@@ -147,6 +165,7 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     // The marker only means something on a trashed doc.
     ...(d.undoTrashed === true && num(d.deletedAt) !== null ? { undoTrashed: true } : {}),
     ...(monthDays ? { monthDays } : {}),
+    ...(subtasks ? { subtasks } : {}),
   }
 }
 

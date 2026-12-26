@@ -1,4 +1,4 @@
-import type { Task } from '../tasks/taskModel'
+import { subtaskList, type Task } from '../tasks/taskModel'
 import type { Page } from './pageModel'
 
 export interface SearchHit { id: string; title: string; snippet: string; titleMatch: boolean }
@@ -103,8 +103,8 @@ function snippetAt(body: Pick<Entry, 'text' | 'folded'>, foldedIndex: number): s
 
 export interface TaskHit { id: string; title: string; snippet: string; done: boolean }
 
-/** Tasks with every word in the title or the notes: by title first, open before done. The snippet is there only when the notes matched. */
-export function searchTasks(tasks: Pick<Task, 'id' | 'title' | 'notes' | 'status' | 'deletedAt'>[], query: string, limit: number): TaskHit[] {
+/** Tasks with every word in the title, the subtasks or the notes: by title first, open before done. The snippet is there only when the notes matched. */
+export function searchTasks(tasks: Pick<Task, 'id' | 'title' | 'notes' | 'status' | 'deletedAt' | 'subtasks'>[], query: string, limit: number): TaskHit[] {
   const words = fold(query).text.split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
   const ranked: Array<{ rank: number; hit: TaskHit }> = []
@@ -114,7 +114,8 @@ export function searchTasks(tasks: Pick<Task, 'id' | 'title' | 'notes' | 'status
     const missing = words.filter((w) => !title.includes(w))
     let snippet = ''
     if (missing.length > 0) {
-      const body = { text: t.notes, folded: fold(t.notes) }
+      const text = [...subtaskList(t).map((s) => s.title), t.notes].join('\n')
+      const body = { text, folded: fold(text) }
       if (!missing.every((w) => body.folded.text.includes(w))) continue
       snippet = snippetAt(body, body.folded.text.indexOf(missing[0]))
     }

@@ -11,6 +11,7 @@ vi.mock('../../src/sync/index', () => ({
 vi.mock('../../src/tasks/tasksRepo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/tasks/tasksRepo')>()),
   createTask: vi.fn(() => 'new-task'),
+  patchSubtask: vi.fn(),
   updateTask: vi.fn(),
   setTaskDone: vi.fn(),
   trashTask: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
   listenRemoteChanges: vi.fn(),
 }))
 
-import { createTask, restoreTask, trashTask, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, patchSubtask, restoreTask, trashTask, updateTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
@@ -177,7 +178,7 @@ describe('TaskEditor', () => {
     open()
     await userEvent.click(chip('Custom'))
     await userEvent.type(screen.getByLabelText('Custom minutes'), '120')
-    expect(screen.getByText('Over 90 minutes. Consider splitting it into smaller tasks.')).toBeInTheDocument()
+    expect(screen.getByText('Over 90 minutes. Consider splitting it: add subtasks above.')).toBeInTheDocument()
   })
 
   it('typing a custom estimate "120" writes once, 2 s after typing stops, with the limit at 75%', async () => {
@@ -738,5 +739,72 @@ describe('TaskEditor', () => {
       expect(screen.getByRole('button', { name: '25 min', pressed: false })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
     })
+  })
+})
+
+describe('subtasks', () => {
+  const two = { a: { title: 'Book', done: true, order: 1 }, b: { title: 'Pack', done: false, order: 2 } }
+  const calls = () => vi.mocked(patchSubtask).mock.calls.map((c) => c.slice(2))
+  const add = () => screen.getByRole('textbox', { name: 'Add a subtask' })
+
+  it('Enter adds one after the others and stays in the box; leaving the box adds what is typed', async () => {
+    open(task({ subtasks: two }))
+    await userEvent.type(add(), 'Eat{Enter}Sleep')
+    expect(add()).toHaveFocus()
+    await userEvent.tab()
+    expect(calls()).toEqual([[expect.any(String), { title: 'Eat', done: false, order: 3 }], [expect.any(String), { title: 'Sleep', done: false, order: 4 }]])
+  })
+  it('a pasted list makes one per line; one line is pasted as text', async () => {
+    open()
+    await userEvent.click(add())
+    await userEvent.paste('Eggs')
+    expect(patchSubtask).not.toHaveBeenCalled()
+    await userEvent.clear(add())
+    await userEvent.paste('Eggs\n\n  Milk\r\nRice\n')
+    expect(calls().map(([, v]) => (v as { title: string }).title)).toEqual(['Eggs', 'Milk', 'Rice'])
+  })
+  it('changes only what was changed; an emptied title keeps the old one', async () => {
+    open(task({ subtasks: two }))
+    const pack = screen.getByRole('textbox', { name: 'Subtask: Pack' })
+    await userEvent.type(pack, ' bags')
+    await userEvent.tab()
+    expect(calls()).toEqual([['b', { title: 'Pack bags' }]])
+    await userEvent.clear(pack)
+    await userEvent.tab()
+    expect(pack).toHaveValue('Pack')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done: Book' }))
+    expect(calls().slice(1)).toEqual([['a', { done: false }]])
+  })
+  it('deletes with Undo, and text being changed does not bring it back', async () => {
+    open(task({ subtasks: two }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Subtask: Pack' }), '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}')
+    act(() => useTasksStore.setState({ tasks: [task({ subtasks: { a: two.a } })] }))
+    expect(calls()).toEqual([['b', null]])
+    act(() => useToastStore.getState().action!.run())
+    expect(calls()[1]).toEqual(['b', two.b])
+  })
+  it('text in the box is kept when the app closes the page or logs out', async () => {
+    open()
+    await userEvent.type(add(), 'Eat')
+    act(() => flushAll())
+    expect(calls()).toHaveLength(1)
+    cleanup()
+    expect(calls()).toHaveLength(1)
+  })
+  it('a new task is saved with them, also the one still in the box', async () => {
+    open(task(), `/tasks/new?tab=nodate`)
+    await userEvent.type(screen.getByLabelText('Title'), 'Trip')
+    await userEvent.click(chip('30 min'))
+    await userEvent.type(add(), 'Book{Enter}Pack')
+    await userEvent.click(chip('Save'))
+    expect(patchSubtask).not.toHaveBeenCalled()
+    const { subtasks } = vi.mocked(createTask).mock.calls[0][1]
+    expect(Object.values(subtasks!)).toEqual([{ title: 'Book', done: false, order: 1 }, { title: 'Pack', done: false, order: 2 }])
+  })
+  it('Esc closes the task and keeps what was typed', async () => {
+    open(task({ subtasks: two }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Subtask: Pack' }), '!{Escape}')
+    expect(screen.getByTestId('where').textContent).toBe('/tasks?tab=nodate')
+    expect(calls()).toEqual([['b', { title: 'Pack!' }]])
   })
 })

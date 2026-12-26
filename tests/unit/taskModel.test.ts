@@ -163,6 +163,11 @@ describe('more ways to repeat', () => {
     const n = next('on 1,3', '2026-12-09', '2026-12-15', { deadline: '2026-12-10', reminderAt: at(8) })
     expect([n.targetDate, n.deadline, n.reminderAt]).toEqual(['2026-12-16', '2026-12-17', at(15)])
   })
+  it('subtasks come along, not done', () => {
+    const n = next('daily', '2026-12-15', '2026-12-15', { subtasks: { a: { title: 'Warm up', done: true, order: 1 } } })
+    expect(n.subtasks).toEqual({ a: { title: 'Warm up', done: false, order: 1 } })
+    expect(next('daily', '2026-12-15')).not.toHaveProperty('subtasks')
+  })
   it('a stored date that is not one does not hang it', () => expect(next('on 1', 'ok', '2026-12-15')).toBeTruthy())
   it('knows a repeat from anything else, and names it', () => {
     for (const bad of ['1 days', '0 weeks', '100 days', 'on ', 'on 7', 'on 1,', 'hourly', 5, null]) expect(toRepeat(bad)).toBe('none')

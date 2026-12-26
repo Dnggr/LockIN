@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { disableNetwork, doc, enableNetwork, getDoc, getDocsFromServer, collection, waitForPendingWrites } from 'firebase/firestore'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTask, listenLocalTasks, restoreTask, setTaskDone, trashTask, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
+import { createTask, listenLocalTasks, patchSubtask, restoreTask, setTaskDone, trashTask, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
 import { listenPrefs, setPrefsDoc } from '../../src/settings/prefsRepo'
-import type { Task } from '../../src/tasks/taskModel'
+import { subtaskList, type Task } from '../../src/tasks/taskModel'
 import { addDays, todayStr } from '../../src/tasks/dates'
 import { closeAllDevices, openDevice, uniqueEmail, waitFor } from './helpers'
 
@@ -173,6 +173,32 @@ describe('tasksRepo', () => {
     restoreTask(d.ctx, id)
     await d.flush()
     expect((await getDoc(taskRef(d, id))).get('deletedAt')).toBeNull()
+  })
+
+  it('subtasks changed on two offline devices all stay', { timeout: 20000 }, async () => {
+    const email = uniqueEmail('tsub')
+    const a = await openDevice(email, true)
+    const sub = (title: string, order: number) => ({ title, done: false, order })
+    const id = createTask(a.ctx, { title: 'Trip', subtasks: { one: sub('Book', 1), two: sub('Pack', 2), gone: sub('Old', 3) } })
+    await a.flush()
+    const b = await openDevice(email, false)
+    await getDocsFromServer(collection(b.db, 'users', b.uid, 'tasks'))
+    await disableNetwork(a.db)
+    await disableNetwork(b.db)
+    patchSubtask(a.ctx, id, 'one', { done: true })
+    patchSubtask(a.ctx, id, 'gone', null)
+    patchSubtask(b.ctx, id, 'one', { title: 'Book a ferry' })
+    patchSubtask(b.ctx, id, 'gone', { done: true })
+    patchSubtask(b.ctx, id, 'three', sub('Eat', 4))
+    await enableNetwork(a.db)
+    await waitForPendingWrites(a.db)
+    await enableNetwork(b.db)
+    await waitForPendingWrites(b.db)
+    await getDocsFromServer(collection(a.db, 'users', a.uid, 'tasks'))
+    const l = localTasks(a)
+    const want = JSON.stringify([['one', 'Book a ferry', true], ['two', 'Pack', false], ['three', 'Eat', false]])
+    await waitFor(() => JSON.stringify(l.state.tasks.flatMap((t) => subtaskList(t).map((s) => [s.id, s.title, s.done]))) === want, 5000, 'merged subtasks')
+    l.unsub()
   })
 
   it('local listener coerces bad fields', async () => {

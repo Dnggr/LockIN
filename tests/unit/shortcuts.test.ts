@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createShortcutHandler, isTypingTarget, SHORTCUTS } from '../../src/ui/shortcuts'
 
-const acts = () => ({ go: vi.fn(), newNote: vi.fn(), showHelp: vi.fn() })
+const acts = () => ({ go: vi.fn(), newNote: vi.fn(), newTask: vi.fn(), showHelp: vi.fn() })
 const ev = (key: string, init: Partial<KeyboardEvent> = {}, target: EventTarget = document.body) => {
   const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
   Object.defineProperty(e, 'target', { value: target })
@@ -134,4 +134,13 @@ describe('suspended', () => {
     expect(a.newNote).not.toHaveBeenCalled()
     expect(a.go).not.toHaveBeenCalled()
   })
+})
+
+it('t asks for a new task, and g then t still goes to Today', () => {
+  const a = acts(); const h = createShortcutHandler(a)
+  h.handle(ev('t'))
+  expect(a.newTask).toHaveBeenCalledTimes(1)
+  h.handle(ev('g')); h.handle(ev('t'))
+  expect(a.go).toHaveBeenCalledWith('/today')
+  expect(a.newTask).toHaveBeenCalledTimes(1)
 })
