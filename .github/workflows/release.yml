@@ -1,0 +1,178 @@
+# Builds the installers from main and puts them under Releases. Started by hand: Actions, Release, Run workflow.
+# The version is the one in package.json. Needs the secrets LOCKIN_KEYSTORE_BASE64 and LOCKIN_KEYSTORE_PASSWORD.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: Only try it. Builds and checks everything, publishes nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+jobs:
+  start:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAL: ${{ inputs.trial }}
+          HAS_KEY: ${{ secrets.LOCKIN_KEYSTORE_BASE64 != '' && secrets.LOCKIN_KEYSTORE_PASSWORD != '' }}
+        run: |
+          V=$(jq -r .version package.json)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          [ "$TRIAL" = true ] && exit 0
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Choose the branch main."
+          [ "$HAS_KEY" = true ] || fail "The secrets LOCKIN_KEYSTORE_BASE64 and LOCKIN_KEYSTORE_PASSWORD are not set."
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            fail "Version $V is released already. Raise the version in package.json first."
+          fi
+
+  linux:
+    name: Linux
+    needs: start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:electron && npx electron-builder --linux deb --publish never
+      - run: npm run check:linux
+      - run: mkdir out && cp release/LockIN-*.deb out/LockIN.deb
+      - uses: actions/upload-artifact@v7
+        with: { name: release-linux, path: out/, retention-days: 3, if-no-files-found: error }
+
+  windows:
+    name: Windows
+    needs: start
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:electron && node node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+      - name: The published installer, to update from
+        run: bash scripts/get-published.sh LockIN-Setup.exe
+      - run: npm run check:windows
+      - run: mkdir out && cp release/LockIN-Setup-*.exe out/LockIN-Setup.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: release-windows, path: out/, retention-days: 3, if-no-files-found: error }
+
+  android:
+    name: Android
+    needs: start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: npm ci
+      # Unsigned first, so that the key is not there while other people's code runs.
+      - run: npm run android:apk
+      - name: Sign
+        env:
+          TRIAL: ${{ inputs.trial }}
+          KEYSTORE: ${{ secrets.LOCKIN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LOCKIN_KEYSTORE_PASSWORD }}
+          # Android refuses an update that another key signed.
+          CERT: 95c505cb8629679cfd4c0fc11c5c94f9f3e8a663a6c88de55dc595d8185656ef
+        run: |
+          mkdir out
+          K="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$K"' EXIT
+          SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          if [ -n "$KEYSTORE" ]; then
+            printf %s "$KEYSTORE" | base64 -di > "$K"
+          elif [ "$TRIAL" = true ]; then
+            echo "::warning::No release key: signed with a throwaway one."
+            export KEYSTORE_PASSWORD=testtest; CERT=
+            keytool -genkeypair -keystore "$K" -storepass "$KEYSTORE_PASSWORD" -alias t -keyalg RSA -validity 2 -dname CN=test
+          fi
+          "$SIGNER" sign --ks "$K" --ks-pass env:KEYSTORE_PASSWORD --out out/LockIN.apk release/LockIN-*-unsigned.apk
+          rm -f out/*.idsig
+          GOT=$("$SIGNER" verify --print-certs out/LockIN.apk | grep -m1 'SHA-256' | awk '{print $NF}')
+          echo "Signed by $GOT"
+          [ -z "$CERT" ] || [ "$GOT" = "$CERT" ] || { echo "::error::This is not the key LockIN was signed with before."; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with: { name: release-android, path: out/, retention-days: 3, if-no-files-found: error }
+
+  publish:
+    name: Publish
+    needs: [start, linux, windows, android]
+    if: ${{ !inputs.trial }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ needs.start.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /docs/SETUP.md
+            /downloads/version.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with: { pattern: release-*, path: files, merge-multiple: true }
+      - run: |
+          awk -v h="## What's new in $V" '$0 == h { on = 1; next } on && /^## / { exit } on' docs/SETUP.md > notes.md
+          (cd files && sha256sum LockIN-Setup.exe LockIN.deb LockIN.apk) | tee sums.txt
+          { echo; echo "SHA-256:"; echo '```'; cat sums.txt; echo '```'; } >> notes.md
+          gh release create "v$V" files/LockIN-Setup.exe files/LockIN.deb files/LockIN.apk \
+            --target "$GITHUB_SHA" --title "LockIN $V" --notes-file notes.md --latest
+      # Last: from here on, "Check for updates" in the app says that this version is out.
+      - run: |
+          [ "$(jq -r .version downloads/version.json)" = "$V" ] && exit 0
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/downloads/version.json" -f branch=main \
+            -f message="release: $V" -f sha="$(git rev-parse HEAD:downloads/version.json)" \
+            -f content="$(printf '{"version": "%s"}\n' "$V" | base64 -w0)" --jq .commit.sha

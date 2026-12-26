@@ -45,14 +45,18 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise `version` in `package.json`.
-2. Build: `npm run android:apk` (with the key set, see above) and `npm run dist:desktop`.
-3. Check the desktop app: `npm run check:local`, and `npm run check:linux` for a clean install.
-4. Copy the files from `release/` over the ones in `downloads/`, set the version in `downloads/version.json`
-   (that is what **Check for updates** reads) and in the README, and commit.
+1. Raise the version: `npm version 1.6.0 --no-git-tag-version`. Describe it here under "What's new in 1.6.0": that text
+   goes on the release page. Push to `main`.
+2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
+   Releases, and then sets `downloads/version.json`, which is what **Check for updates** in the app reads. Tick
+   "Only try it" to build and check without publishing.
 
-GitHub takes no file over 100 MB, and every version committed stays in the history: about 200 MB each time. A GitHub
-release has neither limit, so from the next version on it is the better home; then point the README's links at it.
+It needs two secrets, once (**Settings**, **Secrets and variables**, **Actions**, **New repository secret**):
+
+- `LOCKIN_KEYSTORE_BASE64`: the key file as text, from `base64 -w0 lockin-release.jks`
+- `LOCKIN_KEYSTORE_PASSWORD`: its password
+
+It refuses to publish an APK signed with any other key than before, because phones would refuse the update.
 
 ## `.env.local`
 
