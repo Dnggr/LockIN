@@ -239,3 +239,37 @@ describe('deleteForever', () => {
     expect(await exists(d, ['tasks', 'live'])).toBe(true)
   })
 })
+
+describe('pictures of a deleted note', () => {
+  const note = (...ids: string[]) => ({ content: JSON.stringify({ type: 'doc', content: ids.map((imageId) => ({ type: 'noteImage', attrs: { imageId } })) }) })
+  const images = async (d: Device) => (await getDocs(collection(d.db, 'users', d.uid, 'images'))).docs.map((x) => x.id).sort()
+
+  it('go with it, except those another note or a template shows', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-images'), true)
+    for (const id of ['only', 'history', 'shared', 'trashed', 'template', 'unrelated']) await setDoc(doc(d.db, 'users', d.uid, 'images', id), { data: 'x' })
+    await seed(d, 'pages', 'old', ago(31), note('only', 'shared', 'trashed', 'template'))
+    await setDoc(doc(d.db, 'users', d.uid, 'pages', 'old', 'versions', 'v'), { ...note('history'), savedAt: 1 })
+    await seed(d, 'pages', 'live', null, note('shared', 'unrelated'))
+    await seed(d, 'pages', 'recent', ago(3), note('trashed'))
+    await seed(d, 'templates', 't', null, note('template'))
+
+    await purgeExpired(d.ctx, NOW)
+
+    expect(await exists(d, ['pages', 'old'])).toBe(false)
+    expect(await images(d)).toEqual(['shared', 'template', 'trashed', 'unrelated'])
+    // Not in Trash for good: the live note keeps what it shows.
+    await deleteForever(d.ctx, 'pages', 'recent')
+    expect(await images(d)).toEqual(['shared', 'template', 'unrelated'])
+    await deleteForever(d.ctx, 'pages', 'live')
+    expect(await images(d)).toEqual(['shared', 'template', 'unrelated'])
+  })
+
+  it('go when a page is deleted together with the page under it that shows the same one', { timeout: 30000 }, async () => {
+    const d = await openDevice(uniqueEmail('purge-images-two'), true)
+    await setDoc(doc(d.db, 'users', d.uid, 'images', 'both'), { data: 'x' })
+    await seed(d, 'pages', 'root', ago(2), { parentId: null, ...note('both') })
+    await seed(d, 'pages', 'child', ago(2), { parentId: 'root', ...note('both') })
+    await deleteForever(d.ctx, 'pages', 'root')
+    expect(await images(d)).toEqual([])
+  })
+})

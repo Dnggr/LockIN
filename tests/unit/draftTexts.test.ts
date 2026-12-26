@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blanks, EMAIL_DRAFTS, fill } from '../../src/templates/emailDrafts'
+import { blanks, EMAIL_DRAFTS, fill } from '../../src/templates/draftTexts'
 
 describe('email blanks', () => {
   it('finds distinct names in order and fills a repeated blank everywhere', () => {

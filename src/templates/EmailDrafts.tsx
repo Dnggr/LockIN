@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { blanks, EMAIL_DRAFTS, fill } from './emailDrafts'
+import { blanks, EMAIL_DRAFTS, fill } from './draftTexts'
 
 const field = 'w-full rounded border border-neutral-300 bg-transparent px-2 py-1 text-sm dark:border-neutral-700'
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'
