@@ -38,7 +38,8 @@ try {
 
   await win.getByRole('button', { name: 'Copy', exact: true }).click()
   await win.getByText('Note copied').waitFor()
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  // Windows gives clipboard text its own line endings.
+  const copied = (await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, '\n')
   if (copied !== '# Shopping\n\nBuy rice and more RICE\n') fail(`copied: ${JSON.stringify(copied)}`)
 
   // The first copy is written half a minute after the start.
