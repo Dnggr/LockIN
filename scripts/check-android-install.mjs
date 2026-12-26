@@ -33,11 +33,11 @@ function screen() {
     return { names: [get('text'), get('content-desc'), get('hint')], cls: get('class'), x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2), seen: x2 > x1 && y2 > y1 }
   })
 }
-async function find(name, ms = 60_000) {
+async function find(name, cls = '', ms = 60_000) {
   let last = []
   for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) {
     last = screen()
-    const hit = last.find((n) => n.seen && n.names.some((t) => (typeof name === 'string' ? t === name : name.test(t))))
+    const hit = last.find((n) => n.seen && n.cls.endsWith(cls) && n.names.some((t) => (typeof name === 'string' ? t === name : name.test(t))))
     if (hit) return hit
   }
   shot('failed')
@@ -82,7 +82,7 @@ if (mode === 'share') {
   shell('am', 'force-stop', PKG)
   text('SharedWhileClosed https://example.com/a?b=1&c=2')
   await find('SharedWhileClosed')
-  await find('https://example.com/a?b=1&c=2')
+  await find(/^SharedWhileClosed https:\/\/example\.com\/a\?b=1&(amp;)?c=2/)
   shot('shared-closed')
   text('SharedWhileOpen')
   await find('SharedWhileOpen')
@@ -97,7 +97,8 @@ if (mode === 'share') {
   // As data too, because the permission to read goes with that.
   send(`-a android.intent.action.SEND -d ${media}/${id} -t image/png --eu android.intent.extra.STREAM ${media}/${id} --grant-read-uri-permission`)
   await find('Shared picture')
-  await find('Picture')
+  // The picture itself: the button of the same name is another class.
+  await find('Picture', '.Image')
   await sleep(4000)
   shot('shared-picture')
 
