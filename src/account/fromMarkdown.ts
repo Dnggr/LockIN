@@ -6,6 +6,9 @@ import { contentBytes, MAX_TITLE_LENGTH, NOTE_LIMIT_BYTES } from '../notes/pageM
 import type { ImportedNote, TextFile } from './importTypes'
 
 type LinkTo = (title: string) => string | null
+/** The picture file an address in the note means, or null. */
+type PictureAt = (address: string) => string | null
+const NO_PICTURES: PictureAt = () => null
 type Mark = { type: string; attrs?: { href: string } }
 type Node = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: Mark[]; content?: Node[] }
 
@@ -23,6 +26,8 @@ function finish(content: Node[]): string {
 }
 
 const paragraph = (content: Node[]): Node => (content.length ? { type: 'paragraph', content } : { type: 'paragraph' })
+/** Among text for now: `lift` gives it its own line, as a note has it. */
+const pictureNode = (imageId: string, alt: string): Node => ({ type: 'noteImage', attrs: { imageId, alt: alt.trim() || null } })
 const textNode = (text: string, marks: Mark[] = []): Node[] =>
   text === '' ? [] : [marks.length ? { type: 'text', text, marks } : { type: 'text', text }]
 
@@ -53,6 +58,7 @@ const HELD = /(!?)\uE000(\d+)\uE001/g
 interface Ctx {
   held: string[]
   linkTo: LinkTo
+  pictureAt: PictureAt
 }
 
 /** Puts the original text back, for places that are not running text (code, HTML, addresses). */
@@ -78,6 +84,12 @@ function withLinks(s: string, marks: Mark[], ctx: Ctx, read: (part: string) => s
     text += read(s.slice(at, m.index))
     at = m.index + m[0].length
     const original = ctx.held[Number(m[2])]
+    const picture = m[1] && original.startsWith('[[') ? ctx.pictureAt(original.slice(2, -2).split('|')[0]) : null
+    if (picture !== null) {
+      out.push(...textNode(text, marks), pictureNode(picture, ''))
+      text = ''
+      continue
+    }
     const id = original.startsWith('[[') ? target(original, ctx.linkTo) : null
     if (id === null) {
       text += m[1] + original
@@ -143,6 +155,11 @@ function inline(tokens: Token[], marks: Mark[], ctx: Ctx, depth: number): Node[]
       case 'image': {
         const image = t as Tokens.Image
         const href = restore(decode(image.href), ctx)
+        const picture = ctx.pictureAt(href)
+        if (picture !== null) {
+          out.push(pictureNode(picture, restore(decode(image.text), ctx)))
+          break
+        }
         // Inside a link, that link stays; the picture's own address is not kept.
         const web = /^https?:/i.test(href) && !marks.some((m) => m.type === 'link')
         const inner = web ? addMark(marks, { type: 'link', attrs: { href } }) : marks
@@ -209,6 +226,38 @@ function trimText(nodes: Node[], i: number, space: RegExp) {
   if (n?.type === 'text' && !n.marks) nodes[i] = { ...n, text: n.text!.replace(space, '') }
 }
 
+const isBlank = (n: Node) => n.type === 'hardBreak' || (n.type === 'text' && n.text!.trim() === '')
+
+/** A paragraph as blocks: the text before, between and after its pictures, and each picture on a line of its own. */
+function lift(content: Node[]): Node[] {
+  if (!content.some((n) => n.type === 'noteImage')) return [paragraph(content)]
+  const out: Node[] = []
+  let part: Node[] = []
+  const flush = () => {
+    while (part.length && isBlank(part[0])) part.shift()
+    while (part.length && isBlank(part[part.length - 1])) part.pop()
+    trimText(part, 0, /^[ \t]+/)
+    trimText(part, part.length - 1, /[ \t]+$/)
+    if (part.length) out.push(paragraph(part))
+    part = []
+  }
+  for (const n of content) {
+    if (n.type !== 'noteImage') {
+      part.push(n)
+      continue
+    }
+    flush()
+    out.push(n)
+  }
+  flush()
+  return out
+}
+
+/** Text that has to stay in one piece (a heading, a table row), and the pictures in it, which go under it. */
+function apart(content: Node[]): [text: Node[], pictures: Node[]] {
+  return [content.filter((n) => n.type !== 'noteImage'), content.filter((n) => n.type === 'noteImage')]
+}
+
 function blocks(tokens: Token[], ctx: Ctx, depth: number): Node[] {
   if (depth > MAX_DEPTH) throw new RangeError('too deep')
   const out: Node[] = []
@@ -220,7 +269,7 @@ function blocks(tokens: Token[], ctx: Ctx, depth: number): Node[] {
     // Spaces at either end are Markdown's, not the note's (one is left over after a tight checkbox).
     trimText(content, 0, /^[ \t]+/)
     trimText(content, content.length - 1, /[ \t]+$/)
-    out.push(paragraph(content.filter((n) => n.text !== '')))
+    out.push(...lift(content.filter((n) => n.text !== '')))
     loose = []
   }
   for (const t of tokens) {
@@ -239,8 +288,9 @@ function blocks(tokens: Token[], ctx: Ctx, depth: number): Node[] {
         break
       case 'heading': {
         const heading = t as Tokens.Heading
-        const content = inline(heading.tokens, [], ctx, depth)
-        out.push({ type: 'heading', attrs: { level: heading.depth }, ...(content.length ? { content } : {}) })
+        const [content, pictures] = apart(inline(heading.tokens, [], ctx, depth))
+        if (content.length || !pictures.length) out.push({ type: 'heading', attrs: { level: heading.depth }, ...(content.length ? { content } : {}) })
+        out.push(...pictures)
         break
       }
       case 'list':
@@ -267,8 +317,8 @@ function blocks(tokens: Token[], ctx: Ctx, depth: number): Node[] {
       case 'table': {
         const table = t as Tokens.Table
         for (const row of [table.header, ...table.rows]) {
-          const content = row.flatMap((cell, i) => [...textNode(i ? ' | ' : ''), ...inline(cell.tokens, [], ctx, depth)])
-          out.push(paragraph(content))
+          const [content, pictures] = apart(row.flatMap((cell, i) => [...textNode(i ? ' | ' : ''), ...inline(cell.tokens, [], ctx, depth)]))
+          out.push(paragraph(content), ...pictures)
         }
         break
       }
@@ -291,10 +341,10 @@ function splitFrontMatter(source: string): { meta: string; body: string } {
   return m ? { meta: m[1] ?? '', body: source.slice(m[0].length) } : { meta: '', body: source }
 }
 
-function stash(source: string, linkTo: LinkTo): { text: string; ctx: Ctx } {
+function stash(source: string, linkTo: LinkTo, pictureAt = NO_PICTURES): { text: string; ctx: Ctx } {
   const held: string[] = []
   const text = source.replace(STASH, (found) => `\uE000${held.push(found) - 1}\uE001`)
-  return { text, ctx: { held, linkTo } }
+  return { text, ctx: { held, linkTo, pictureAt } }
 }
 
 /** One paragraph per line, `[[…]]` still a link. No recursion, so it works for any input. */
@@ -308,9 +358,9 @@ function plainDoc(source: string, linkTo: LinkTo): string {
   )
 }
 
-function bodyToDoc(body: string, linkTo: LinkTo): string {
+function bodyToDoc(body: string, linkTo: LinkTo, pictureAt = NO_PICTURES): string {
   try {
-    const { text, ctx } = stash(body, linkTo)
+    const { text, ctx } = stash(body, linkTo, pictureAt)
     return finish(blocks(marked.lexer(text, { gfm: true, breaks: false }), ctx, 0))
   } catch {
     // Nesting deep enough to overflow, or a shape the schema refuses: keep the words.
@@ -319,8 +369,8 @@ function bodyToDoc(body: string, linkTo: LinkTo): string {
 }
 
 /** Markdown to a TipTap doc JSON string. `linkTo` gives the page id for a `[[Title]]`, or null to keep the text. */
-export function fromMarkdown(md: string, linkTo: LinkTo = () => null): string {
-  return bodyToDoc(splitFrontMatter(clean(md)).body, linkTo)
+export function fromMarkdown(md: string, linkTo: LinkTo = () => null, pictureAt?: PictureAt): string {
+  return bodyToDoc(splitFrontMatter(clean(md)).body, linkTo, pictureAt)
 }
 
 // ---- files to notes ----
@@ -398,8 +448,43 @@ function dropTitleHeading(content: string, title: string): string {
   return finish(doc.content.slice(1))
 }
 
+/** Finds pictures by path from the note's folder, then from the top, then by file name alone, as Obsidian does. */
+function pictureFinder(paths: Iterable<string>): (from: string, address: string) => string | null {
+  const byPath = new Map<string, string>()
+  const byFile = new Map<string, string>()
+  const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+  for (const path of paths) {
+    const key = path.toLowerCase()
+    if (!byPath.has(key)) byPath.set(key, path)
+    if (!byFile.has(fileName(key))) byFile.set(fileName(key), path)
+  }
+  const resolve = (path: string) => {
+    const out: string[] = []
+    for (const part of path.split('/')) {
+      if (part === '..') out.pop()
+      else if (part !== '' && part !== '.') out.push(part)
+    }
+    return out.join('/').toLowerCase()
+  }
+  return (from, address) => {
+    if (byPath.size === 0 || /^[a-z][a-z0-9+.-]+:/i.test(address)) return null
+    const tries = [address]
+    try {
+      tries.push(decodeURIComponent(address), decodeURIComponent(address.replace(/[?#].*$/, '')))
+    } catch { /* a % that is only a % */ }
+    const folder = from.slice(0, from.lastIndexOf('/') + 1)
+    for (const t of tries.map((s) => s.trim().replace(/\\/g, '/'))) {
+      const found = byPath.get(resolve(folder + t)) ?? byPath.get(resolve(t)) ?? byFile.get(fileName(resolve(t)))
+      if (found !== undefined) return found
+    }
+    return null
+  }
+}
+
 interface Source {
   key: string
+  /** Of the file, for pictures given relative to it. */
+  path: string
   parent: Source | null
   title: string
   stem: string
@@ -418,8 +503,10 @@ export async function notesFromFiles(
   files: TextFile[],
   existing: (title: string) => string | null,
   onProgress?: (done: number, total: number) => void,
+  pictures: Iterable<string> = [],
 ): Promise<{ notes: ImportedNote[]; failed: number }> {
   const sources: Source[] = []
+  const findPicture = pictureFinder(pictures)
   const failed = new Set<Source>()
   let unreadable = 0
 
@@ -440,7 +527,7 @@ export async function notesFromFiles(
         const { meta, body } = plain ? { meta: '', body: text } : splitFrontMatter(text)
         const title = (metaTitle(meta) || withoutId(entry.raw)).slice(0, MAX_TITLE_LENGTH).trim() || 'Untitled'
         // The key holds a `:`, which no stored page id does.
-        source = { key: `import:${sources.length + 1}`, parent, title, stem: entry.raw, body, plain }
+        source = { key: `import:${sources.length + 1}`, path: entry.file?.path ?? '', parent, title, stem: entry.raw, body, plain }
         sources.push(source)
       } catch {
         unreadable++
@@ -483,7 +570,7 @@ export async function notesFromFiles(
     try {
       // Far over the limit whatever it converts to: do not spend time parsing it.
       if (source.body.length > NOTE_LIMIT_BYTES * 4) throw new RangeError('too large')
-      let content = source.plain ? plainDoc(source.body, linkTo) : bodyToDoc(source.body, linkTo)
+      let content = source.plain ? plainDoc(source.body, linkTo) : bodyToDoc(source.body, linkTo, (address) => findPicture(source.path, address))
       if (!source.plain) content = dropTitleHeading(content, source.title)
       if (contentBytes(content) > NOTE_LIMIT_BYTES) throw new RangeError('too large')
       results.set(source, content)

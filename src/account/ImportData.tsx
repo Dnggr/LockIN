@@ -54,10 +54,11 @@ function restoreSummary({ added, existing, inTrash, failed }: RestoreResult): st
   return lines.join(' ')
 }
 
-function markdownSummary({ added, failed }: MarkdownResult): string {
+function markdownSummary({ added, failed, picturesFailed }: MarkdownResult): string {
   const lines = []
   if (added) lines.push(`Added ${plural(added, 'note')}.`)
   if (failed) lines.push(`${failed} could not be added.`)
+  if (picturesFailed) lines.push(`${plural(picturesFailed, 'picture')} could not be read.`)
   return lines.join(' ') || 'No notes were added.'
 }
 
@@ -134,7 +135,7 @@ export function ImportData() {
         setDone({ kind: 'backup', result })
       } else {
         const { importMarkdown } = await import('./importNotes')
-        const result = await importMarkdown(usePagesStore.getState().ctx(), chosen.files, (n, total) => setProgress({ done: n, total }))
+        const result = await importMarkdown(usePagesStore.getState().ctx(), chosen.files, (n, total) => setProgress({ done: n, total }), chosen.pictures)
         setDone({ kind: 'markdown', result })
       }
       setFound(null)
@@ -158,7 +159,7 @@ export function ImportData() {
         type="file"
         multiple
         // Android's picker hides .md files when given extensions it does not know.
-        accept={getPlatform() === 'android' ? undefined : '.zip,.json,.md,.markdown,.txt'}
+        accept={getPlatform() === 'android' ? undefined : '.zip,.json,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp,.gif'}
         aria-label="Files to import"
         tabIndex={-1}
         hidden
@@ -183,6 +184,7 @@ export function ImportData() {
                 ? 'It is added as a new note.'
                 : `They are added as new notes under “Imported ${todayStr()}”.`}
           </p>
+          {found.kind === 'markdown' && found.pictures.size > 0 && <p className={muted}>{one ? 'The pictures it shows are' : 'The pictures they show are'} added too.</p>}
           {found.skipped > 0 && <p className={muted}>{leftOut(found)}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onConfirm(found)} disabled={busy !== null} className={btn}>

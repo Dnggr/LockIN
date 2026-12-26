@@ -3,13 +3,17 @@
 /** A text file to import. `path` uses `/`, e.g. `Travel/Cebu.md`. */
 export interface TextFile { path: string; text: string }
 
+/** Picture files by path, unchanged and not yet known to be readable. */
+export type Pictures = ReadonlyMap<string, Uint8Array>
+
 /** A note made from a Markdown file, before it is written. Parents come before their children. */
 export interface ImportedNote {
   /** Unique within one import. */
   key: string
   parentKey: string | null
   title: string
-  /** TipTap JSON string. A `noteLink` to another imported note holds that note's `key` as its `pageId`. */
+  /** TipTap JSON string. A `noteLink` to another imported note holds that note's `key` as its `pageId`, and a
+   *  `noteImage` the path of its picture as its `imageId`. */
   content: string
 }
 
@@ -19,7 +23,8 @@ export type BackupData = Record<string, Array<Record<string, unknown> & { id: st
 /** What the chosen files hold. Nothing is written yet. */
 export type Found =
   | { kind: 'backup'; data: BackupData; counts: { notes: number; tasks: number; other: number }; skipped: number }
-  | { kind: 'markdown'; files: TextFile[]; skipped: number }
+  /** `pictures`: every picture that came along, by path. Only those a note shows are added. */
+  | { kind: 'markdown'; files: TextFile[]; pictures: Pictures; skipped: number }
 
 export type ImportErrorCode = 'unreadable' | 'too-large' | 'empty' | 'offline'
 export class ImportError extends Error {
@@ -42,4 +47,4 @@ export interface RestoreResult {
   failed: number
 }
 
-export interface MarkdownResult { added: number; failed: number; /** The note to open: the single note, or the "Imported" note. */ openId: string | null }
+export interface MarkdownResult { added: number; failed: number; /** Pictures that could not be read; their name stands in the note. */ picturesFailed: number; /** The note to open: the single note, or the "Imported" note. */ openId: string | null }

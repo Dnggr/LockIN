@@ -359,3 +359,30 @@ describe('real-world samples', () => {
     expect(r.body('Packing')).toBe('ol:1(li(p("Socks")))')
   })
 })
+
+describe('pictures that came along', () => {
+  const at = (address: string) => (address.endsWith('.png') ? address : null)
+  const pics = (s: string) =>
+    (checked(fromMarkdown(s, linkTo, at)).content ?? []).map((n) => (n.type === 'noteImage' ? `pic:${n.attrs?.imageId}${n.attrs?.alt ? `=${n.attrs.alt}` : ''}` : view(n))).join(' ')
+  it.each([
+    ['on its own', '![a *map*](m.png)', 'pic:m.png=a *map*'],
+    ['between text', 'see ![](m.png) and\n![[n.png|300]] end', 'p("see") pic:m.png p("and") pic:n.png p("end")'],
+    ['in a heading, under it', '# Day ![](m.png)', 'h:1("Day ") pic:m.png'],
+    ['a heading that is only a picture', '# ![](m.png)', 'pic:m.png'],
+    ['in a table, under its row', '| a | b |\n|---|---|\n| ![](m.png) | c |', 'p("a | b") p(" | c") pic:m.png'],
+    ['one that did not come along', '![gone](m.gif) ![[n.gif]]', 'p("gone ![[n.gif]]")'],
+    ['on the web', '![w](https://x.test/m.gif)', 'p("w"<link=https://x.test/m.gif>)'],
+    ['inside code', '`![[m.png]]`', 'p("![[m.png]]"<code>)'],
+  ])('%s', (_name, source, expected) => expect(pics(source)).toBe(expected))
+  it('in lists and quotes', () => {
+    for (const s of ['- ![](m.png)', '- [ ] a ![](m.png)', '> ![](m.png)', '1. a\n   ![](m.png)']) expect(fromMarkdown(s, linkTo, at)).toContain('"imageId":"m.png"')
+  })
+
+  it('are found from the folder of the note, from the top, or by name', async () => {
+    const paths = ['Vault/Trip/img/my map.png', 'Vault/files/Scan.PNG', 'Vault/a%20b.png']
+    const text = ['![](img/my%20map.png)', '![](../files/scan.png)', '![](/Vault/files/Scan.PNG)', '![[scan.png]]', '![](..\\files\\Scan.PNG)', '![](../a%20b.png)', '![](https://x.test/scan.png)', '![](nope.png)'].join('\n\n')
+    const { notes } = await notesFromFiles([{ path: 'Vault/Trip/Day.md', text }], () => null, undefined, paths)
+    const found = [...notes.at(-1)!.content.matchAll(/"imageId":"([^"]+)"/g)].map((m) => m[1])
+    expect(found).toEqual([paths[0], paths[1], paths[1], paths[1], paths[1], paths[2]])
+  })
+})

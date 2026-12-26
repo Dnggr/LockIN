@@ -57,6 +57,6 @@ describe('reading a backup', () => {
   })
   it('does not take pictures of other apps for text', async () => {
     const found = await readImport([file('notes.zip', { 'a.md': strToU8('hi'), 'images/x.png': BYTES })])
-    expect(found).toMatchObject({ kind: 'markdown', files: [{ path: 'a.md' }], skipped: 1 })
+    expect(found).toMatchObject({ kind: 'markdown', files: [{ path: 'a.md' }], pictures: new Map([['images/x.png', BYTES]]), skipped: 0 })
   })
 })
