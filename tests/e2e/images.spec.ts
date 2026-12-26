@@ -112,3 +112,40 @@ test('a picture reaches another device, and stays there offline', async ({ brows
   await b.getByLabel('Sidebar').getByText('Shared').click()
   expect(await width(b)).toBe(1600)
 })
+
+test('a picture taken out of a note can be removed for good a month later, the others stay', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  const page = await ctx.newPage()
+  await page.goto('/')
+  await newPage(page)
+  await title(page).fill('Two')
+  const buffer = await png(page)
+  await page.getByLabel('Choose pictures').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer }])
+  await expect(picture(page)).toHaveCount(1)
+  // Undone before it was ever saved in the history.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(picture(page)).toHaveCount(0)
+  await page.getByLabel('Choose pictures').setInputFiles([{ name: 'b.png', mimeType: 'image/png', buffer }])
+  await expect(picture(page)).toHaveCount(1)
+  await page.waitForTimeout(2500) // autosave
+
+  const find = page.getByRole('button', { name: 'Find unused pictures' })
+  await page.goto('/#/settings')
+  await find.click()
+  await expect(page.getByText('There are no unused pictures.')).toBeVisible()
+
+  await page.clock.setFixedTime(Date.now() + 31 * 86_400_000)
+  await find.click()
+  await expect(page.getByRole('heading', { name: /^Remove 1 picture \(/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByText('Removed 1 picture.')).toBeVisible()
+  await find.click()
+  await expect(page.getByText('There are no unused pictures.')).toBeVisible()
+
+  await page.reload()
+  await page.getByLabel('Sidebar').getByText('Two', { exact: true }).click()
+  await expect(picture(page)).toHaveCount(1)
+  expect(await width(page)).toBe(1600)
+  await ctx.close()
+})

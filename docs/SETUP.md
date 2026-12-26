@@ -157,6 +157,12 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
+## What's new in 1.6.0 (not released yet)
+
+- **Settings, Your data, Find unused pictures:** removes pictures you took out of your notes. It keeps what a note,
+  the Trash, a template or the version history still shows, and everything newer than 30 days, and asks first.
+- **Fixed: Undo did nothing for the first picture in a new note,** and an empty line was left above it.
+
 ## What's new in 1.5.0
 
 - **Android, Share to LockIN:** share text, a link or pictures from another app, and it becomes a new note.

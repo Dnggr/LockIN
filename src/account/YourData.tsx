@@ -15,6 +15,7 @@ import { deleteAccount } from './deleteAccount'
 import { buildExport } from './exportData'
 import { ImportData } from './ImportData'
 import { saveExport } from './saveExport'
+import { UnusedPictures } from './UnusedPictures'
 
 const field =
   'mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
@@ -113,6 +114,7 @@ export function YourData() {
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}
       <ImportData />
+      <UnusedPictures />
       {!isLocalMode() && <MoveLocalData />}
       {isLocalMode() ? <EraseLocal /> : (
       <div className="space-y-3 rounded border border-red-300 p-4 dark:border-red-900">

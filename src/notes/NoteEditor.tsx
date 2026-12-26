@@ -23,7 +23,8 @@ type SizeState = 'ok' | 'near' | 'full'
 /** Transactions carrying this meta replace the doc with stored content and bypass the size guard. */
 const STORED_CONTENT = 'lockinStoredContent'
 
-const EMPTY_DOC: JSONContent = { type: 'doc', content: [] }
+/** With its one empty line: the editor cannot undo back to a doc that has none. */
+const EMPTY_DOC: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] }
 
 /** '' is an empty note. Text that is not JSON is kept as a paragraph rather than dropped. */
 export function parseContent(content: string): JSONContent {
@@ -215,7 +216,8 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
     if (!editor) return
     if (editor.isEditable === (unreadable || readOnly)) editor.setEditable(!unreadable && !readOnly, false)
     if (unreadable) return // keep what is shown; the stored note is left alone
-    if (content === JSON.stringify(editor.getJSON())) return
+    // An empty note is stored as ''. Setting what is there already would be a step to undo.
+    if ((content || JSON.stringify(EMPTY_DOC)) === JSON.stringify(editor.getJSON())) return
     editor.chain().setMeta(STORED_CONTENT, true).setContent(parseContent(content), { emitUpdate: false }).run()
   }, [editor, content, revision, unreadable, readOnly])
 
