@@ -168,7 +168,7 @@ jobs:
       - run: node scripts/check-android-install.mjs release/test.apk ${{ matrix.api }}-new ${{ matrix.mode }}
       - name: The published APK
         if: (success() || failure()) && matrix.mode == 'share'
-        run: node scripts/check-android-install.mjs downloads/LockIN.apk ${{ matrix.api }}-published
+        run: bash scripts/get-published.sh LockIN.apk && node scripts/check-android-install.mjs downloads/LockIN.apk ${{ matrix.api }}-published
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -212,6 +212,8 @@ jobs:
       - run: npm ci
       # Fast compression: this file is only installed here, never published.
       - run: npm run build:electron && node node_modules/electron-builder/cli.js --win nsis --x64 --publish never -c.compression=store
+        shell: bash
+      - run: bash scripts/get-published.sh LockIN-Setup.exe
         shell: bash
       - run: npm run check:windows
       - run: npm run check:local
