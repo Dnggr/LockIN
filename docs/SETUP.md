@@ -152,6 +152,11 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
+## What's new in 1.5.0 (not released yet)
+
+- **Android, Share to LockIN:** share text, a link or pictures from another app, and it becomes a new note.
+- **Android, shortcuts:** press and hold the LockIN icon for New note and New task.
+
 ## What's new in 1.4.0
 
 - **Pictures in notes:** the picture button, paste, or drop a file on the note. Click one for View and Remove.
