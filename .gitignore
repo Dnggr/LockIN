@@ -17,3 +17,5 @@ playwright-report
 blob-report
 playwright/.cache
 tour-shots
+downloads/*
+!downloads/version.json

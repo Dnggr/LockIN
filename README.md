@@ -5,13 +5,14 @@ Write with no internet; changes sync by themselves when you are back online.
 
 ## Download
 
-Version 1.5.0. No account is needed: open LockIN and press **Start**.
+These links always give the newest version ([what's new](https://github.com/Dnggr/LockIN/releases/latest)). No account is
+needed: open LockIN and press **Start**.
 
 | | Download | Size |
 |---|---|---|
-| **Windows** 10 or newer | [LockIN-Setup.exe](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN-Setup.exe) | 103 MB |
-| **Linux** (Ubuntu, Debian, Mint) | [LockIN.deb](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.deb) | 100 MB |
-| **Android** 8.0 or newer | [LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk) | 2.7 MB |
+| **Windows** 10 or newer | [LockIN-Setup.exe](https://github.com/Dnggr/LockIN/releases/latest/download/LockIN-Setup.exe) | 103 MB |
+| **Linux** (Ubuntu, Debian, Mint) | [LockIN.deb](https://github.com/Dnggr/LockIN/releases/latest/download/LockIN.deb) | 100 MB |
+| **Android** 8.0 or newer | [LockIN.apk](https://github.com/Dnggr/LockIN/releases/latest/download/LockIN.apk) | 2.7 MB |
 
 **Windows:** run the file. It installs for you only, with no admin prompt. It is not code-signed, so Windows may say
 "Windows protected your PC": choose **More info**, then **Run anyway**.
