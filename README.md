@@ -5,13 +5,13 @@ Write with no internet; changes sync by themselves when you are back online.
 
 ## Download
 
-Version 1.4.0. No account is needed: open LockIN and press **Start**.
+Version 1.5.0. No account is needed: open LockIN and press **Start**.
 
 | | Download | Size |
 |---|---|---|
 | **Windows** 10 or newer | [LockIN-Setup.exe](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN-Setup.exe) | 103 MB |
 | **Linux** (Ubuntu, Debian, Mint) | [LockIN.deb](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.deb) | 100 MB |
-| **Android** 8.0 or newer | [LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk) | 2.6 MB |
+| **Android** 8.0 or newer | [LockIN.apk](https://github.com/Dnggr/LockIN/raw/main/downloads/LockIN.apk) | 2.7 MB |
 
 **Windows:** run the file. It installs for you only, with no admin prompt. It is not code-signed, so Windows may say
 "Windows protected your PC": choose **More info**, then **Run anyway**.
@@ -44,6 +44,8 @@ along. To update, install the newer file over the old one; your notes stay. **Se
 - **Command palette:** `Ctrl+K` searches notes and runs commands; `?` lists the keyboard shortcuts.
 - **Quick capture (desktop):** `Ctrl+Alt+Space` opens a small box from anywhere to save a
   note or, starting with `t `, a task.
+- **Share to LockIN (Android):** share text, a link or pictures from another app to make a note. Press and hold the
+  LockIN icon for New note and New task.
 - **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
   as Markdown.
 - **Backups (desktop, no account):** a copy for each of the last 7 days used, on your computer.
