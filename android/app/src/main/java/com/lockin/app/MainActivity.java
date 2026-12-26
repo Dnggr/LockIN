@@ -1,5 +1,6 @@
 package com.lockin.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
@@ -16,6 +17,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Android rebuilds a window with the intent that first opened it: what it shared is already a note.
+        if (savedInstanceState != null) setIntent(new Intent(Intent.ACTION_MAIN));
+        registerPlugin(IncomingPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android may end the page's process to free memory. Unhandled, that closes the whole app; LockIN keeps

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the icon. IncomingPlugin reads the actions. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new-note"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/new_note">
+        <intent android:action="com.lockin.app.NEW_NOTE" android:targetPackage="com.lockin.app" android:targetClass="com.lockin.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new-task"
+        android:icon="@drawable/ic_shortcut_task"
+        android:shortcutShortLabel="@string/new_task">
+        <intent android:action="com.lockin.app.NEW_TASK" android:targetPackage="com.lockin.app" android:targetClass="com.lockin.app.MainActivity" />
+    </shortcut>
+</shortcuts>

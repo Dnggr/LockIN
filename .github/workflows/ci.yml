@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 35 }
+          - { api: 35, mode: share }
           # Android 10 as it came, with a WebView from 2019: LockIN has to say so, not stay blank.
           - { api: 29, mode: old-webview }
     steps:
@@ -167,7 +167,7 @@ jobs:
           "$ANDROID_HOME/platform-tools/adb" shell 'dumpsys package com.google.android.webview | grep -m1 versionName' || true
       - run: node scripts/check-android-install.mjs release/test.apk ${{ matrix.api }}-new ${{ matrix.mode }}
       - name: The published APK
-        if: (success() || failure()) && !matrix.mode
+        if: (success() || failure()) && matrix.mode == 'share'
         run: node scripts/check-android-install.mjs downloads/LockIN.apk ${{ matrix.api }}-published
       - if: always()
         uses: actions/upload-artifact@v7

@@ -4,4 +4,6 @@
     <string name="title_activity_main">LockIN</string>
     <string name="package_name">com.lockin.app</string>
     <string name="custom_url_scheme">com.lockin.app</string>
+    <string name="new_note">New note</string>
+    <string name="new_task">New task</string>
 </resources>

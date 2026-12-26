@@ -18,6 +18,7 @@ import { TodayView } from '../today/TodayView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { usePendingNoteRecovery } from '../notes/usePendingNoteRecovery'
 import { useCaptureRequests } from './captureRequests'
+import { useIncoming } from './incoming'
 import {
   CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadWhenIdle, ReviewView, SettingsView, StatsView,
   TasksView, TemplatesView, TrashView, VersionHistoryView,
@@ -184,6 +185,7 @@ export function routeFadeKey(pathname: string): string {
 export function AppShell() {
   useSundayAutoOpen()
   useCaptureRequests()
+  useIncoming()
   usePendingNoteRecovery()
   useAutoBackup()
   // The notes list first: loading the editor at the same moment would hold it up.
