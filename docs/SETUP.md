@@ -45,7 +45,7 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise the version: `npm version 1.6.0 --no-git-tag-version`. Describe it here under "What's new in 1.6.0": that text
+1. Raise the version: `npm version 1.7.0 --no-git-tag-version`. Describe it here under "What's new in 1.7.0": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
    Releases, and then sets `downloads/version.json`, which is what **Check for updates** in the app reads. Tick
@@ -141,8 +141,7 @@ your notes as Markdown files; it works offline.
   still have stays as it is, even if the backup has an older or better copy, and one in Trash stays
   there. What was in Trash when you exported is not restored. Needs internet.
 - Markdown or text files: always new notes; works offline. Several files go under one note named
-  "Imported" and the date, folders become nesting, and `[[Title]]` becomes a link. Tables become
-  lines of text. Pictures come along when they are in the zip, or chosen together with the notes; pictures on the
+  "Imported" and the date, folders become nesting, and `[[Title]]` becomes a link. Pictures come along when they are in the zip, or chosen together with the notes; pictures on the
   web become links.
 
 **Delete account** removes all your
@@ -157,8 +156,11 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
-## What's new in 1.6.0 (not released yet)
+## What's new in 1.6.0
 
+- **Tables in notes:** the Table button adds one; in a table it has rows, columns and Delete. Tab goes to the next
+  cell, and from the last one to a new row. Imported and exported Markdown tables stay tables. An older LockIN shows
+  such a note but does not let you edit it, so update every device.
 - **Settings, Your data, Find unused pictures:** removes pictures you took out of your notes. It keeps what a note,
   the Trash, a template or the version history still shows, and everything newer than 30 days, and asks first.
 - **Fixed: Undo did nothing for the first picture in a new note,** and an empty line was left above it.

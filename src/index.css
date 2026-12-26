@@ -71,6 +71,22 @@
 .prose-lockin pre code { background: none; padding: 0; font-size: inherit; }
 .prose-lockin a:not([data-task-link]) { color: var(--pl-link); text-decoration: underline; }
 .prose-lockin hr { border: 0; border-top: 1px solid var(--pl-border); margin: 1.25em 0; }
+.prose-lockin .tableWrapper { overflow-x: auto; margin: 0.75em 0; }
+.prose-lockin table { border-collapse: collapse; }
+.prose-lockin th, .prose-lockin td {
+  position: relative;
+  min-width: 5.5rem;
+  max-width: 24rem;
+  padding: 0.3em 0.6em;
+  border: 1px solid var(--pl-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.prose-lockin th { background: var(--pl-code-bg); font-weight: 600; }
+.prose-lockin td > *, .prose-lockin th > * { margin: 0.1em 0; }
+/* Several cells selected at once. */
+.prose-lockin .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgb(59 130 246 / 0.2); pointer-events: none; }
 .prose-lockin strong { font-weight: 700; }
 .prose-lockin em { font-style: italic; }
 .prose-lockin p.is-editor-empty:first-child::before {

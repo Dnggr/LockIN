@@ -4,7 +4,7 @@ interface Mark { type: string; attrs?: { href?: string } }
 interface Node {
   type?: string
   text?: string
-  attrs?: { imageId?: string | null; alt?: string | null; pageId?: string | null; level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
+  attrs?: { imageId?: string | null; alt?: string | null; pageId?: string | null; level?: number; language?: string | null; checked?: boolean; start?: number; colspan?: number; rowspan?: number; taskId?: string | null }
   marks?: Mark[]
   content?: Node[]
 }
@@ -62,6 +62,28 @@ function escapeLead(text: string): string {
   return text.replace(/^(#|>|-|\+|\*)/, '\\$1').replace(/^(\d+)\./, '$1\\.')
 }
 
+/** Everything in a cell on one line, as a Markdown table needs it. */
+const cell = (n: Node): string =>
+  blocks(n.content ?? [], '\n').replace(/\|/g, '\\|').replace(/ *\n+ */g, '<br>').trim()
+
+/** Markdown has no merged cells: one is written where it starts, the rest of its place stays empty. Its first row is always the header. */
+function table(n: Node): string {
+  const grid: string[][] = []
+  for (const [y, row] of (n.content ?? []).entries()) {
+    let x = 0
+    for (const c of row.content ?? []) {
+      while (grid[y]?.[x] !== undefined) x++
+      const [w, h] = [c.attrs?.colspan ?? 1, c.attrs?.rowspan ?? 1]
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) (grid[y + dy] ??= [])[x + dx] = dy + dx === 0 ? cell(c) : ''
+      x += w
+    }
+  }
+  const width = Math.max(0, ...grid.map((r) => r.length))
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`
+  const rows = grid.map((r) => line(Array.from({ length: width }, (_, i) => r[i] ?? '')))
+  return [rows[0], line(Array.from({ length: width }, () => '---')), ...rows.slice(1)].join('\n')
+}
+
 function block(n: Node): string {
   switch (n.type) {
     case 'heading':
@@ -93,6 +115,8 @@ function block(n: Node): string {
       const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((r) => r.length + 1)))
       return `${fence}${n.attrs?.language ?? ''}\n${text}\n${fence}`
     }
+    case 'table':
+      return n.content?.length ? table(n) : ''
     case 'noteImage': {
       const path = n.attrs?.imageId ? imageFile(n.attrs.imageId) : null
       const alt = (n.attrs?.alt || 'Picture').replace(/[[\]\n]/g, ' ')

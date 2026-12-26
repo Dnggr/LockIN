@@ -29,7 +29,7 @@ function view(n: N): string {
     n.type === 'orderedList' ? a.start :
     n.type === 'taskItem' ? (a.checked ? 'x' : ' ') :
     n.type === 'noteLink' ? a.pageId : undefined
-  const name = { paragraph: 'p', heading: 'h', bulletList: 'ul', orderedList: 'ol', listItem: 'li', taskList: 'tl', taskItem: 'ti', blockquote: 'q', codeBlock: 'code', horizontalRule: 'hr', hardBreak: 'br', noteLink: 'note' }[n.type] ?? n.type
+  const name = { paragraph: 'p', heading: 'h', bulletList: 'ul', orderedList: 'ol', listItem: 'li', taskList: 'tl', taskItem: 'ti', blockquote: 'q', codeBlock: 'code', horizontalRule: 'hr', hardBreak: 'br', noteLink: 'note', table: 'table', tableRow: 'tr', tableHeader: 'th', tableCell: 'td' }[n.type] ?? n.type
   return name + (short === undefined || short === null ? '' : `:${short}`) + (n.content ? `(${n.content.map(view).join(' ')})` : '')
 }
 const show = (json: string) => (checked(json).content ?? []).map(view).join(' ')
@@ -64,7 +64,7 @@ describe('blocks', () => {
     ['rule', 'a\n\n***\n\nb', 'p("a") hr p("b")'],
     ['soft line break', 'a\nb \n  c', 'p("a b c")'],
     ['hard breaks', 'a  \nb\\\nc', 'p("a" br "b" br "c")'],
-    ['table', '| a | **b** |\n|---|---|\n| 1 |  |\n| [[Cebu|c]] | x \\| y |', 'p("a | " "b"<bold>) p("1 | ") p(note:id-cebu " | x | y")'],
+    ['table', '| a | **b** |\n|---|---|\n| 1 |  |\n| [[Cebu|c]] | x \\| y |', 'table(tr(th(p("a")) th(p("b"<bold>))) tr(td(p("1")) td(p)) tr(td(p(note:id-cebu)) td(p("x | y"))))'],
     ['image', '![a map](https://x.test/m.png)', 'p("a map"<link=https://x.test/m.png>)'],
     ['image without alt', '![](http://x.test/m.png)', 'p("http://x.test/m.png"<link=http://x.test/m.png>)'],
     ['local image', 'see ![a map](img/m.png) ![](m.png)', 'p("see a map")'],
@@ -98,7 +98,7 @@ describe('entities and escapes', () => {
     ['exporter leads', '\\# h\n\n1\\. x\n\n\\- y\n\n\\> z', 'p("# h") p("1. x") p("- y") p("> z")'],
     ['code keeps them', '`&amp; \\#`\n\n```\n&amp; \\#\n```', 'p("&amp; \\\\#"<code>) code("&amp; \\\\#")'],
     ['in a url', '[a](http://x.test/?a=1&amp;b=2)', 'p("a"<link=http://x.test/?a=1&b=2>)'],
-    ['in a heading and a cell', '# A &amp; B\n\n|c &amp; d|\n|---|', 'h:1("A & B") p("c & d")'],
+    ['in a heading and a cell', '# A &amp; B\n\n|c &amp; d|\n|---|', 'h:1("A & B") table(tr(th(p("c & d"))))'],
   ])('%s', (_name, input, want) => expect(md(input)).toBe(want))
 })
 
@@ -354,7 +354,7 @@ describe('real-world samples', () => {
     ])
     expect(r.paths).toEqual(['Trip', 'Trip/Packing'])
     expect(r.body('Trip')).toBe(
-      'p("Status: Planning") p("Packing") p("<aside>" br "💡 Bring cash" br "</aside>") p("Day | Plan") p("1 | Swim") p("Untitled") tl(ti: (p("Book " "flights"<bold>)))',
+      'p("Status: Planning") p("Packing") p("<aside>" br "💡 Bring cash" br "</aside>") table(tr(th(p("Day")) th(p("Plan"))) tr(td(p("1")) td(p("Swim")))) p("Untitled") tl(ti: (p("Book " "flights"<bold>)))',
     )
     expect(r.body('Packing')).toBe('ol:1(li(p("Socks")))')
   })
@@ -369,7 +369,7 @@ describe('pictures that came along', () => {
     ['between text', 'see ![](m.png) and\n![[n.png|300]] end', 'p("see") pic:m.png p("and") pic:n.png p("end")'],
     ['in a heading, under it', '# Day ![](m.png)', 'h:1("Day ") pic:m.png'],
     ['a heading that is only a picture', '# ![](m.png)', 'pic:m.png'],
-    ['in a table, under its row', '| a | b |\n|---|---|\n| ![](m.png) | c |', 'p("a | b") p(" | c") pic:m.png'],
+    ['in a cell', '| a | b |\n|---|---|\n| ![](m.png) | c |', 'table(tr(th(p("a")) th(p("b"))) tr(td(noteImage) td(p("c"))))'],
     ['one that did not come along', '![gone](m.gif) ![[n.gif]]', 'p("gone ![[n.gif]]")'],
     ['on the web', '![w](https://x.test/m.gif)', 'p("w"<link=https://x.test/m.gif>)'],
     ['inside code', '`![[m.png]]`', 'p("![[m.png]]"<code>)'],
@@ -384,5 +384,28 @@ describe('pictures that came along', () => {
     const { notes } = await notesFromFiles([{ path: 'Vault/Trip/Day.md', text }], () => null, undefined, paths)
     const found = [...notes.at(-1)!.content.matchAll(/"imageId":"([^"]+)"/g)].map((m) => m[1])
     expect(found).toEqual([paths[0], paths[1], paths[1], paths[1], paths[1], paths[2]])
+  })
+})
+
+describe('tables to Markdown and back', () => {
+  const p = (text?: string) => ({ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) })
+  const c = (type: string, content: unknown[], attrs?: object) => ({ type, content, ...(attrs ? { attrs } : {}) })
+  const out = (...rows: unknown[][]) => toMarkdown(JSON.stringify({ type: 'doc', content: [p('before'), { type: 'table', content: rows.map((content) => ({ type: 'tableRow', content })) }] }), undefined, (id) => id)
+
+  it('writes a table that reads back the same', () => {
+    const md = out(
+      [c('tableHeader', [p('Name')]), c('tableHeader', [p('Note')])],
+      [c('tableCell', [p('a|b')]), c('tableCell', [{ type: 'paragraph', content: [{ type: 'noteLink', attrs: { pageId: 'Cebu' } }] }])],
+      [c('tableCell', [p()]), c('tableCell', [p('- not a list')])],
+    )
+    expect(md).toBe('before\n\n| Name | Note |\n| --- | --- |\n| a\\|b | [[Cebu]] |\n|  | \\- not a list |\n')
+    expect(show(fromMarkdown(md, linkTo))).toBe('p("before") table(tr(th(p("Name")) th(p("Note"))) tr(td(p("a|b")) td(p(note:id-cebu))) tr(td(p) td(p("- not a list"))))')
+  })
+  it('keeps every row as wide as the table when cells are merged, and lines within a cell', () => {
+    const md = out(
+      [c('tableCell', [p('wide')], { colspan: 2, rowspan: 1 }), c('tableCell', [p('tall')], { colspan: 1, rowspan: 2 })],
+      [c('tableCell', [p('1'), p('2')]), c('tableCell', [p('3')])],
+    )
+    expect(md).toContain('| wide |  | tall |\n| --- | --- | --- |\n| 1<br>2 | 3 |  |')
   })
 })

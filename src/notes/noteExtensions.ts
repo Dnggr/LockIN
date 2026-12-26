@@ -1,5 +1,6 @@
 import { Placeholder } from '@tiptap/extensions'
 import StarterKit from '@tiptap/starter-kit'
+import { TableKit } from '@tiptap/extension-table'
 import { TaskList } from '@tiptap/extension-task-list'
 import { getSchema, type AnyExtension } from '@tiptap/core'
 import { LinkedTask, type LinkedTaskOptions } from './linkedTask'
@@ -22,6 +23,8 @@ export function noteExtensions({ createTask, link, placeholder }: NoteExtensionO
     StarterKit.configure({ link: { openOnClick: false } }),
     TaskList,
     NoteImage,
+    // In a box of its own that scrolls sideways: a wide table must not widen the page on a phone.
+    TableKit.configure({ table: { resizable: false, renderWrapper: true } }),
     ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
     LinkedTask.configure({ nested: true, createTask }),
     NoteLink.configure({ getPages: () => usePagesStore.getState().pages, ...link }),

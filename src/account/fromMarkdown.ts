@@ -253,7 +253,7 @@ function lift(content: Node[]): Node[] {
   return out
 }
 
-/** Text that has to stay in one piece (a heading, a table row), and the pictures in it, which go under it. */
+/** Text that has to stay in one piece (a heading), and the pictures in it, which go under it. */
 function apart(content: Node[]): [text: Node[], pictures: Node[]] {
   return [content.filter((n) => n.type !== 'noteImage'), content.filter((n) => n.type === 'noteImage')]
 }
@@ -316,10 +316,11 @@ function blocks(tokens: Token[], ctx: Ctx, depth: number): Node[] {
         break
       case 'table': {
         const table = t as Tokens.Table
-        for (const row of [table.header, ...table.rows]) {
-          const [content, pictures] = apart(row.flatMap((cell, i) => [...textNode(i ? ' | ' : ''), ...inline(cell.tokens, [], ctx, depth)]))
-          out.push(paragraph(content), ...pictures)
-        }
+        const row = (cells: Tokens.TableCell[], type: string): Node => ({
+          type: 'tableRow',
+          content: cells.map((c) => ({ type, content: lift(inline(c.tokens, [], ctx, depth)) })),
+        })
+        out.push({ type: 'table', content: [row(table.header, 'tableHeader'), ...table.rows.map((r) => row(r, 'tableCell'))] })
         break
       }
       default:

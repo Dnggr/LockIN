@@ -14,6 +14,7 @@ import { addImages, pictures } from './addImages'
 import { LinkPopover } from './LinkPopover'
 import { openWebLink } from './webLink'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
+import { TableButton } from './TableButton'
 import type { SuggestState } from './noteLink'
 import { usePagesStore } from './pagesStore'
 import { contentBytes, NOTE_LIMIT_BYTES } from './pageModel'
@@ -301,6 +302,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
             if (editor && files.length > 0) void addImages(editor, files)
           }}
         />
+        <TableButton editor={editor} disabled={unreadable || readOnly} />
         {/* A phone keyboard has no Ctrl+Z. */}
         {(['undo', 'redo'] as const).map((k) => (
           <button
