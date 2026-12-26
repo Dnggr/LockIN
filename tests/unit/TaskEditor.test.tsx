@@ -29,6 +29,7 @@ import { usePagesStore } from '../../src/notes/pagesStore'
 import { usePrefsStore } from '../../src/settings/prefsStore'
 import { TasksView } from '../../src/tasks/TasksView'
 import { addDays, todayStr } from '../../src/tasks/dates'
+import { dayOfWeek } from '../../src/tasks/repeat'
 import { TITLE_MAX, type Task } from '../../src/tasks/taskModel'
 import { flushAll } from '../../src/sync/flushRegistry'
 import { TIMER_KEY, useTimerStore } from '../../src/focus/timerStore'
@@ -124,6 +125,19 @@ describe('TaskEditor', () => {
   it('opening a task writes nothing', () => {
     open(task({ deadline: addDays(today, 3), estimateMin: 60, limitMin: 45 }))
     expect(updateTask).not.toHaveBeenCalled()
+  })
+
+  it('Today, Tomorrow and Next Monday set the target in one tap', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    open(task({ estimateMin: 25, limitMin: 19 }))
+    fireEvent.click(chip('Tomorrow'))
+    act(() => vi.advanceTimersByTime(2000))
+    expect(lastPatch()).toEqual({ targetDate: addDays(today, 1) })
+    expect(chip('Tomorrow')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(chip('Next Monday'))
+    const monday = (screen.getByLabelText('Target date') as HTMLInputElement).value
+    expect(dayOfWeek(monday)).toBe(1)
+    expect(monday > addDays(today, 1) && monday <= addDays(today, 8)).toBe(true)
   })
 
   it('a deadline 10 days out pre-fills the target to day 5, and "Clear target" clears it', async () => {

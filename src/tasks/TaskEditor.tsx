@@ -9,6 +9,7 @@ import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
 import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
 import { SubtaskField } from './SubtaskField'
+import { nextDay } from './repeat'
 import { RepeatField } from './RepeatField'
 import { dayLabel, NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, patchSubtask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
@@ -54,6 +55,8 @@ export const NEW_TASK_ID = 'new'
 const validDate = (d: string | null): d is DateStr => d !== null && /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d
 /** A date input reports each year prefix while typing (0002-…, 0020-…): only years 2000–2100 count. */
 const fullDate = (d: string): d is DateStr => validDate(d) && d >= '2000' && d < '2101'
+/** Not tomorrow, also on a Sunday: that one has its own button. */
+const nextMonday = (today: DateStr) => nextDay(addDays(today, 1), { n: 1, unit: 'week', days: [1] }).date
 const DATE_MSG = 'Enter a full date.'
 const reminderShown = (ms: number | null) => (ms === null ? '' : toLocalInput(ms))
 
@@ -384,6 +387,12 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const onDateBlur = (key: DateKey) => {
     if (rawDate[key] !== undefined) setDateError((x) => ({ ...x, [key]: true }))
   }
+  /** A day in one tap: what was half-typed in the date box is dropped. */
+  const pickTarget = (day: DateStr) => {
+    setDateError((x) => ({ ...x, targetDate: false }))
+    setRawDate((r) => ({ ...r, targetDate: undefined }))
+    onTarget(day)
+  }
   const dateShown = (key: DateKey) => rawDate[key] ?? draft[key] ?? ''
 
   const onTitle = (value: string) => {
@@ -554,6 +563,13 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           id={ids.target}
           note={
             <>
+              <div role="group" aria-label="Pick a target date" className="mt-1.5 flex flex-wrap gap-1.5">
+                {([['Today', today], ['Tomorrow', addDays(today, 1)], ['Next Monday', nextMonday(today)]] as const).map(([name, day]) => (
+                  <button key={name} type="button" aria-pressed={draft.targetDate === day} onClick={() => pickTarget(day)} className={`${button} ${draft.targetDate === day ? 'border-blue-600 bg-blue-50 dark:bg-blue-950' : ''}`}>
+                    {name}
+                  </button>
+                ))}
+              </div>
               {(suggested || dateShown('targetDate') !== '') && (
                 <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
                   {suggested && <span>Suggested: halfway to the deadline</span>}
