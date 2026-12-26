@@ -187,7 +187,8 @@ jobs:
           cache: npm
       - run: npm ci
       # Fast compression: this file is only installed here, never published.
-      - run: npm run build:electron && node node_modules/electron-builder/cli.js --win nsis --x64 -c.compression=store
+      - run: npm run build:electron && node node_modules/electron-builder/cli.js --win nsis --x64 --publish never -c.compression=store
+        shell: bash
       - run: npm run check:windows
       - run: npm run check:local
         env:
