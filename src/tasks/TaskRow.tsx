@@ -8,15 +8,17 @@ import { showToast } from '../ui/toast'
 import { markJustDone, unmarkJustDone } from './DoneGhost'
 import { setTaskDone, trashUndoneNext } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
+import { repeatLabel } from './repeat'
 import { isOverdue, nextOccurrence, taskDay, type Task } from './taskModel'
 
 export const PRIORITY_NAMES = ['None', 'Low', 'Medium', 'High'] as const
 const PRIORITY_DOT = ['', 'bg-sky-500', 'bg-amber-500', 'bg-red-500']
 
-/** 'Today', 'Tomorrow' or a short local date like 'Dec 24'. */
+/** 'Today', 'Tomorrow', 'Yesterday' or a short local date like 'Dec 24'. */
 export function dayLabel(day: DateStr, today: DateStr): string {
   if (day === today) return 'Today'
   if (day === addDays(today, 1)) return 'Tomorrow'
+  if (day === addDays(today, -1)) return 'Yesterday'
   const [y, m, d] = day.split('-').map(Number)
   const date = new Date(y, m - 1, d)
   const sameYear = day.slice(0, 4) === today.slice(0, 4)
@@ -71,8 +73,8 @@ export function NoteLink({ pageId }: { pageId: string }) {
   )
 }
 
-/** `replaceState`: open the task in place of the current entry (an editor is already open). */
-export function TaskRow({ task, today, href, replaceState }: { task: Task; today: DateStr; href: string; replaceState?: object }) {
+/** `hideDay`: the heading above says it. `replaceState`: open the task in place of the current entry (an editor is already open). */
+export function TaskRow({ task, today, href, replaceState, hideDay = false }: { task: Task; today: DateStr; href: string; replaceState?: object; hideDay?: boolean }) {
   const done = task.status === 'done'
   const day = taskDay(task)
   const overdue = isOverdue(task, today)
@@ -109,9 +111,14 @@ export function TaskRow({ task, today, href, replaceState }: { task: Task; today
           {text}
         </span>
       ))}
-      {day !== null && (
+      {day !== null && !hideDay && (
         <span className={`shrink-0 text-xs ${overdue ? 'font-medium text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>
-          {overdue ? 'Overdue' : dayLabel(day, today)}
+          {overdue ? `Overdue · ${dayLabel(day, today)}` : dayLabel(day, today)}
+        </span>
+      )}
+      {!done && task.repeat !== 'none' && (
+        <span className="shrink-0 text-xs text-neutral-500">
+          <span aria-hidden="true">↻</span> {repeatLabel(task.repeat)}
         </span>
       )}
       {!done && task.reminderAt !== null && (

@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createTask, listenLocalTasks, restoreTask, setTaskDone, trashTask, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
 import { listenPrefs, setPrefsDoc } from '../../src/settings/prefsRepo'
 import type { Task } from '../../src/tasks/taskModel'
+import { addDays, todayStr } from '../../src/tasks/dates'
 import { closeAllDevices, openDevice, uniqueEmail, waitFor } from './helpers'
+
+const TODAY = todayStr()
 
 afterEach(async () => {
   await closeAllDevices()
@@ -48,17 +51,17 @@ describe('tasksRepo', () => {
 
   it('setTaskDone on a weekly task creates exactly one next task; re-tick keeps an edited next task', { timeout: 20000 }, async () => {
     const d = await openDevice(uniqueEmail('trepeat'), true)
-    const id = createTask(d.ctx, { title: 'Weekly', repeat: 'weekly', deadline: '2026-12-15', targetDate: null, estimateMin: 25 })
+    const id = createTask(d.ctx, { title: 'Weekly', repeat: 'weekly', deadline: TODAY, targetDate: null, estimateMin: 25 })
     await d.flush()
     const l = localTasks(d)
     await waitFor(() => l.state.tasks.length === 1, 5000, 'task local')
     const ids = () => new Set(l.state.tasks.map((t) => t.id))
     setTaskDone(d.ctx, l.state.tasks[0], true, ids())
     await d.flush()
-    const nextId = `${id}_2026-12-22`
+    const nextId = `${id}_${addDays(TODAY, 7)}`
     await waitFor(() => l.state.tasks.length === 2, 5000, 'next task local')
     const next = (await getDoc(taskRef(d, nextId))).data()!
-    expect(next).toMatchObject({ status: 'open', deadline: '2026-12-22', seriesId: id, pageId: null, completedAt: null })
+    expect(next).toMatchObject({ status: 'open', deadline: addDays(TODAY, 7), seriesId: id, pageId: null, completedAt: null })
     expect((await getDoc(taskRef(d, id))).data()).toMatchObject({ status: 'done' })
 
     setTaskDone(d.ctx, l.state.tasks.find((t) => t.id === id)!, false, ids())
@@ -93,7 +96,7 @@ describe('tasksRepo', () => {
   it('two devices completing the same task offline produce one next task', { timeout: 30000 }, async () => {
     const email = uniqueEmail('tdup')
     const a = await openDevice(email, true)
-    const id = createTask(a.ctx, { title: 'Daily', repeat: 'daily', targetDate: '2026-12-15', estimateMin: 15 })
+    const id = createTask(a.ctx, { title: 'Daily', repeat: 'daily', targetDate: TODAY, estimateMin: 15 })
     await a.flush()
     const b = await openDevice(email, false)
     const la = localTasks(a)
@@ -112,21 +115,21 @@ describe('tasksRepo', () => {
     await b.flush()
     const snap = await getDocsFromServer(collection(b.db, 'users', b.uid, 'tasks'))
     const nexts = snap.docs.filter((s) => s.id !== id)
-    expect(nexts.map((s) => s.id)).toEqual([`${id}_2026-12-16`])
+    expect(nexts.map((s) => s.id)).toEqual([`${id}_${addDays(TODAY, 1)}`])
     la.unsub()
     lb.unsub()
   })
 
   it('tick, Undo, tick on a repeating task: one live next, nothing stray (marker persisted)', { timeout: 20000 }, async () => {
     const d = await openDevice(uniqueEmail('tundo'), true)
-    const id = createTask(d.ctx, { title: 'Weekly', repeat: 'weekly', deadline: '2026-12-15', targetDate: null, estimateMin: 25 })
+    const id = createTask(d.ctx, { title: 'Weekly', repeat: 'weekly', deadline: TODAY, targetDate: null, estimateMin: 25 })
     await d.flush()
     const l = localTasks(d)
     await waitFor(() => l.state.tasks.length === 1, 5000, 'task local')
     const ids = () => new Set(l.state.tasks.map((t) => t.id))
     setTaskDone(d.ctx, l.state.tasks[0], true, ids())
     await d.flush()
-    const nextId = `${id}_2026-12-22`
+    const nextId = `${id}_${addDays(TODAY, 7)}`
     await waitFor(() => l.state.tasks.length === 2, 5000, 'next local')
     // Undo
     setTaskDone(d.ctx, l.state.tasks.find((t) => t.id === id)!, false, ids())
@@ -175,7 +178,7 @@ describe('tasksRepo', () => {
   it('local listener coerces bad fields', async () => {
     const d = await openDevice(uniqueEmail('tcoerce'), true)
     const { setDoc } = await import('firebase/firestore')
-    await setDoc(taskRef(d, 'bad'), { title: 5, priority: 9, status: 'x', repeat: 'yearly', deadline: 12, targetDate: 'ok' })
+    await setDoc(taskRef(d, 'bad'), { title: 5, priority: 9, status: 'x', repeat: 'hourly', deadline: 12, targetDate: 'ok' })
     const l = localTasks(d)
     await waitFor(() => l.state.tasks.length === 1, 5000, 'bad task')
     expect(l.state.tasks[0]).toMatchObject({

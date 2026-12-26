@@ -8,24 +8,18 @@ import { addDays, type DateStr } from './dates'
 import { StartButton } from '../focus/StartButton'
 import { endTimerFor } from '../focus/timerStore'
 import { fromLocalInput, toLocalInput } from '../reminders/reminderLabel'
-import { NoteLink, PRIORITY_NAMES } from './TaskRow'
+import { RepeatField } from './RepeatField'
+import { dayLabel, NoteLink, PRIORITY_NAMES } from './TaskRow'
 import { createTask, restoreTask, trashTask, updateTask, type TaskInput } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
 import { showToast } from '../ui/toast'
-import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, REMINDER_CLEARED, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
+import { effectivePct, estimateRatio, learningMessage, limitFor, needsSplit, nextOccurrence, REMINDER_CLEARED, reminderAfterMove, suggestTarget, taskDay, TITLE_MAX, validateTask, type Repeat, type Task } from './taskModel'
 
 const CHIPS = [15, 25, 30, 45, 60, 90] as const
 const ESTIMATE_MSG = 'How long should this take? Dated tasks need an estimate.'
 const TARGET_MSG = 'Target date must be on or before the deadline.'
 const CUSTOM_MSG = 'Enter 1 to 1440 minutes.'
 const LIMIT_MSG = 'Enter a whole number of minutes, 1 or more.'
-const REPEATS: { value: Repeat; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-]
-
 /** R7: dates, estimate and limit are written together, and only once valid. */
 type Draft = Pick<Task, 'deadline' | 'targetDate' | 'estimateMin' | 'limitMin'>
 
@@ -466,6 +460,13 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   // Repeat needs a date both in the draft and (for a saved task) in what a flush would leave stored.
   const draftHasDate = draft.deadline !== null || draft.targetDate !== null
   const hasDate = isNew ? draftHasDate : draftHasDate && (task.deadline !== null || task.targetDate !== null)
+  const repeat: Repeat = hasDate ? (isNew ? extra.repeat : task.repeat) : 'none'
+  const setRepeat = (value: Repeat) => {
+    if (isNew) setExtra((x) => ({ ...x, repeat: value }))
+    else saveNow({ repeat: value })
+  }
+  const after = nextOccurrence({ ...task, ...draft, repeat }, today)?.data
+  const next = after ? taskDay(after) : null
   const suggested = !targetTouched && draft.targetDate !== null
 
   return (
@@ -557,6 +558,15 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
           <input id={ids.target} type="date" className={field} value={dateShown('targetDate')} onChange={(e) => onDateInput('targetDate', e)} onBlur={() => onDateBlur('targetDate')} />
         </Field>
 
+        <Field
+          label="Repeat"
+          id={ids.repeat}
+          note={!hasDate ? <p className="mt-1 text-xs text-neutral-500">Set a date to repeat</p>
+            : next && <p className="mt-1 text-xs text-neutral-500">Next after this one: {dayLabel(next, today)}</p>}
+        >
+          <RepeatField id={ids.repeat} className={field} value={repeat} day={taskDay(draft)} disabled={!hasDate} onChange={setRepeat} />
+        </Field>
+
         <div className="text-sm">
           <span id={`${uid}-estimate`}>Estimate</span>
           <div role="group" aria-labelledby={`${uid}-estimate`} className="mt-1 flex flex-wrap gap-1.5">
@@ -603,22 +613,6 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
             disabled={draft.estimateMin === null}
             onChange={(e) => onLimit(e.target.value)}
           />
-        </Field>
-
-        <Field label="Repeat" id={ids.repeat} note={hasDate ? null : <p className="mt-1 text-xs text-neutral-500">Set a date to repeat</p>}>
-          <select
-            id={ids.repeat}
-            className={field}
-            value={hasDate ? (isNew ? extra.repeat : task.repeat) : 'none'}
-            disabled={!hasDate}
-            onChange={(e) => {
-              const repeat = e.target.value as Repeat
-              if (isNew) setExtra((x) => ({ ...x, repeat }))
-              else saveNow({ repeat })
-            }}
-          >
-            {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
         </Field>
 
         {task.pageId && <div><NoteLink pageId={task.pageId} /></div>}

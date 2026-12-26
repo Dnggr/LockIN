@@ -473,6 +473,35 @@ describe('TaskEditor', () => {
     expect(lastPatch()).toEqual({ repeat: 'weekly' })
   })
 
+  it('Repeat on certain days: starts with the day of the task, and the last one stays', async () => {
+    const day = '2030-01-02' // a Wednesday
+    const t = task({ targetDate: day, estimateMin: 25, limitMin: 19 })
+    open(t)
+    await userEvent.selectOptions(screen.getByLabelText('Repeat'), 'On certain days')
+    expect(lastPatch()).toEqual({ repeat: 'on 3' })
+    cleanup()
+    open({ ...t, repeat: 'on 3' })
+    expect(screen.getByLabelText('Repeat')).toHaveValue('days')
+    expect(screen.getByRole('button', { name: 'Wed' })).toBeDisabled()
+    expect(screen.getByText('Next after this one: Jan 9, 2030')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Fri' }))
+    expect(lastPatch()).toEqual({ repeat: 'on 3,5' })
+  })
+
+  it('Repeat every few: the number and the unit', async () => {
+    open(task({ targetDate: '2030-01-02', estimateMin: 25, limitMin: 19, repeat: '2 weeks' }))
+    expect(screen.getByLabelText('Repeat')).toHaveValue('every')
+    const n = screen.getByLabelText('How many')
+    vi.mocked(updateTask).mockClear()
+    await userEvent.clear(n)
+    expect(screen.getByText('Enter 1 to 99.')).toBeInTheDocument()
+    expect(updateTask).not.toHaveBeenCalled()
+    await userEvent.type(n, '3')
+    expect(lastPatch()).toEqual({ repeat: '3 weeks' })
+    await userEvent.selectOptions(screen.getByLabelText('Unit'), 'months')
+    expect(lastPatch()).toEqual({ repeat: '2 months' }) // the stored task here still says 2
+  })
+
   it('clearing the last date also turns repeat off in the same write', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     open(task({ deadline: addDays(today, 3), estimateMin: 25, limitMin: 19, repeat: 'weekly' }))

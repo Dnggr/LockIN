@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe('usePurgeOnStart', () => {
-  it('does not purge before the stores load, then once 10 s after they have', () => {
+  it('does not purge before the stores load, then once 10 s after they have', async () => {
     render(<Probe />)
     act(() => { vi.advanceTimersByTime(PURGE_DELAY_MS * 3) })
     expect(purgeExpired).not.toHaveBeenCalled()
@@ -32,22 +32,26 @@ describe('usePurgeOnStart', () => {
     expect(purgeExpired).not.toHaveBeenCalled() // tasks still loading
     act(() => { useTasksStore.setState({ loaded: true }) })
     act(() => { vi.advanceTimersByTime(PURGE_DELAY_MS - 1) })
+    await vi.dynamicImportSettled()
     expect(purgeExpired).not.toHaveBeenCalled()
     act(() => { vi.advanceTimersByTime(1) })
+    await vi.dynamicImportSettled()
     expect(purgeExpired).toHaveBeenCalledTimes(1)
     // Stores reloading later never purges a second time.
     act(() => { useTasksStore.setState({ loaded: false }) })
     act(() => { useTasksStore.setState({ loaded: true }) })
     act(() => { vi.advanceTimersByTime(PURGE_DELAY_MS * 2) })
+    await vi.dynamicImportSettled()
     expect(purgeExpired).toHaveBeenCalledTimes(1)
   })
 
-  it('stays quiet offline', () => {
+  it('stays quiet offline', async () => {
     online = false
     usePagesStore.setState({ loaded: true })
     useTasksStore.setState({ loaded: true })
     render(<Probe />)
     act(() => { vi.advanceTimersByTime(PURGE_DELAY_MS) })
+    await vi.dynamicImportSettled()
     expect(purgeExpired).not.toHaveBeenCalled()
   })
 })

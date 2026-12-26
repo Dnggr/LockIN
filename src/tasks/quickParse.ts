@@ -1,6 +1,7 @@
 import * as chrono from 'chrono-node'
 import { addDays, daysBetween, todayStr, type DateStr } from './dates'
-import type { Repeat, Task } from './taskModel'
+import { dayOfWeek, daysRepeat, everyRepeat, nextDay, repeatLabel, ruleOf, WEEKDAYS, WEEKEND, type Repeat, type Unit } from './repeat'
+import type { Task } from './taskModel'
 
 export interface QuickParse {
   title: string
@@ -9,7 +10,7 @@ export interface QuickParse {
   time: string | null
   /** The exact text that was read as a date or time, or null when nothing was. */
   matched: string | null
-  /** From "every day", "every week", "every monday", "every month (on the 5th)". Always comes with a date. */
+  /** From "every 2 weeks", "every monday and friday", "every weekday", "every month on the 5th"… Always comes with a date. */
   repeat: Repeat
   /** From "!high", "!medium", "!low", or "!1" (high) to "!3" (low). */
   priority: Task['priority']
@@ -30,11 +31,14 @@ const SPAN = /^(for\s+)?\d+(\.\d+)?\s*(day|week|month|year)s?$/i
 const EVERY = /\bevery\s+(other\s+)?(day|night|week|weekday|weekend|month|year|morning|afternoon|evening|\d+|(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b)/i
 const WEEKDAY_RANGE = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?\s*(-|–|to)\s*(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?$/i
 
-// The repeats a task can have. "every other day", "every 2 weeks" and the like are not among them and stay words.
-const REPEAT = /\bevery\s+(?:(day|week)|month(?:\s+on)?(?:\s+the)?\s+(\d{1,2})(?:st|nd|rd|th)|(month)|(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs?|ur)?(?:day)?)\b/i
-// "every monday and friday", "every day except sunday", "every day until june": more than one repeat can say.
+const DAY = '(?:mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs?|ur)?(?:day)?'
+const ON_DAYS = new RegExp(`\\bevery\\s+(other\\s+)?(${DAY}(?:(?:\\s*(?:,|&|/)\\s*(?:and\\s+)?|\\s+and\\s+)${DAY}\\b)*)\\b`, 'i')
+const ON_KIND = /\bevery\s+(weekday|weekend)s?\b/i
+const ON_MONTH_DAY = /\bevery\s+month(?:\s+on)?(?:\s+the)?\s+(\d{1,2})(?:st|nd|rd|th)\b/i
+const EVERY_N = /\bevery\s+(?:(other|\d{1,2})\s+)?(day|week|month|year)s?\b/i
+// "every monday and call mom", "every day except sunday", "every day until june": more than one repeat can say.
 const MORE_THAN_REPEAT = /^\s*(,|&|\/|-|–|and\b|or\b|to\b)|\b(except|but|until|till|through|starting|from)\b/i
-const DAY_NAMES: Record<string, string> = { mon: 'monday', tue: 'tuesday', wed: 'wednesday', thu: 'thursday', fri: 'friday', sat: 'saturday', sun: 'sunday' }
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
 const PRIORITY = /(^|\s)!(high|medium|med|low|[123])(?=\s|$)/i
 const PRIORITIES: Record<string, Task['priority']> = { high: 3, '1': 3, medium: 2, med: 2, '2': 2, low: 1, '3': 1 }
@@ -66,28 +70,51 @@ function parseWhen(text: string, now: Date): QuickParse {
 }
 
 function parseRepeat(text: string, now: Date): QuickParse | null {
-  const m = REPEAT.exec(text)
+  const m = ON_DAYS.exec(text) ?? ON_KIND.exec(text) ?? ON_MONTH_DAY.exec(text) ?? EVERY_N.exec(text)
   if (!m) return null
+  const [matched, first, second] = m
   const before = text.slice(0, m.index)
-  const after = text.slice(m.index + m[0].length)
+  const after = text.slice(m.index + matched.length)
   if (EVERY.test(before) || EVERY.test(after) || MORE_THAN_REPEAT.test(after)) return null
+
+  let repeat: Repeat
+  let days: number[] | null = null
+  let monthDay: number | null = null
+  if (m[0].match(ON_KIND)) {
+    repeat = first.toLowerCase() === 'weekday' ? WEEKDAYS : WEEKEND
+    days = ruleOf(repeat)!.days
+  } else if (ON_DAYS.test(matched)) {
+    days = second.toLowerCase().match(/mon|tue|wed|thu|fri|sat|sun/g)!.map((d) => DAY_NAMES.findIndex((name) => name.startsWith(d)))
+    if (first && days.length > 1) return null
+    repeat = first ? '2 weeks' : days.length === 1 ? 'weekly' : daysRepeat(days)
+  } else if (ON_MONTH_DAY.test(matched)) {
+    repeat = 'monthly'
+    monthDay = Number(first)
+  } else {
+    const n = first === undefined ? 1 : first.toLowerCase() === 'other' ? 2 : Number(first)
+    if (n < 1) return null
+    repeat = everyRepeat(n, second.toLowerCase() as Unit)
+  }
+
   const today = todayStr(now)
-  const [matched, unit, monthDay, , weekday] = m
-  // The weekday stays in the text, so a time next to it is read with it.
-  const rest = tidy(`${before} ${weekday ? DAY_NAMES[weekday.toLowerCase()] : ''} ${after}`)
+  const onDays = days && { n: 1, unit: 'week' as const, days }
+  // The first of the weekdays, today included, stays in the text: a time next to it is read with it.
+  const start = onDays && nextDay(addDays(today, -1), onDays).date
+  const rest = tidy(`${before} ${start ? DAY_NAMES[dayOfWeek(start)] : ''} ${after}`)
   if (rest === '') return null
   const found = parseDate(rest, now)
-  let { title, date } = found
-  if (weekday && date === null) return null
-  if (monthDay) {
-    date = nextMonthDay(now, Number(monthDay))
+  let { date } = found
+  if (onDays && date === null) return null
+  if (monthDay !== null) {
+    date = nextMonthDay(now, monthDay)
     if (date === null) return null
   }
   date ??= today
-  // The first one must still be ahead: on a Monday at noon, "every monday 9am" starts next week.
-  if (weekday && found.time && date === today && futureReminder(date, found.time, now.getTime()) === null) date = addDays(date, 7)
-  const repeat: Repeat = unit?.toLowerCase() === 'day' ? 'daily' : unit || weekday ? 'weekly' : 'monthly'
-  return { ...found, title, date, matched, repeat }
+  // Today's time has passed: the next of the weekdays, not today and not (as chrono reads the one name in the text) a week later.
+  if (onDays && start === today && found.time && (date === today || date === addDays(today, 7)) && futureReminder(today, found.time, now.getTime()) === null) {
+    date = nextDay(today, onDays).date
+  }
+  return { ...found, date, matched, repeat }
 }
 
 /** The next day with this number, today included. Months without it are passed over: repeating moves it earlier in those. */
@@ -135,11 +162,10 @@ function parseDate(text: string, now: Date): QuickParse {
 export const QUICK_ESTIMATE_MIN = 30
 
 const PRIORITY_LABELS = ['', 'Low priority', 'Medium priority', 'High priority']
-const REPEAT_LABELS: Record<Repeat, string> = { none: '', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' }
 
 /** 'Fri, Dec 18 · 3:00 PM · Every week · 30 min · High priority' */
 export function quickLabel(r: Omit<QuickParse, 'title' | 'matched'>, today: DateStr): string {
-  return [r.date && dateLabel(r.date, r.time, today), REPEAT_LABELS[r.repeat], r.date && `${QUICK_ESTIMATE_MIN} min`, PRIORITY_LABELS[r.priority]].filter(Boolean).join(' · ')
+  return [r.date && dateLabel(r.date, r.time, today), repeatLabel(r.repeat), r.date && `${QUICK_ESTIMATE_MIN} min`, PRIORITY_LABELS[r.priority]].filter(Boolean).join(' · ')
 }
 
 function dateLabel(date: DateStr, time: string | null, today: DateStr): string {

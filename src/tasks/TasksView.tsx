@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isOnline } from '../sync/index'
 import { tabKeys } from '../ui/tabKeys'
 import { replaceState, TaskEditor, useCanGoBack } from './TaskEditor'
-import { GhostRow, useDoneGhosts, withGhosts } from './DoneGhost'
-import { TaskRow } from './TaskRow'
-import { addTaskFromText } from './addTaskFromText'
-import { futureReminder, quickLabel, quickParse } from './quickParse'
+import { AddTask } from './AddTask'
+import { TaskList } from './TaskList'
 import { useTasksStore } from './tasksStore'
-import { bucket, type Task } from './taskModel'
+import { bucket } from './taskModel'
 import { useToday } from './useToday'
 
 const TABS = [
@@ -17,6 +15,12 @@ const TABS = [
   { id: 'nodate', label: 'No date', key: 'noDate' },
   { id: 'done', label: 'Done', key: 'done' },
 ] as const
+const EMPTY: Record<string, string> = {
+  today: 'No tasks for today.',
+  upcoming: 'No tasks ahead. Add one with a day, like: Pay rent friday',
+  nodate: 'No tasks without a date.',
+  done: 'No finished tasks yet.',
+}
 export type TabId = (typeof TABS)[number]['id']
 
 export function tabFrom(value: string | null): TabId {
@@ -42,32 +46,12 @@ export function TasksView() {
   const serverSynced = useTasksStore((s) => s.serverSynced)
   const loaded = useTasksStore((s) => s.loaded)
   const buckets = useMemo(() => bucket(tasks, today), [tasks, today])
-  const [draft, setDraft] = useState('')
-  // Counts quick adds; non-zero shows the note. Each add restarts the 3 s timer.
-  const [added, setAdded] = useState<{ n: number; tab: TabId } | null>(null)
-  // What was read (date, repeat, priority) and dismissed with x; it stays dismissed until something else is read.
-  const [ignored, setIgnored] = useState<string | null>(null)
-  const parsed = useMemo(() => quickParse(draft, new Date()), [draft])
-  const parsedKey = parsed.date === null && parsed.priority === 0 ? null : `${parsed.matched}|${parsed.date}|${parsed.time}|${parsed.priority}`
-  const detected = parsedKey !== null && parsedKey !== ignored ? parsed : null
-  // A time already past today gets no reminder, so the chip does not promise one.
-  const reminderAt = detected?.date && detected.time ? futureReminder(detected.date, detected.time, Date.now()) : null
-  const shown = detected && reminderAt === null && detected.time ? { ...detected, time: null } : detected
-
-  useEffect(() => {
-    if (added === null) return
-    const t = setTimeout(() => setAdded(null), 3000)
-    return () => clearTimeout(t)
-  }, [added])
-
   const canGoBack = useCanGoBack()
   // With the editor open, switching tab or task replaces the entry, so Close (back) still leaves the editor.
   const inPlace = id ? replaceState(canGoBack) : undefined
 
   const current = TABS.find((t) => t.id === tab)!
   const list = buckets[current.key]
-  const { ghosts, drop } = useDoneGhosts(list, tab)
-  const rows = withGhosts(list, ghosts)
   // An empty cache is not proof of no tasks until the server has answered, or the device is offline with its cache loaded.
   const final = loaded && (serverSynced || !isOnline())
 
@@ -84,57 +68,12 @@ export function TasksView() {
     tabRefs.current[next]?.focus()
   }
 
-  const quickAdd = () => {
-    const typed = draft.trim()
-    if (!typed) return
-    // detected is null when nothing was read or the user dismissed it: then the text stays as typed.
-    const { landed } = addTaskFromText(typed, { parse: detected !== null })
-    setDraft('')
-    setIgnored(null)
-    setAdded((a) => ({ n: (a?.n ?? 0) + 1, tab: landed }))
-  }
-
   return (
     <div className="flex h-full">
       <section className={`min-w-0 flex-1 overflow-y-auto ${id ? 'hidden md:block' : ''}`}>
         <div className="mx-auto max-w-3xl px-6 py-8">
           <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
-          <input
-            ref={addRef}
-            aria-label="Add a task"
-            placeholder="Add a task, like: Gym every monday 7am !high"
-            value={draft}
-            onChange={(e) => { setDraft(e.target.value); if (e.target.value === '') setIgnored(null) }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                quickAdd()
-              }
-            }}
-            className="block w-full rounded border border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900"
-          />
-          <div aria-live="polite">
-            {shown && (
-              <span
-                aria-label={shown.date ? 'Detected date' : 'Detected priority'}
-                role="group"
-                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 py-0 pl-2.5 pr-0.5 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"
-              >
-                {quickLabel(shown, today)}
-                <button
-                  type="button"
-                  aria-label={shown.date ? 'Ignore date' : 'Ignore priority'}
-                  onClick={() => setIgnored(parsedKey)}
-                  className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-blue-200 dark:hover:bg-blue-900"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-          </div>
-          <p aria-live="polite" className="mt-1 h-5 text-sm text-neutral-500">
-            {added !== null && added.tab !== tab ? <span className="fx-toast">Added to {TABS.find((t) => t.id === added.tab)!.label}</span> : ''}
-          </p>
+          <AddTask inputRef={addRef} today={today} here={tab} />
           <div role="tablist" aria-label="Task lists" className="no-scrollbar mt-2 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-neutral-800">
             {TABS.map((t, i) => (
               <button
@@ -157,15 +96,9 @@ export function TasksView() {
             ))}
           </div>
           <div role="tabpanel" id="tasks-panel" aria-labelledby={`tasks-tab-${tab}`}>
-            {rows.length === 0 ? (
-              final ? <p className="py-6 text-neutral-500">No tasks</p> : null
-            ) : (
-              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {rows.map((r) => 'ghost' in r && r.ghost
-                  ? <GhostRow key={`g-${r.task.id}`} task={r.task} height={r.height} onDone={() => drop(r.task.id)} />
-                  : <TaskRow key={r.id} task={r as Task} today={today} href={`/tasks/${r.id}?tab=${tab}`} replaceState={inPlace} />)}
-              </ul>
-            )}
+            {list.length === 0 && final && <p className="py-6 text-neutral-500">{EMPTY[tab]}</p>}
+            {/* Mounted when empty too: the last row still fades out. */}
+            <TaskList tasks={list} today={today} tab={tab} grouped={tab === 'today' || tab === 'upcoming'} level="h2" replaceState={inPlace} />
           </div>
         </div>
       </section>

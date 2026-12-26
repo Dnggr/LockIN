@@ -1,7 +1,8 @@
 import type { Timestamp } from 'firebase/firestore'
-import { addDays, addMonthsClamped, daysBetween, todayStr, type DateStr } from './dates'
+import { addDays, daysBetween, todayStr, type DateStr } from './dates'
+import { nextDay, ruleOf, type Repeat } from './repeat'
 
-export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly'
+export type { Repeat }
 
 export interface Task {
   id: string
@@ -24,7 +25,7 @@ export interface Task {
   deletedAt: number | null
   /** Set when Undo on a repeating task trashed the next occurrence it had made: hidden from Trash, and a later tick may make it again. */
   undoTrashed?: boolean
-  /** Monthly repeats: the day of month a date had before a short month moved it earlier. */
+  /** Monthly and yearly repeats: the day of month a date had before a short month moved it earlier. */
   monthDays?: MonthDays
 }
 
@@ -65,20 +66,6 @@ export function validateTask(t: Pick<Task, 'title' | 'deadline' | 'targetDate' |
 export function isOverdue(t: Task, today: DateStr): boolean {
   const day = taskDay(t)
   return t.status === 'open' && day !== null && day < today
-}
-
-const shifters: Record<Exclude<Repeat, 'none'>, (d: DateStr) => DateStr> = {
-  daily: (d) => addDays(d, 1),
-  weekly: (d) => addDays(d, 7),
-  monthly: (d) => addMonthsClamped(d, 1),
-}
-
-// R6: same interval as the repeat, same local clock time.
-export function shiftReminder(reminderAt: number, repeat: Exclude<Repeat, 'none'>): number {
-  const d = new Date(reminderAt)
-  const day = shifters[repeat](todayStr(d))
-  const [y, m, dd] = day.split('-').map(Number)
-  return new Date(y, m - 1, dd, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()).getTime()
 }
 
 /** The same clock time, `days` calendar days later (or earlier). */
@@ -140,33 +127,44 @@ export function learningMessage(ratio: number | null): string | null {
   return ratio !== null && ratio >= LEARN_THRESHOLD ? `Your tasks usually take ${ratio.toFixed(1)}x your estimate.` : null
 }
 
-/** One month later on the wanted day (31 Jan, 28 Feb, 31 Mar), and the note the next month needs, if this one is short. */
-function shiftMonth(d: DateStr, kept: MonthDay | undefined): { date: DateStr; keep: MonthDay | null } {
-  const day = kept?.on === d ? kept.day : Number(d.slice(8))
-  const date = addMonthsClamped(d, 1, day)
-  return { date, keep: Number(date.slice(8)) < day ? { day, on: date } : null }
-}
-
+/**
+ * The task's next occurrence. Days it has passed while the task was late are left out: a daily task ticked
+ * a week late comes back once, today, not seven times.
+ */
 export function nextOccurrence(t: Task, today: DateStr): { id: string; data: Omit<Task, 'id' | 'syncedAt'> } | null {
-  if (t.repeat === 'none') return null
-  const shift = shifters[t.repeat]
-  const monthDays: MonthDays = {}
-  const shiftDate = (field: 'deadline' | 'targetDate'): DateStr | null => {
-    const d = t[field]
-    if (d === null) return null
-    if (t.repeat !== 'monthly') return shift(d)
-    const { date, keep } = shiftMonth(d, t.monthDays?.[field])
-    if (keep) monthDays[field] = keep
-    return date
-  }
-  const deadline = shiftDate('deadline')
-  const targetDate = shiftDate('targetDate')
+  const rule = ruleOf(t.repeat)
+  if (rule === null) return null
   const from = taskDay(t)
-  // A monthly reminder keeps its distance to the task's day, so it follows the day through short months.
-  const shiftedReminder = (at: number) =>
-    t.repeat === 'monthly' && from !== null ? shiftReminderDays(at, daysBetween(from, day)) : shiftReminder(at, t.repeat as Exclude<Repeat, 'none'>)
+  let { deadline, targetDate } = t
+  let monthDays: MonthDays = t.monthDays ?? {}
+  let day = from ?? nextDay(today, rule).date
+  if (from !== null) {
+    let before: DateStr
+    do {
+      before = day
+      const kept = monthDays
+      monthDays = {}
+      const step = (field: 'deadline' | 'targetDate', d: DateStr) => {
+        const { date, short } = nextDay(d, rule, kept[field]?.on === d ? kept[field].day : undefined)
+        if (short !== null) monthDays[field] = { day: short, on: date }
+        return date
+      }
+      if (rule.unit === 'month' || rule.unit === 'year') {
+        targetDate = targetDate && step('targetDate', targetDate)
+        deadline = deadline && step('deadline', deadline)
+      } else {
+        // The task's own day decides; the deadline of one with a target keeps its distance.
+        const days = daysBetween(day, nextDay(day, rule).date)
+        targetDate = targetDate && addDays(targetDate, days)
+        deadline = deadline && addDays(deadline, days)
+      }
+      day = (targetDate ?? deadline) as DateStr
+      // A stored date that is not one never moves on: stop there.
+    } while (day < today && day > before)
+  } else {
+    monthDays = {}
+  }
   const seriesId = t.seriesId ?? t.id
-  const day = targetDate ?? deadline ?? shift(today)
   const { id: _id, syncedAt: _s, monthDays: _m, ...rest } = t
   return {
     id: `${seriesId}_${day}`,
@@ -179,7 +177,8 @@ export function nextOccurrence(t: Task, today: DateStr): { id: string; data: Omi
       completedAt: null,
       actualMin: null,
       pageId: null,
-      reminderAt: t.reminderAt === null ? null : shiftedReminder(t.reminderAt),
+      // It keeps its distance to the task's day, so it follows the day through short months.
+      reminderAt: t.reminderAt === null ? null : shiftReminderDays(t.reminderAt, daysBetween(from ?? today, day)),
       deletedAt: null,
       ...(Object.keys(monthDays).length > 0 ? { monthDays } : {}),
     },

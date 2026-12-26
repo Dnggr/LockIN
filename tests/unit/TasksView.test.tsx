@@ -24,7 +24,7 @@ vi.mock('../../src/notes/pagesRepo', () => ({
 
 import { dismissToast, useToastStore } from '../../src/ui/toast'
 import { isOnline } from '../../src/sync/index'
-import { createTask, setTaskDone, trashUndoneNext } from '../../src/tasks/tasksRepo'
+import { createTask, setTaskDone, trashUndoneNext, updateTask } from '../../src/tasks/tasksRepo'
 import { useTasksStore } from '../../src/tasks/tasksStore'
 import { usePagesStore } from '../../src/notes/pagesStore'
 import { TasksView } from '../../src/tasks/TasksView'
@@ -120,10 +120,11 @@ describe('TasksView tabs', () => {
   it('a row shows Overdue, the estimate → limit chip and the priority', () => {
     show()
     const late = screen.getByRole('listitem', { name: 'Late' })
-    expect(within(late).getByText('Overdue')).toHaveClass('text-red-600')
+    expect(within(late).getByText(/^Overdue · /)).toHaveClass('text-red-600')
     expect(within(late).getByText('60 → 45 min')).toBeInTheDocument()
     expect(within(late).getByLabelText('Priority: High')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: 'Now' })).getByText('Today')).toBeInTheDocument()
+    // The heading above says Today.
+    expect(within(screen.getByRole('listitem', { name: 'Now' })).queryByText('Today')).toBeNull()
   })
 
   it('ticking a row calls setTaskDone with every known id, trashed included', async () => {
@@ -274,34 +275,34 @@ describe('TasksView quick add and empty state', () => {
   it('shows no "No tasks" before the first server answer', () => {
     useTasksStore.setState({ tasks: [], serverSynced: false })
     show()
-    expect(screen.queryByText('No tasks')).toBeNull()
+    expect(screen.queryByText(/^No (finished )?tasks/)).toBeNull()
   })
 
   it('shows "No tasks" once the server has answered', () => {
     useTasksStore.setState({ tasks: [], serverSynced: true })
     show()
-    expect(screen.getByText('No tasks')).toBeInTheDocument()
+    expect(screen.getByText(/^No (finished )?tasks/)).toBeInTheDocument()
   })
 
   it('offline with zero tasks (cache loaded), an empty tab says "No tasks"', () => {
     vi.mocked(isOnline).mockReturnValue(false)
     useTasksStore.setState({ tasks: [], serverSynced: false })
     show()
-    expect(screen.getByText('No tasks')).toBeInTheDocument()
+    expect(screen.getByText(/^No (finished )?tasks/)).toBeInTheDocument()
   })
 
   it('offline before the cache has loaded says nothing yet', () => {
     vi.mocked(isOnline).mockReturnValue(false)
     useTasksStore.setState({ tasks: [], serverSynced: false, loaded: false })
     show()
-    expect(screen.queryByText('No tasks')).toBeNull()
+    expect(screen.queryByText(/^No (finished )?tasks/)).toBeNull()
   })
 
   it('offline with a cache, an empty tab says "No tasks" without waiting', () => {
     vi.mocked(isOnline).mockReturnValue(false)
     useTasksStore.setState({ tasks: [task('Someday')], serverSynced: false })
     show()
-    expect(screen.getByText('No tasks')).toBeInTheDocument()
+    expect(screen.getByText(/^No (finished )?tasks/)).toBeInTheDocument()
   })
 })
 
@@ -515,5 +516,44 @@ describe('TasksView smart quick add', () => {
     enter()
     type('Submit DTR dec 20')
     expect(screen.getByLabelText('Detected date')).toBeInTheDocument()
+  })
+})
+
+describe('TasksView groups', () => {
+  const rows = (name: string) => within(screen.getByRole('heading', { name, level: 2 }).closest('div')!.parentElement!).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))
+  it('Overdue and Today are apart, and Upcoming has a heading per day', async () => {
+    const day = addDays(today, 5)
+    useTasksStore.setState({ tasks: [...fixture, task('Soon', { targetDate: addDays(today, 1) }), task('A', { targetDate: day }), task('B', { targetDate: day })] })
+    show()
+    expect(rows('Overdue')).toEqual(['Late'])
+    expect(rows('Today')).toEqual(['Now'])
+    await userEvent.click(tab(/^Upcoming/))
+    expect(rows('Tomorrow')).toEqual(['Soon'])
+    const names = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent!)
+    expect(names).toHaveLength(3)
+    expect(rows(names[2])).toEqual(['A', 'B'])
+  })
+  it('no heading when everything is for today', () => {
+    useTasksStore.setState({ tasks: [task('Now', { targetDate: today })] })
+    show()
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  })
+  it('moves what is overdue to today, except a repeat counted from its day, and Undo puts it back', async () => {
+    const late = addDays(today, -3)
+    useTasksStore.setState({ tasks: [
+      task('One', { targetDate: late, deadline: addDays(today, -2) }), task('Pills', { deadline: late, repeat: 'daily' }), task('Rent', { deadline: late, repeat: 'monthly' }), task('Now', { targetDate: today }),
+    ] })
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'Move 2 to today' }))
+    expect(vi.mocked(updateTask).mock.calls.map((c) => c.slice(1))).toEqual([['One', { targetDate: today, deadline: today }], ['Pills', { deadline: today }]])
+    expect(useToastStore.getState().message).toBe('Moved 2 tasks to today.')
+    vi.mocked(updateTask).mockClear()
+    useToastStore.getState().action!.run()
+    expect(vi.mocked(updateTask).mock.calls.map((c) => c.slice(1))).toEqual([['One', { targetDate: late, deadline: addDays(today, -2) }], ['Pills', { deadline: late }]])
+  })
+  it('a row says how it repeats', () => {
+    useTasksStore.setState({ tasks: [task('Gym', { targetDate: today, repeat: 'on 1,3' })] })
+    show()
+    expect(screen.getByText('Every Mon, Wed')).toBeInTheDocument()
   })
 })

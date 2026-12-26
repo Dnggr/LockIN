@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bucket, effectivePct, estimateRatio, isOverdue, learningMessage, limitFor, shiftReminder, needsSplit, nextOccurrence, suggestTarget, taskDay, validateTask, TITLE_MAX,
+  bucket, effectivePct, estimateRatio, isOverdue, learningMessage, limitFor, needsSplit, nextOccurrence, suggestTarget, taskDay, validateTask, TITLE_MAX,
   type Task,
 } from '../../src/tasks/taskModel'
-import { addDays } from '../../src/tasks/dates'
+import { addDays, todayStr } from '../../src/tasks/dates'
+import { daysRepeat, repeatLabel, toRepeat } from '../../src/tasks/repeat'
 
 const mk = (o: Partial<Task> = {}): Task => ({
   id: 't1', title: 'T', notes: '', priority: 0, deadline: null, targetDate: null, estimateMin: null,
   limitMin: null, actualMin: null, status: 'open', reminderAt: null, repeat: 'none', pageId: null,
   seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null, ...o,
 })
+
 
 describe('limitFor / suggestTarget / needsSplit', () => {
   it('limitFor rounds', () => {
@@ -127,6 +129,48 @@ describe('nextOccurrence', () => {
   })
 })
 
+describe('more ways to repeat', () => {
+  // 2026-12-15 is a Tuesday.
+  const next = (repeat: Task['repeat'], targetDate: string, today = targetDate, o: Partial<Task> = {}) => nextOccurrence(mk({ repeat, targetDate, ...o }), today)!.data
+  it.each([
+    ['on 1,2,3,4,5', '2026-12-18', '2026-12-21'],
+    ['on 1,3', '2026-12-15', '2026-12-16'],
+    ['on 1,3', '2026-12-16', '2026-12-21'],
+    ['on 2', '2026-12-15', '2026-12-22'],
+    ['3 days', '2026-12-30', '2027-01-02'],
+    ['2 weeks', '2026-12-15', '2026-12-29'],
+    ['3 months', '2026-11-30', '2027-02-28'],
+    ['yearly', '2026-12-15', '2027-12-15'],
+    ['yearly', '2028-02-29', '2029-02-28'],
+  ] as const)('%s from %s', (repeat, from, to) => expect(next(repeat, from).targetDate).toBe(to))
+
+  it('29 February comes back in the next leap year', () => {
+    let t = mk({ repeat: 'yearly', targetDate: '2028-02-29' })
+    for (const day of ['2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29']) {
+      t = { ...nextOccurrence(t, '2028-01-01')!.data, id: 'n', syncedAt: null }
+      expect(t.targetDate).toBe(day)
+    }
+  })
+  it('a task ticked late skips the days that passed, in its own rhythm', () => {
+    expect(next('daily', '2026-12-08', '2026-12-15').targetDate).toBe('2026-12-15')
+    expect(next('daily', '2026-12-15', '2026-12-15').targetDate).toBe('2026-12-16')
+    expect(next('weekly', '2026-11-16', '2026-12-15').targetDate).toBe('2026-12-21')
+    expect(next('2 weeks', '2026-11-16', '2026-12-15').targetDate).toBe('2026-12-28')
+    expect(next('monthly', '2026-08-31', '2026-12-15').targetDate).toBe('2026-12-31')
+  })
+  it('the deadline and the reminder keep their distance', () => {
+    const at = (d: number) => new Date(2026, 11, d, 9).getTime()
+    const n = next('on 1,3', '2026-12-09', '2026-12-15', { deadline: '2026-12-10', reminderAt: at(8) })
+    expect([n.targetDate, n.deadline, n.reminderAt]).toEqual(['2026-12-16', '2026-12-17', at(15)])
+  })
+  it('a stored date that is not one does not hang it', () => expect(next('on 1', 'ok', '2026-12-15')).toBeTruthy())
+  it('knows a repeat from anything else, and names it', () => {
+    for (const bad of ['1 days', '0 weeks', '100 days', 'on ', 'on 7', 'on 1,', 'hourly', 5, null]) expect(toRepeat(bad)).toBe('none')
+    expect(['daily', 'on 1,2,3,4,5', 'on 0,1', '2 weeks', 'yearly', 'none'].map((r) => repeatLabel(toRepeat(r)))).toEqual(['Every day', 'Every weekday', 'Every Mon, Sun', 'Every 2 weeks', 'Every year', ''])
+    expect(daysRepeat([5, 1, 1])).toBe('on 1,5')
+  })
+})
+
 describe('bucket', () => {
   const today = '2026-12-15'
   it('splits and orders', () => {
@@ -195,15 +239,19 @@ describe('reminder on another day (Q-5, round 2)', () => {
 
 describe('R6 reminder shift', () => {
   const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m, d, h, min).getTime()
+  const next = (y: number, m: number, d: number, reminderAt: number, repeat: Task['repeat']) => {
+    const deadline = todayStr(new Date(y, m, d))
+    return nextOccurrence(mk({ repeat, deadline, reminderAt }), deadline)!.data.reminderAt
+  }
   it('daily keeps local clock time across a month end', () => {
-    expect(shiftReminder(at(2026, 0, 31, 9, 30), 'daily')).toBe(at(2026, 1, 1, 9, 30))
+    expect(next(2026, 0, 31, at(2026, 0, 31, 9, 30), 'daily')).toBe(at(2026, 1, 1, 9, 30))
   })
   it('weekly +7 days', () => {
-    expect(shiftReminder(at(2026, 11, 28, 8, 15), 'weekly')).toBe(at(2027, 0, 4, 8, 15))
+    expect(next(2026, 11, 28, at(2026, 11, 28, 8, 15), 'weekly')).toBe(at(2027, 0, 4, 8, 15))
   })
   it('monthly clamps Jan 31 to Feb end', () => {
-    expect(shiftReminder(at(2027, 0, 31), 'monthly')).toBe(at(2027, 1, 28))
-    expect(shiftReminder(at(2028, 0, 31), 'monthly')).toBe(at(2028, 1, 29))
+    expect(next(2027, 0, 31, at(2027, 0, 31), 'monthly')).toBe(at(2027, 1, 28))
+    expect(next(2028, 0, 31, at(2028, 0, 31), 'monthly')).toBe(at(2028, 1, 29))
   })
   it('nextOccurrence shifts reminderAt, null stays null', () => {
     const r = at(2026, 11, 15, 9)

@@ -162,8 +162,13 @@ notes stay. Uninstall from Settings → Apps.
   cell, and from the last one to a new row. Imported and exported Markdown tables stay tables. An older LockIN shows
   such a note but does not let you edit it, so update every device.
 - **Add a task in one line:** "Gym every monday 7am !high" sets the day, the reminder, the repeat and the priority.
-  It reads every day, every week, every Monday, every month (on the 5th), and !high, !medium and !low. What it read shows
-  under the box; × keeps your words as typed.
+  What it read shows under the box; × keeps your words as typed. The box is on Today too.
+- **More ways to repeat a task:** weekdays, certain days (Mon and Wed), every few days, weeks, months or years, and
+  yearly. In the box: "every weekday", "every mon and wed", "every 2 weeks", "every other day", "every month on the 5th".
+  An older LockIN shows such a task as not repeating, so update every device.
+- **A repeating task ticked late comes back once.** Before, a daily task left for a week had to be ticked seven times.
+- **Tasks are grouped:** Overdue and Today, and a heading per day in Upcoming. One button moves what is overdue to
+  today, with Undo. A task that repeats by week, month or year stays, as moving it would move all that follow.
 - **Search finds more tasks:** by words in any order, with or without accents, and in a task's notes.
 - **Settings, Your data, Find unused pictures:** removes pictures you took out of your notes. It keeps what a note,
   the Trash, a template or the version history still shows, and everything newer than 30 days, and asks first.

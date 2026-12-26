@@ -11,7 +11,8 @@ import {
 } from 'firebase/firestore'
 import { listenLocal, type RepoCtx } from '../sync/collectionSync'
 import { todayStr } from './dates'
-import { nextOccurrence, TITLE_MAX, type MonthDay, type MonthDays, type Repeat, type Task } from './taskModel'
+import { nextOccurrence, TITLE_MAX, type MonthDay, type MonthDays, type Task } from './taskModel'
+import { toRepeat } from './repeat'
 
 export type { RepoCtx }
 
@@ -106,7 +107,6 @@ export function trashUndoneNext(ctx: RepoCtx, id: string): void {
 export const restoreTask = (ctx: RepoCtx, id: string): void => setDeletedAt(ctx, id, null)
 
 const PRIORITIES = [0, 1, 2, 3] as const
-const REPEATS: readonly Repeat[] = ['none', 'daily', 'weekly', 'monthly']
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
@@ -137,7 +137,7 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     actualMin: num(d.actualMin),
     status: d.status === 'done' ? 'done' : 'open',
     reminderAt: num(d.reminderAt),
-    repeat: REPEATS.find((r) => r === d.repeat) ?? 'none',
+    repeat: toRepeat(d.repeat),
     pageId: str(d.pageId),
     seriesId: str(d.seriesId),
     completedAt: num(d.completedAt),
