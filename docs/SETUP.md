@@ -167,8 +167,10 @@ notes stay. Uninstall from Settings → Apps.
   yearly. In the box: "every weekday", "every mon and wed", "every 2 weeks", "every other day", "every month on the 5th".
   An older LockIN shows such a task as not repeating, so update every device.
 - **Subtasks:** the steps of a task, with a tick each. Paste a list to add one per line. Lists show how many are done,
-  and open to tick them. A repeating task comes back with its subtasks not done. An older LockIN does not show them.
+  and open to tick them. Drag the dots to move one, or press Space on them and use the arrow keys. A repeating task comes back with its subtasks not done. An older LockIN does not show them.
 - **A task's day in one tap:** Today, Tomorrow or Next Monday, under Target date.
+- **Phone:** the week in Calendar fits the screen, with a bigger + on each day, and a note's title has the whole width.
+- **Computer:** icons in the sidebar.
 - **Keyboard:** t for a new task, Esc closes the open one. The place to press around a task's box is bigger on phones.
 - **A repeating task ticked late comes back once.** Before, a daily task left for a week had to be ticked seven times.
 - **Tasks are grouped:** Overdue and Today, and a heading per day in Upcoming. One button moves what is overdue to

@@ -49,7 +49,7 @@ function PhoneSyncNotice() {
 }
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
-  `block rounded px-3 py-1.5 text-sm ${
+  `flex items-center gap-2.5 rounded px-3 py-1.5 text-sm ${
     isActive
       ? 'bg-neutral-200 font-medium text-neutral-900 dark:bg-neutral-800 dark:text-white'
       : 'text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800'
@@ -71,10 +71,7 @@ function NotesHome({ onSearch }: { onSearch(): void }) {
           onClick={onSearch}
           className="mb-2 ml-auto flex h-9 w-9 items-center justify-center rounded text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800"
         >
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="m13 13 4 4" />
-          </svg>
+          <Icon name="search" />
         </button>
         <PageTree />
       </div>
@@ -100,7 +97,7 @@ function JournalLink() {
   const pages = usePagesStore((s) => s.pages)
   const note = useMatch('/page/:id/*')
   const active = useMatch('/journal') !== null || isInJournal(pages, note?.params.id)
-  return <Link to="/journal" aria-current={active ? 'page' : undefined} className={navItem({ isActive: active })}>Journal</Link>
+  return <Link to="/journal" aria-current={active ? 'page' : undefined} className={navItem({ isActive: active })}><Icon name="journal" className="h-4 w-4" />Journal</Link>
 }
 
 /** `/journal` finds or makes today's note and replaces itself with it. */
@@ -141,7 +138,10 @@ function BarLink({ to, tab, children }: { to: string; tab: NonNullable<ReturnTyp
   )
 }
 
-const MORE: [to: string, icon: IconName, label: string][] = [
+type Place = [to: string, icon: IconName, label: string]
+const TASKS: Place = ['/tasks', 'tasks', 'Tasks']
+const CALENDAR: Place = ['/calendar', 'calendar', 'Calendar']
+const MORE: Place[] = [
   ['/focus', 'focus', 'Focus'],
   ['/health', 'health', 'Health'],
   ['/motivation', 'motivation', 'Motivation'],
@@ -152,7 +152,7 @@ const MORE: [to: string, icon: IconName, label: string][] = [
   ['/settings', 'settings', 'Settings'],
 ]
 
-const moreItem = (state: { isActive: boolean }) => `${navItem(state)} !flex min-h-11 items-center gap-3 !text-base`
+const moreItem = (state: { isActive: boolean }) => `${navItem(state)} min-h-11 !gap-3 !text-base`
 
 /** Phone only: what the desktop sidebar holds below the tree. */
 function More() {
@@ -251,26 +251,19 @@ export function AppShell() {
             onClick={() => setSearchOpen(true)}
             className="flex w-full items-center justify-between rounded px-3 py-1.5 text-left text-sm text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800"
           >
-            <span>Search</span>
+            <span className="flex items-center gap-2.5"><Icon name="search" className="h-4 w-4" />Search</span>
             <kbd className="text-xs text-neutral-400">Ctrl+K</kbd>
           </button>
-          <NavLink to="/today" className={navItem}>Today</NavLink>
+          <NavLink to="/today" className={navItem}><Icon name="today" className="h-4 w-4" />Today</NavLink>
           <JournalLink />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           <PageTree />
         </div>
         <nav className="space-y-0.5 border-t border-neutral-200 p-2 dark:border-neutral-800">
-          <NavLink to="/tasks" className={navItem}>Tasks</NavLink>
-          <NavLink to="/calendar" className={navItem}>Calendar</NavLink>
-          <NavLink to="/focus" className={navItem}>Focus</NavLink>
-          <NavLink to="/health" className={navItem}>Health</NavLink>
-          <NavLink to="/motivation" className={navItem}>Motivation</NavLink>
-          <NavLink to="/review" className={navItem}>Weekly review</NavLink>
-          <NavLink to="/stats" className={navItem}>Stats</NavLink>
-          <NavLink to="/templates" className={navItem}>Templates</NavLink>
-          <NavLink to="/trash" className={navItem}>Trash</NavLink>
-          <NavLink to="/settings" className={navItem}>Settings</NavLink>
+          {[TASKS, CALENDAR, ...MORE].map(([to, icon, label]) => (
+            <NavLink key={to} to={to} className={navItem}><Icon name={icon} className="h-4 w-4" />{label}</NavLink>
+          ))}
         </nav>
         <div className="border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
           <Badge />

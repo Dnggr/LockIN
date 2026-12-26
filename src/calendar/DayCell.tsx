@@ -44,6 +44,7 @@ export function DayCell({
   limit = Infinity,
   onMore,
   label,
+  compact = false,
 }: {
   day: DateStr
   entry: DayEntry
@@ -53,6 +54,8 @@ export function DayCell({
   limit?: number
   onMore?: (day: DateStr) => void
   label?: string
+  /** On a phone: no taller than what is on it. */
+  compact?: boolean
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: day })
   const isToday = day === today
@@ -62,7 +65,7 @@ export function DayCell({
     <div
       ref={setNodeRef}
       data-day={day}
-      className={`min-h-20 min-w-0 border border-neutral-200 p-1 dark:border-neutral-800 ${dimmed ? 'opacity-50' : ''} ${
+      className={`${compact ? 'min-h-12 md:min-h-20' : 'min-h-20'} min-w-0 border border-neutral-200 p-1 dark:border-neutral-800 ${dimmed ? 'opacity-50' : ''} ${
         isOver ? 'bg-blue-50 dark:bg-blue-950/40' : ''
       }`}
     >
@@ -76,7 +79,7 @@ export function DayCell({
         <Link
           to={`/tasks/new?deadline=${day}`}
           aria-label={`Add task on ${day}`}
-          className="rounded px-1.5 text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+          className={`rounded text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 ${compact ? '-m-1 flex h-9 w-11 items-center justify-center text-base md:m-0 md:block md:h-auto md:w-auto md:px-1.5 md:text-xs' : 'px-1.5'}`}
         >
           +
         </Link>

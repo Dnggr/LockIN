@@ -1,4 +1,7 @@
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useEffect, useId, useRef, useState } from 'react'
+import { orderBetween } from '../notes/pageModel'
 import { registerFlush } from '../sync/flushRegistry'
 import { showToast } from '../ui/toast'
 import { Check } from './TaskRow'
@@ -25,7 +28,8 @@ function useKeep(keep: () => void) {
   }, [])
 }
 
-function Item({ sub, onPatch, onNext }: { sub: Subtask & { id: string }; onPatch: OnPatch; onNext(): void }) {
+function Item({ sub, canMove, onPatch, onNext }: { sub: Subtask & { id: string }; canMove: boolean; onPatch: OnPatch; onNext(): void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: sub.id })
   // Null while it is not being changed: then it shows what is stored, also a change from another device.
   const [text, setTextState] = useState<string | null>(null)
   const typed = useRef<string | null>(null)
@@ -45,7 +49,11 @@ function Item({ sub, onPatch, onNext }: { sub: Subtask & { id: string }; onPatch
   }
 
   return (
-    <li className="flex items-center gap-2.5">
+    <li
+      ref={setNodeRef}
+      style={{ transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined, transition }}
+      className={`flex items-center gap-2.5 ${isDragging ? 'relative z-10 rounded bg-neutral-100 shadow dark:bg-neutral-800' : ''}`}
+    >
       <Check label={`Done: ${sub.title}`} checked={sub.done} onChange={(done) => onPatch(sub.id, { done })} />
       <input
         aria-label={`Subtask: ${sub.title}`}
@@ -70,17 +78,53 @@ function Item({ sub, onPatch, onNext }: { sub: Subtask & { id: string }; onPatch
         type="button"
         aria-label={`Delete subtask: ${sub.title}`}
         onClick={remove}
-        className="flex size-8 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
       >
         ×
       </button>
+      {canMove && (
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Move subtask: ${sub.title}`}
+          title="Drag to move"
+          // Only the handle takes the touch, at once: a swipe anywhere else still scrolls.
+          className="-ml-2 flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 active:cursor-grabbing dark:hover:bg-neutral-800"
+        >
+          <svg aria-hidden="true" viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
+            {[2, 8].flatMap((x) => [3, 8, 13].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />))}
+          </svg>
+        </button>
+      )}
     </li>
   )
 }
 
-/** The steps of a task: tick, change, delete, and a box that adds one per line. */
+/** The steps of a task: tick, change, move, delete, and a box that adds one per line. */
 export function SubtaskField({ subtasks, onPatch }: { subtasks: Subtasks | undefined; onPatch: OnPatch }) {
-  const list = subtaskList({ subtasks })
+  // The place just dropped at, until the store has it: without it the row would jump back for a moment.
+  const [moved, setMoved] = useState<{ id: string; order: number } | null>(null)
+  const stored = moved && subtasks?.[moved.id]
+  if (moved && (!stored || stored.order === moved.order)) setMoved(null)
+  const list = subtaskList({ subtasks: stored ? { ...subtasks, [moved.id]: { ...stored, order: moved.order } } : subtasks })
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const [dragging, setDragging] = useState(false)
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(false)
+    const from = list.findIndex((s) => s.id === active.id)
+    const to = list.findIndex((s) => s.id === over?.id)
+    if (from < 0 || to < 0 || from === to) return
+    const next = arrayMove(list, from, to)
+    // Only the moved one is written, so a move on one device and a tick on another both stay.
+    const order = orderBetween(next[to - 1]?.order ?? null, next[to + 1]?.order ?? null)
+    setMoved({ id: list[from].id, order })
+    onPatch(list[from].id, { order })
+  }
   const label = useId()
   const box = useRef<HTMLInputElement>(null)
   const [draft, setDraftState] = useState('')
@@ -109,9 +153,16 @@ export function SubtaskField({ subtasks, onPatch }: { subtasks: Subtasks | undef
         Subtasks{list.length > 0 && <span className="text-neutral-500">{` ${list.filter((s) => s.done).length}/${list.length}`}</span>}
       </span>
       {list.length > 0 && (
-        <ul className="mt-1">
-          {list.map((s) => <Item key={s.id} sub={s} onPatch={onPatch} onNext={() => box.current?.focus()} />)}
-        </ul>
+        // Esc puts a moving one back; it must not close the task too.
+        <div onKeyDown={(e) => { if (dragging && e.key === 'Escape') e.preventDefault() }}>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setDragging(true)} onDragEnd={onDragEnd} onDragCancel={() => setDragging(false)}>
+            <SortableContext items={list} strategy={verticalListSortingStrategy}>
+              <ul className="mt-1">
+                {list.map((s) => <Item key={s.id} sub={s} canMove={list.length > 1} onPatch={onPatch} onNext={() => box.current?.focus()} />)}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        </div>
       )}
       {full ? <p className="mt-1 text-xs text-neutral-500">{`A task can have ${MAX_SUBTASKS} subtasks.`}</p> : (
         <div className="mt-1 flex">

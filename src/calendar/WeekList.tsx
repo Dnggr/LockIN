@@ -13,6 +13,7 @@ export function WeekList({ days, entries, today }: { days: DateStr[]; entries: M
             day={d}
             entry={entries.get(d) ?? EMPTY}
             today={today}
+            compact
             label={localDate(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
           />
         </div>

@@ -135,12 +135,13 @@ function OpenNote({ pageId }: { pageId: string }) {
           </button>
         </div>
       )}
-      <div className="mb-4 flex items-start gap-1">
+      {/* Phone: the title has the whole width, with Copy and History above it. */}
+      <div className="mb-4 flex flex-wrap items-start justify-end gap-1 md:flex-nowrap">
         <textarea
           ref={titleRef}
           rows={1}
           aria-label="Title"
-          className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold outline-none"
+          className="order-last min-w-0 basis-full resize-none overflow-hidden bg-transparent text-2xl md:order-none md:flex-1 md:text-3xl font-bold outline-none"
           placeholder="Untitled"
           maxLength={MAX_TITLE_LENGTH}
           value={title}
@@ -164,13 +165,13 @@ function OpenNote({ pageId }: { pageId: string }) {
           type="button"
           title={getPlatform() === 'android' ? undefined : 'Copy this note as Markdown text'}
           onClick={() => void shareNote(latest.current.title, latest.current.content)}
-          className="mt-2 shrink-0 rounded px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className="-mt-3 shrink-0 rounded px-2 py-1 text-sm md:mt-2 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           {getPlatform() === 'android' ? 'Share' : 'Copy'}
         </button>
         <Link
           to={`/page/${pageId}/history`}
-          className="mt-2 shrink-0 rounded px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className="-mt-3 shrink-0 rounded px-2 py-1 text-sm md:mt-2 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           History
         </Link>

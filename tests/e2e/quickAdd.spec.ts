@@ -89,3 +89,67 @@ test('phone: subtasks are added in the task, ticked in the list, and kept', asyn
   await expect(page.getByRole('checkbox', { name: 'Done: Plan the trip' })).not.toBeChecked()
   await ctx.close()
 })
+
+test('subtasks move by mouse, by touch and by keyboard, and stay there', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true })
+  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  const page = await ctx.newPage()
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Add a task' }).fill('Trip today')
+  await page.keyboard.press('Enter')
+  await page.getByRole('link', { name: 'Trip' }).click()
+  const add = page.getByRole('textbox', { name: 'Add a subtask' })
+  for (const t of ['A', 'B', 'C']) { await add.fill(t); await add.press('Enter') }
+  const order = () => page.getByRole('textbox', { name: /^Subtask: / }).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value).join(''))
+  await expect.poll(order).toBe('ABC')
+  const at = async (name: string) => {
+    const b = (await page.getByRole('button', { name: `Move subtask: ${name}` }).boundingBox())!
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }
+
+  const [a, c] = [await at('A'), await at('C')]
+  await page.mouse.move(a.x, a.y)
+  await page.mouse.down()
+  await page.mouse.move(a.x, a.y + 10)
+  await page.mouse.move(c.x, c.y + 4, { steps: 5 })
+  await page.screenshot({ path: 'test-results/subtasks-drag.png' })
+  await page.mouse.up()
+  await expect.poll(order).toBe('BCA')
+
+  // A finger on the handle drags at once.
+  const [b2, a2] = [await at('B'), await at('A')]
+  const cdp = await ctx.newCDPSession(page)
+  const touch = (type: string, y?: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: y === undefined ? [] : [{ x: a2.x, y }] })
+  await touch('touchStart', a2.y)
+  for (let i = 1; i <= 6; i++) await touch('touchMove', a2.y + ((b2.y - 4 - a2.y) * i) / 6)
+  await touch('touchEnd')
+  await expect.poll(order).toBe('ABC')
+
+  // Esc puts it back and leaves the task open; Space drops it.
+  const handle = page.getByRole('button', { name: 'Move subtask: C' })
+  await handle.focus()
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Escape')
+  await expect(add).toBeVisible()
+  expect(await order()).toBe('ABC')
+  await page.waitForTimeout(300)
+  await handle.focus()
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Space')
+  await expect.poll(order).toBe('ACB')
+
+  await page.waitForTimeout(500)
+  await page.reload()
+  await expect.poll(order).toBe('ACB')
+  // A new one still goes last.
+  await add.fill('D')
+  await add.press('Enter')
+  await expect.poll(order).toBe('ACBD')
+  await ctx.close()
+})
