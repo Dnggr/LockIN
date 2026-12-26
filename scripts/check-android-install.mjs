@@ -62,8 +62,9 @@ if (mode === 'old-webview') {
 await tap(/^(Start|Use without an account)$/)
 await tap('Notes')
 await tap('Create your first page')
-await tap(/^(Title|Untitled)$/)
-await sleep(1000)
+// The title of a new note has the focus. An empty one has no name on Android's side, so it is not looked for.
+await find(/^Start writing/)
+await sleep(1500)
 shell('input', 'text', NOTE)
 await find(NOTE)
 await sleep(4000) // autosave
