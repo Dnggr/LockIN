@@ -39,9 +39,9 @@ public class IncomingPlugin extends Plugin {
             File[] old = folder().listFiles();
             if (old != null) for (File f : old) f.delete();
         });
-        accept(getActivity().getIntent());
     }
 
+    /** Also called for the intent that started the app: BridgeActivity passes it on once the plugins are loaded. */
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);

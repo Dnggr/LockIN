@@ -114,9 +114,10 @@ if (mode === 'share') {
   await tap('Notes')
   await find('Shared picture')
   await sleep(2000)
-  const names = screen().map((n) => n.names[0] || n.names[1])
+  // One such button for each note; its title is read out more than once.
+  const names = screen().filter((n) => n.cls.endsWith('.Button')).map((n) => n.names[0] || n.names[1])
   for (const title of ['SharedWhileClosed', 'SharedWhileOpen', 'Shared picture']) {
-    const n = names.filter((t) => t === title).length
+    const n = names.filter((t) => t === `More actions for ${title}`).length
     if (n !== 1) throw new Error(`"${title}" is in the list ${n} times: ${names.filter(Boolean).join(' | ')}`)
   }
   shot('shared-list')
