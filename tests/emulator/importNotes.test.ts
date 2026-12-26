@@ -64,6 +64,6 @@ it('one file becomes one top-level note after the others', { timeout: 30000 }, a
 
 it('a file over the note limit is reported and nothing is left behind', async () => {
   const d = await openDevice(uniqueEmail('mdbig'), true)
-  expect(await importMarkdown(d.ctx, [{ path: 'big.txt', text: 'x'.repeat(600_000) }])).toEqual({ added: 0, failed: 1, openId: null })
+  expect(await importMarkdown(d.ctx, [{ path: 'big.txt', text: 'x'.repeat(600_000) }])).toEqual({ added: 0, failed: 1, picturesFailed: 0, openId: null })
   expect(await pagesOf(d)).toEqual([])
 })

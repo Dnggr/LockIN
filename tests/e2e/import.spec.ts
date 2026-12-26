@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { strToU8, zipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
 import { badge, createUser, editor, goOffline, goOnline, newPage, openDevice, serverGet, typeInEditor } from './helpers'
 
@@ -70,5 +71,46 @@ test('Markdown files come in offline, open, link to each other, and sync later',
   await goOnline(ctx)
   await expect(badge(page)).toHaveText('Synced')
   expect((await serverGet(`users/${user.uid}/pages/${id}`)).status).toBe(200)
+  await ctx.close()
+})
+
+test('pictures in a zip of Markdown notes become pictures in the notes', async ({ browser }) => {
+  const ctx = await browser.newContext()
+  const user = await createUser('imp-pic')
+  const page = await openDevice(ctx, user, 'P')
+  await settings(page)
+  const png = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 40, height: 20 })
+    c.getContext('2d')!.fillRect(0, 0, 40, 20)
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  const buffer = Buffer.from(zipSync({
+    'Vault/Trip/Day.md': strToU8('Before ![the map](img/map.png) after\n\n![[broken.png]]'),
+    'Vault/Other.md': strToU8('![[map.png]]'),
+    'Vault/Trip/img/map.png': new Uint8Array(Buffer.from(png, 'base64')),
+    'Vault/broken.png': strToU8('not a picture'),
+  }))
+  await choose(page, { name: 'vault.zip', mimeType: 'application/zip', buffer })
+  await expect(page.getByText('The pictures they show are added too.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add notes' }).click()
+  await expect(page.getByText('Added 3 notes. 1 picture could not be read.')).toBeVisible()
+  await expect(badge(page)).toHaveText('Synced')
+
+  // On another device: both notes show the one stored picture.
+  const other = await openDevice(await browser.newContext(), user, 'Q')
+  const expand = sidebar(other).getByRole('button', { name: /expand/i })
+  for (const note of ['Day', 'Other']) {
+    await expect(sidebar(other).getByText(/^Imported/)).toBeVisible()
+    while (!(await sidebar(other).getByText(note, { exact: true }).isVisible()) && (await expand.count())) await expand.first().click()
+    await sidebar(other).getByText(note, { exact: true }).click()
+    const img = editor(other).locator('img')
+    await expect(img).toHaveCount(1)
+    expect(await img.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth))).toBe(40)
+    if (note === 'Day') {
+      await expect(img).toHaveAttribute('alt', 'the map')
+      await expect(editor(other)).toContainText('[broken.png]')
+    }
+  }
+  await other.context().close()
   await ctx.close()
 })

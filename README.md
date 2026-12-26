@@ -47,7 +47,7 @@ along. To update, install the newer file over the old one; your notes stay. **Se
 - **Export:** Settings, Your data, Export my data saves everything as JSON plus your notes
   as Markdown.
 - **Backups (desktop, no account):** a copy for each of the last 7 days used, on your computer.
-- **Import:** restores a LockIN export, or adds Markdown and text files (Obsidian, Notion) as notes.
+- **Import:** restores a LockIN export, or adds Markdown and text files (Obsidian, Notion) as notes, with their pictures.
 - **No account needed:** everything can stay on your device. You can add sync later and keep your notes.
 - **Your own sync:** your data stays in your own Firebase project and syncs across devices.
 

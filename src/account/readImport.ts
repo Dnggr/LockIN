@@ -1,4 +1,4 @@
-import { strFromU8, unzip } from 'fflate'
+import { strFromU8, unzip, unzipSync } from 'fflate'
 import { isImageData, toDataUrl } from '../notes/imageData'
 import { EXPORT_COLLECTIONS } from './exportData'
 import { ImportError, type BackupData, type Found, type TextFile } from './importTypes'
@@ -13,9 +13,11 @@ const isZip = (name: string) => /\.zip$/i.test(name)
 const isJson = (name: string) => /\.json$/i.test(name)
 /** Folders, and files a system or an app leaves behind: not the user's, so not even counted. */
 const isNoise = (path: string) => path.endsWith('/') || path.split('/').some((p) => p.startsWith('.') || p === '__MACOSX')
-/** `data.json` at the top, or one folder down when an unpacked export was zipped again. */
 /** A picture of an export: named in its data.json. */
 const isPicture = (path: string) => /^([^/]+\/)?images\/[^/]+\.(webp|jpg|png|gif)$/i.test(path)
+/** Any picture a note could show. */
+const isImage = (path: string) => /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(path)
+/** `data.json` at the top, or one folder down when an unpacked export was zipped again. */
 const isDataFile = (path: string) => /^([^/]+\/)?data\.json$/i.test(path)
 
 function decode(bytes: Uint8Array): string {
@@ -29,12 +31,25 @@ const slashes = (path: string) => path.replace(/\\/g, '/')
 /** The wanted files of a zip, and how many others it holds. Sizes are checked before anything is unpacked. */
 function unpack(bytes: Uint8Array, room: number): Promise<{ files: Record<string, Uint8Array>; others: number }> {
   return new Promise((resolve, reject) => {
+    // Read from the list of contents, nothing is unpacked yet. Pictures that do not fit are left out, not the notes.
+    let all = 0
+    try {
+      unzipSync(bytes, { filter: ({ name, originalSize }) => {
+        const path = slashes(name)
+        if (!isNoise(path) && (isText(path) || isDataFile(path) || isImage(path))) all += originalSize
+        return false
+      } })
+    } catch {
+      reject(new ImportError('unreadable'))
+      return
+    }
+    const wanted = (path: string) => isText(path) || isDataFile(path) || isPicture(path) || (all <= room && isImage(path))
     let total = 0
     let others = 0
     const filter = ({ name, originalSize }: { name: string; originalSize: number }) => {
       const path = slashes(name)
       if (isNoise(path)) return false
-      if (!isText(path) && !isDataFile(path) && !isPicture(path)) {
+      if (!wanted(path)) {
         others++
         return false
       }
@@ -105,6 +120,7 @@ export function parseBackup(text: string, file: (path: string) => Uint8Array | u
 export async function readImport(files: File[]): Promise<Found> {
   if (files.reduce((n, f) => n + f.size, 0) > MAX_IMPORT_BYTES) throw new ImportError('too-large')
   const texts: TextFile[] = []
+  const pictures = new Map<string, Uint8Array>()
   const backups: Extract<Found, { kind: 'backup' }>[] = []
   let room = MAX_IMPORT_BYTES
   let skipped = 0
@@ -131,6 +147,7 @@ export async function readImport(files: File[]): Promise<Found> {
       for (const [path, b] of Object.entries(inside)) {
         if (path === dataFile) continue
         if (isText(slashes(path))) texts.push({ path: slashes(path), text: decode(b) })
+        else if (isImage(slashes(path))) pictures.set(slashes(path), b)
         else skipped++
       }
     } else if (isJson(file.name)) {
@@ -140,6 +157,8 @@ export async function readImport(files: File[]): Promise<Found> {
       else skipped++
     } else if (isText(file.name)) {
       texts.push({ path: file.name, text: decode(bytes) })
+    } else if (isImage(file.name) && files.length > 1) {
+      pictures.set(file.name, bytes)
     } else if (files.length === 1) {
       throw new ImportError('unreadable')
     } else {
@@ -156,5 +175,5 @@ export async function readImport(files: File[]): Promise<Found> {
   }
   if (texts.length === 0) throw new ImportError('empty')
   if (texts.reduce((n, t) => n + t.text.length, 0) > MAX_TEXT_BYTES) throw new ImportError('too-large')
-  return { kind: 'markdown', files: texts, skipped }
+  return { kind: 'markdown', files: texts, pictures, skipped }
 }

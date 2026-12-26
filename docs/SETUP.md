@@ -138,7 +138,8 @@ your notes as Markdown files; it works offline.
   there. What was in Trash when you exported is not restored. Needs internet.
 - Markdown or text files: always new notes; works offline. Several files go under one note named
   "Imported" and the date, folders become nesting, and `[[Title]]` becomes a link. Tables become
-  lines of text, and pictures become links.
+  lines of text. Pictures come along when they are in the zip, or chosen together with the notes; pictures on the
+  web become links.
 
 **Delete account** removes all your
 data from the cloud and this device. It needs a login within the last 5 minutes (log
@@ -156,6 +157,8 @@ notes stay. Uninstall from Settings → Apps.
 
 - **Android, Share to LockIN:** share text, a link or pictures from another app, and it becomes a new note.
 - **Android, shortcuts:** press and hold the LockIN icon for New note and New task.
+- **Import keeps pictures:** the ones Markdown notes show come along, from a zip or chosen together with the notes.
+  Pictures on the web stay links: LockIN downloads nothing.
 
 ## What's new in 1.4.0
 

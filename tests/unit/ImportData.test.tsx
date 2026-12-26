@@ -41,7 +41,7 @@ function deferred<T>() {
 }
 
 const backup = (notes = 42, tasks = 10, other = 7, skipped = 0): Found => ({ kind: 'backup', data: {}, counts: { notes, tasks, other }, skipped })
-const markdown = (n: number, skipped = 0): Found => ({ kind: 'markdown', files: Array.from({ length: n }, (_, i) => ({ path: `${i}.md`, text: 'x' })), skipped })
+const markdown = (n: number, skipped = 0): Found => ({ kind: 'markdown', files: Array.from({ length: n }, (_, i) => ({ path: `${i}.md`, text: 'x' })), pictures: new Map(), skipped })
 const result = (notes = 0, tasks = 0, other = 0, existing = 0, inTrash = 0, failed = 0): RestoreResult => ({ added: { notes, tasks, other }, existing, inTrash, failed })
 
 const show = (strict = false) => {
@@ -57,7 +57,7 @@ it('the Import button opens the file input, which is out of the tab order', asyn
   show()
   expect(screen.getByText('Restore a LockIN export, or add Markdown and text files as notes.')).toBeInTheDocument()
   expect(input()).toHaveAttribute('type', 'file')
-  expect(input()).toHaveAttribute('accept', '.zip,.json,.md,.markdown,.txt')
+  expect(input()).toHaveAttribute('accept', '.zip,.json,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp,.gif')
   expect(input().multiple).toBe(true)
   expect(input()).toHaveAttribute('tabindex', '-1')
   const click = vi.spyOn(input(), 'click')
@@ -122,7 +122,7 @@ it('shows progress while adding notes, offline too, with the buttons disabled', 
   show()
   await choose()
   await userEvent.click(await screen.findByRole('button', { name: 'Add notes' }))
-  await vi.waitFor(() => expect(importMarkdown).toHaveBeenCalledWith(ctx, expect.any(Array), expect.any(Function)))
+  await vi.waitFor(() => expect(importMarkdown).toHaveBeenCalledWith(ctx, expect.any(Array), expect.any(Function), new Map()))
   for (const name of ['Add notes', 'Cancel', 'Import']) expect(button(name)).toBeDisabled()
   expect(screen.getByRole('status').textContent).toBe('Adding…')
   act(() => importMarkdown.mock.calls[0][2](12, 40))
@@ -217,7 +217,7 @@ it('offers to add one note, then links to it', async () => {
   await userEvent.click(button('Add note'))
   expect(await screen.findByRole('link', { name: 'Open' })).toHaveAttribute('href', '/page/p1')
   expect(screen.getByRole('status')).toHaveTextContent('Added 1 note.')
-  expect(importMarkdown).toHaveBeenCalledWith(ctx, [{ path: '0.md', text: 'x' }], expect.any(Function))
+  expect(importMarkdown).toHaveBeenCalledWith(ctx, [{ path: '0.md', text: 'x' }], expect.any(Function), new Map())
   expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   expect(button('Import')).toHaveFocus()
 })
@@ -356,4 +356,14 @@ it('works under StrictMode', async () => {
   await userEvent.click(button('Restore'))
   await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Added 1 note.'))
   expect(restoreBackup).toHaveBeenCalledTimes(1)
+})
+
+it('says that pictures come along, and how many could not be read', async () => {
+  show()
+  readImport.mockResolvedValue({ ...markdown(2), pictures: new Map([['a.png', new Uint8Array(1)]]) } as Found)
+  importMarkdown.mockResolvedValue({ added: 3, failed: 0, picturesFailed: 1, openId: 'top' })
+  await choose()
+  expect(await screen.findByText('The pictures they show are added too.')).toBeInTheDocument()
+  await userEvent.click(button('Add notes'))
+  expect(await screen.findByText(/Added 3 notes\. 1 picture could not be read\./)).toBeInTheDocument()
 })
