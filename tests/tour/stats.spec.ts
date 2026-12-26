@@ -181,7 +181,7 @@ test('stats empty shots', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1500 } })
   const page = await openDevice(ctx, await createUser('statsempty'), 'statsempty')
   await page.goto('/#/stats')
-  await expect(page.getByText('No data yet').first()).toBeVisible()
+  await expect(page.getByText('Your charts fill in as you use LockIN')).toBeVisible()
   await page.waitForTimeout(400)
   await shot(page, 'A14-d-empty')
 })

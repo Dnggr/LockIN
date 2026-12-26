@@ -34,26 +34,56 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(2026, 11, 16, 12))
   usePagesStore.setState({ uid: 'u1', loaded: true, pages: [], serverSynced: true })
-  useTasksStore.setState({ tasks: [], loaded: true })
-  useHealthStore.setState({ days: [], loaded: true })
-  useMotivationStore.setState({ habits: [], loaded: true })
-  useFocusStore.setState({ sessions: [], loaded: true })
+  useTasksStore.setState({ tasks: [], loaded: true, serverSynced: true })
+  useHealthStore.setState({ days: [], loaded: true, serverSynced: true })
+  useMotivationStore.setState({ habits: [], loaded: true, serverSynced: true })
+  useFocusStore.setState({ sessions: [], loaded: true, serverSynced: true })
   usePrefsStore.setState({ prefs: { parkinsonPct: 75, weekStart: 1, waterGoal: 8 } } as never)
 })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe('ReviewView', () => {
-  it('shows the week, dashes for empty stats, and pages back', async () => {
+  it('shows the week, what to log when it is empty, and pages back', async () => {
     show()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     expect(screen.getByRole('heading', { name: 'Weekly review' })).toBeInTheDocument()
     expect(screen.getByText('Dec 14–Dec 20')).toBeInTheDocument()
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/—/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Log sleep, water or mood' })).toHaveAttribute('href', '/health')
+    expect(screen.getByRole('link', { name: 'Add one' })).toHaveAttribute('href', '/motivation')
     expect(screen.queryByText(/NaN/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Previous week' }))
     expect(screen.getByText('Dec 7–Dec 13')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next week' })).toBeEnabled()
+  })
+
+  it('names the tasks done and missed, compares with the week before, and leaves out what was not logged', async () => {
+    const t = (id: string, p: object) => ({ id, title: id, notes: '', priority: 0, deadline: null, targetDate: null, estimateMin: null, limitMin: null, actualMin: null, status: 'open', reminderAt: null, repeat: 'none', pageId: null, seriesId: null, completedAt: null, updatedAt: 0, syncedAt: null, deletedAt: null, ...p })
+    const at = (day: number, h = 9) => new Date(2026, 11, day, h).getTime()
+    useTasksStore.setState({ tasks: [
+      t('Late one', { status: 'done', completedAt: at(15, 20) }),
+      ...[1, 2, 3, 4, 5].map((n) => t(`Early ${n}`, { status: 'done', completedAt: at(14, n) })),
+      t('Skipped', { targetDate: '2026-12-15' }),
+      t('Older', { status: 'done', completedAt: at(8) }),
+    ] as never })
+    useHealthStore.setState({ days: [{ date: '2026-12-15', water: 0, sleepStart: null, sleepEnd: null, exercise: [], mood: 4, moodNote: '', updatedAt: 0 }] as never })
+    show()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    expect(screen.getByText('Last week: 1')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Skipped' })).toHaveAttribute('href', '/tasks/Skipped')
+    expect(screen.getByRole('link', { name: 'Early 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Late one' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show all 6' }))
+    expect(screen.getByRole('link', { name: 'Late one' })).toBeInTheDocument()
+    expect(screen.getByText('Average mood: 4.0 (Good)')).toBeInTheDocument()
+    expect(screen.queryByText(/Average sleep|Water:/)).toBeNull()
+  })
+
+  it('says nothing about empty sections until the server has answered', () => {
+    useHealthStore.setState({ serverSynced: false })
+    show()
+    expect(screen.queryByText('Nothing logged.')).toBeNull()
   })
 
   it('Save as note confirms and links to the note', async () => {

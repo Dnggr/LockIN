@@ -3,10 +3,11 @@ import { H, W } from './chartKit'
 
 export interface TableData { head: string[]; rows: string[][] }
 
+/** An empty chart has no card: the page names it in one line. */
 export type CardStatus = 'loading' | 'empty' | 'ready'
 
 /**
- * The frame every chart shares: title, the Show table twin, and the three states. Loading and empty keep
+ * The frame every chart shares: title, the Show table twin, and loading, which keeps
  * the chart's own aspect ratio, so nothing shifts when the data arrives.
  */
 export function ChartCard({ title, status, table, aspect = W / H, children, className = '' }: {
@@ -35,7 +36,6 @@ export function ChartCard({ title, status, table, aspect = W / H, children, clas
         </button>
       </div>
       {status === 'loading' && <div aria-hidden="true" className={box} style={{ aspectRatio: String(aspect) }} />}
-      {status === 'empty' && <div className={`${box} text-neutral-500`} style={{ aspectRatio: String(aspect) }}>No data yet</div>}
       {ready && !showTable && children}
       {ready && showTable && (
         <div className="max-h-64 overflow-auto rounded border border-neutral-200 dark:border-neutral-800">

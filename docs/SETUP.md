@@ -170,6 +170,9 @@ notes stay. Uninstall from Settings → Apps.
   and open to tick them. Drag the dots to move one, or press Space on them and use the arrow keys. A repeating task comes back with its subtasks not done. An older LockIN does not show them.
 - **A task's day in one tap:** Today, Tomorrow or Next Monday, under Target date.
 - **Phone:** the week in Calendar fits the screen, with a bigger + on each day, and a note's title has the whole width.
+- **Stats and Weekly review:** no more empty charts and dashes; one line says what fills each one. The review names
+  the tasks you did and missed, and compares with the week before.
+- **Health** draws a chart only once it has something in it. **Motivation** starts with your habits.
 - **Computer:** icons in the sidebar.
 - **Keyboard:** t for a new task, Esc closes the open one. The place to press around a task's box is bigger on phones.
 - **A repeating task ticked late comes back once.** Before, a daily task left for a week had to be ticked seven times.

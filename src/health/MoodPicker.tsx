@@ -16,14 +16,14 @@ export function MoodPicker({ date, withNote = false }: { date: DateStr; withNote
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {LEVELS.map((m) => (
           <button
             key={m}
             type="button"
             aria-pressed={mood === m}
             onClick={() => setMood(ctx(), date, mood === m ? null : m)}
-            className={`rounded border px-3 py-1.5 text-sm ${
+            className={`rounded border px-2 sm:px-3 py-1.5 text-sm ${
               mood === m
                 ? 'border-blue-600 bg-blue-600 text-white'
                 : 'border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800'

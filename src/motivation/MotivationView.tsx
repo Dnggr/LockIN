@@ -12,7 +12,7 @@ import { createQuote, QUOTE_AUTHOR_MAX, QUOTE_TEXT_MAX, trashQuote } from './quo
 
 const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
 const section = 'space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800'
-const primary = 'rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500'
+const primary = 'rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600'
 const ctx = () => useMotivationStore.getState().ctx()
 
 function AddQuote() {
@@ -31,7 +31,7 @@ function AddQuote() {
       <label className="text-sm">Author
         <input value={author} maxLength={QUOTE_AUTHOR_MAX} onChange={(e) => setAuthor(e.target.value)} className={`${input} mt-1 block w-40`} />
       </label>
-      <button type="submit" className={primary}>Add quote</button>
+      <button type="submit" disabled={text.trim() === ''} className={primary}>Add quote</button>
     </form>
   )
 }
@@ -50,15 +50,15 @@ function AddGoal() {
       setName(''); setTarget(''); setUnit('')
     }}>
       <label className="text-sm">Goal name
-        <input value={name} onChange={(e) => setName(e.target.value)} className={`${input} mt-1 block w-48`} />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Read books" className={`${input} mt-1 block w-48`} />
       </label>
       <label className="text-sm">Target
-        <input type="number" value={target} onChange={(e) => setTarget(e.target.value)} className={`${input} mt-1 block w-24`} />
+        <input type="number" min="0" step="any" placeholder="12" value={target} onChange={(e) => setTarget(e.target.value)} className={`${input} mt-1 block w-24`} />
       </label>
       <label className="text-sm">Unit
-        <input value={unit} onChange={(e) => setUnit(e.target.value)} className={`${input} mt-1 block w-24`} />
+        <input placeholder="books" value={unit} onChange={(e) => setUnit(e.target.value)} className={`${input} mt-1 block w-24`} />
       </label>
-      <button type="submit" className={primary}>Add goal</button>
+      <button type="submit" disabled={!valid} className={primary}>Add goal</button>
     </form>
   )
 }
@@ -75,10 +75,10 @@ function AddHabit() {
       setName(''); setDays([0, 1, 2, 3, 4, 5, 6])
     }}>
       <label className="text-sm">Habit name
-        <input value={name} onChange={(e) => setName(e.target.value)} className={`${input} mt-1 block w-48`} />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Stretch" className={`${input} mt-1 block w-48`} />
       </label>
       <DayToggles days={days} onChange={setDays} />
-      <button type="submit" className={primary}>Add habit</button>
+      <button type="submit" disabled={!valid} className={primary}>Add habit</button>
     </form>
   )
 }
@@ -115,19 +115,19 @@ export function MotivationView() {
         <h2 className="font-semibold">Quote of the day</h2>
         <QuoteCard date={today} />
       </section>
-      <section aria-label="Your quotes" className={section}>
-        <h2 className="font-semibold">Your quotes</h2>
-        <OwnQuotes />
+      <section aria-label="Habits" className={section}>
+        <h2 className="font-semibold">Habits</h2>
+        <HabitList date={today} />
+        <AddHabit />
       </section>
       <section aria-label="Goals" className={section}>
         <h2 className="font-semibold">Goals</h2>
         <GoalList />
         <AddGoal />
       </section>
-      <section aria-label="Habits" className={section}>
-        <h2 className="font-semibold">Habits</h2>
-        <HabitList date={today} />
-        <AddHabit />
+      <section aria-label="Your quotes" className={section}>
+        <h2 className="font-semibold">Your quotes</h2>
+        <OwnQuotes />
       </section>
     </div>
   )

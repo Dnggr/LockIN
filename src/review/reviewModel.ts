@@ -14,6 +14,9 @@ export interface WeekStats {
   end: DateStr
   done: number
   missed: number
+  /** The tasks behind the two counts: done in the order they were done, missed by day. */
+  doneTasks: { id: string; title: string }[]
+  missedTasks: { id: string; title: string }[]
   focusMin: number
   estimateMin: number
   actualMin: number
@@ -24,6 +27,7 @@ export interface WeekStats {
   streaks: { name: string; days: number }[]
 }
 
+const brief = (t: Task) => ({ id: t.id, title: t.title })
 const mean = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length)
 const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
 
@@ -54,6 +58,8 @@ export function weekStats(input: {
     end,
     done: done.length,
     missed: missed.length,
+    doneTasks: [...done].sort((a, b) => (a.completedAt as number) - (b.completedAt as number)).map(brief),
+    missedTasks: [...missed].sort((a, b) => (taskDay(a) as string).localeCompare(taskDay(b) as string)).map(brief),
     focusMin: sum(input.sessions.filter((s) => inWeek(todayStr(new Date(s.startedAt)))).map((s) => s.minutes)),
     estimateMin: sum(both.map((t) => t.estimateMin as number)),
     actualMin: sum(both.map((t) => t.actualMin as number)),

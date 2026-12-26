@@ -40,4 +40,16 @@ describe('HealthCharts', () => {
     expect(marks('Sleep, last 7 days', 'rect.mark')).toHaveLength(1)
     expect(marks('Exercise, last 7 days', 'rect.mark')).toHaveLength(1)
   })
+
+  it('leaves out charts with nothing in them, and the whole section when the month is empty', async () => {
+    load([day('2026-11-01', { water: 2 }), day('2026-12-01', { mood: 3 })])
+    render(<HealthCharts endDate="2026-12-16" />)
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText('Nothing logged in the last 7 days.')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: '30 days' }))
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+    cleanup()
+    load([day('2026-11-01', { water: 2 })])
+    expect(render(<HealthCharts endDate="2026-12-16" />).container).toBeEmptyDOMElement()
+  })
 })

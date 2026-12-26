@@ -85,11 +85,20 @@ export function HealthCharts({ endDate }: { endDate: DateStr }) {
   const sleep = series(days, dates, (d) => sleepHours(d.sleepStart, d.sleepEnd))
   const mood = series(days, dates, (d) => d.mood)
   const exercise = series(days, dates, (d) => (exerciseMinutes(d) > 0 ? exerciseMinutes(d) : null))
+  const has = (v: (number | null)[]) => v.some((x) => x !== null)
+  // The month decides if there is anything to show, the range which charts: an empty one says nothing.
+  const month = useMemo(() => {
+    const last = dayRange(endDate, 30)
+    return days.some((d) => last.includes(d.date) && (d.water > 0 || d.mood !== null || exerciseMinutes(d) > 0 || sleepHours(d.sleepStart, d.sleepEnd) !== null))
+  }, [days, endDate])
   const max = (v: (number | null)[]) => Math.max(0, ...v.map((x) => x ?? 0))
 
   const wMax = niceMax(Math.max(goal, max(water)), 4, 4)
   const sMax = niceMax(max(sleep), 4, 12)
   const eMax = niceMax(max(exercise), 60, 60)
+
+  if (!month) return null
+  const none = ![water, sleep, mood, exercise].some(has)
 
   return (
     <section aria-label="Charts" className="space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
@@ -101,11 +110,12 @@ export function HealthCharts({ endDate }: { endDate: DateStr }) {
           </button>
         ))}
       </div>
+      {none && <p className="text-sm text-neutral-500">Nothing logged in the last {range} days.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Chart title="Water" range={range} dates={dates} values={water} yMax={wMax} ticks={ticksTo(wMax)} unit="glasses" kind="bar" goal={goal} />
-        <Chart title="Sleep" range={range} dates={dates} values={sleep} yMax={sMax} ticks={ticksTo(sMax)} unit="h" kind="bar" />
-        <Chart title="Mood" range={range} dates={dates} values={mood} yMax={5} yMin={1} ticks={[1, 2, 3, 4, 5]} unit="of 5" kind="dot" />
-        <Chart title="Exercise" range={range} dates={dates} values={exercise} yMax={eMax} ticks={ticksTo(eMax)} unit="min" kind="bar" />
+        {has(water) && <Chart title="Water" range={range} dates={dates} values={water} yMax={wMax} ticks={ticksTo(wMax)} unit="glasses" kind="bar" goal={goal} />}
+        {has(sleep) && <Chart title="Sleep" range={range} dates={dates} values={sleep} yMax={sMax} ticks={ticksTo(sMax)} unit="h" kind="bar" />}
+        {has(mood) && <Chart title="Mood" range={range} dates={dates} values={mood} yMax={5} yMin={1} ticks={[1, 2, 3, 4, 5]} unit="of 5" kind="dot" />}
+        {has(exercise) && <Chart title="Exercise" range={range} dates={dates} values={exercise} yMax={eMax} ticks={ticksTo(eMax)} unit="min" kind="bar" />}
       </div>
     </section>
   )

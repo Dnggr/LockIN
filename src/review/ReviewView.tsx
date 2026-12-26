@@ -1,26 +1,64 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useFocusStore } from '../focus/focusStore'
 import { useHealthStore } from '../health/healthStore'
 import { useMotivationStore } from '../motivation/motivationStore'
 import { usePagesStore } from '../notes/pagesStore'
+import { fmtMinutes } from '../stats/charts/chartKit'
 import { usePrefsStore } from '../settings/prefsStore'
+import { settled } from '../sync/settled'
 import { addDays } from '../tasks/dates'
 import { useTasksStore } from '../tasks/tasksStore'
 import { useToday } from '../tasks/useToday'
 import { clearDraft, loadDraft, saveDraft } from './reviewDraft'
 import { weekStats, type WeekStats } from './reviewModel'
 import type { DateStr } from '../tasks/dates'
-import { findReviewNote, parseAnswers, rangeLabel, reviewTitle, saveReview, statLines, type ReviewAnswers } from './reviewNote'
+import { findReviewNote, parseAnswers, rangeLabel, reviewTitle, saveReview, shownLines, type ReviewAnswers } from './reviewNote'
 
 const btn = 'rounded border border-neutral-300 px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-800'
 const area = 'mt-1 block min-h-20 w-full rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
 
-function List({ title, items }: { title: string; items: string[] }) {
+const SHOWN = 5
+
+function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+  return (
+    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+      <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
+      <div className="mt-1 text-xl font-semibold">{value}</div>
+      {sub && <div className="text-xs text-neutral-500 dark:text-neutral-400">{sub}</div>}
+    </div>
+  )
+}
+
+/** The week's tasks by name: what a review is about. Long lists open on demand. */
+function TaskNames({ title, tasks }: { title: string; tasks: WeekStats['doneTasks'] }) {
+  const [all, setAll] = useState(false)
+  if (tasks.length === 0) return null
+  return (
+    <section aria-label={title}>
+      <h2 className="font-semibold">{title}</h2>
+      <ul className="mt-1 text-sm">
+        {(all ? tasks : tasks.slice(0, SHOWN)).map((t) => (
+          <li key={t.id}><Link to={`/tasks/${t.id}`} className="block break-words py-1 hover:underline">{t.title}</Link></li>
+        ))}
+      </ul>
+      {tasks.length > SHOWN && (
+        <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className="py-1 text-sm text-blue-600 hover:underline dark:text-blue-400">
+          {all ? 'Show fewer' : `Show all ${tasks.length}`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** What was recorded, or what to do about it. Until the server has answered, neither. */
+function Section({ title, items, ready, empty, to, action }: { title: string; items: string[]; ready: boolean; empty: string; to: string; action: string }) {
   return (
     <section aria-label={title} className="space-y-1">
       <h2 className="font-semibold">{title}</h2>
-      {items.length === 0 ? <p className="text-sm">—</p> : <ul className="list-disc pl-5 text-sm">{items.map((i) => <li key={i}>{i}</li>)}</ul>}
+      {items.length > 0
+        ? <ul className="list-disc pl-5 text-sm">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        : ready && <p className="text-sm text-neutral-500">{empty} <Link to={to} className="text-blue-600 hover:underline dark:text-blue-400">{action}</Link></p>}
     </section>
   )
 }
@@ -41,11 +79,13 @@ export function ReviewView() {
   const sessions = useFocusStore((s) => s.sessions)
   const health = useHealthStore((s) => s.days)
   const habits = useMotivationStore((s) => s.habits)
-  const stats = weekStats({ date: validDate(date) ? date : today, today, weekStart: prefs.weekStart, waterGoal: prefs.waterGoal, tasks, sessions, health, habits })
-  return <ReviewBody key={stats.start} stats={stats} today={today} />
+  const day = validDate(date) ? date : today
+  const of = (date: DateStr) => weekStats({ date, today, weekStart: prefs.weekStart, waterGoal: prefs.waterGoal, tasks, sessions, health, habits })
+  const stats = of(day)
+  return <ReviewBody key={stats.start} stats={stats} before={of(addDays(stats.start, -7))} today={today} />
 }
 
-function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
+function ReviewBody({ stats, before, today }: { stats: WeekStats; before: WeekStats; today: DateStr }) {
   const navigate = useNavigate()
   const pagesLoaded = usePagesStore((s) => s.loaded)
   const pages = usePagesStore((s) => s.pages)
@@ -67,7 +107,12 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
-  const lines = statLines(stats)
+  const tasksReady = useTasksStore(settled)
+  const focusReady = useFocusStore(settled)
+  const healthReady = useHealthStore(settled)
+  const habitsReady = useMotivationStore(settled)
+  const lines = shownLines(stats)
+  const last = stats.end >= today ? 'Last week' : 'Week before'
   const go = (d: string) => navigate(`/review/${d}`)
   const set = (k: keyof ReviewAnswers) => (e: { target: { value: string } }) => {
     const next = { ...answers, [k]: e.target.value }
@@ -106,9 +151,18 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
           <button type="button" className="underline" onClick={() => { clearDraft(uid, stats.start); setTyped(null) }}>Discard draft</button>
         </p>
       )}
-      <List title="Tasks and focus" items={lines.tasks} />
-      <List title="Health" items={lines.health} />
-      <List title="Streaks" items={lines.streaks} />
+      <section aria-label="Tasks and focus" className="space-y-2">
+        <div className="grid grid-cols-3 gap-2 md:gap-3">
+          <Tile label="Tasks done" value={tasksReady || stats.done > 0 ? stats.done : '–'} sub={before.done > 0 ? `${last}: ${before.done}` : undefined} />
+          <Tile label="Missed" value={tasksReady || stats.missed > 0 ? stats.missed : '–'} />
+          <Tile label="Focus time" value={focusReady || stats.focusMin > 0 ? fmtMinutes(stats.focusMin) : '–'} sub={before.focusMin > 0 ? `${last}: ${fmtMinutes(before.focusMin)}` : undefined} />
+        </div>
+        {lines.estimate && <p className="text-sm text-neutral-600 dark:text-neutral-400">{lines.estimate}</p>}
+      </section>
+      <TaskNames title="Done" tasks={stats.doneTasks} />
+      <TaskNames title="Not done on its day" tasks={stats.missedTasks} />
+      <Section title="Health" items={lines.health} ready={healthReady} empty="Nothing logged." to="/health" action="Log sleep, water or mood" />
+      <Section title="Streaks" items={lines.streaks} ready={habitsReady} empty="No habits yet." to="/motivation" action="Add one" />
       <label className="block text-sm">What went well?<textarea className={area} value={answers.well} onChange={set('well')} /></label>
       <label className="block text-sm">What didn&apos;t?<textarea className={area} value={answers.notWell} onChange={set('notWell')} /></label>
       <label className="block text-sm">What is the focus next week?<textarea className={area} value={answers.focus} onChange={set('focus')} /></label>
@@ -120,7 +174,7 @@ function ReviewBody({ stats, today }: { stats: WeekStats; today: DateStr }) {
             <button type="button" className={btn} onClick={() => setConfirming(false)}>Cancel</button>
           </span>
         ) : (
-          <button type="button" className={btn} disabled={!pagesLoaded} onClick={save}>Save as note</button>
+          <button type="button" className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-50" disabled={!pagesLoaded} onClick={save}>Save as note</button>
         )}
         {saved && (
           <p aria-live="polite" className="fx-toast text-sm">

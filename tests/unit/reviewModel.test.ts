@@ -55,6 +55,8 @@ describe('weekStats', () => {
       habits: [habit, { ...habit, id: 'x', name: 'Gone', deletedAt: 1 }],
     })
     expect(s).toMatchObject({ start: '2026-12-14', end: '2026-12-20', done: 2, missed: 2, focusMin: 75, estimateMin: 30, actualMin: 40, waterGoal: 8 })
+    expect(s.doneTasks.map((t) => t.id)).toEqual(['d1', 'd2'])
+    expect(s.missedTasks.map((t) => t.id)).toEqual(['m1', 'm2'])
     expect(s.avgSleep).toBe(7.75) // (8 + 7.5) / 2
     expect(s.avgWater).toBe(7) // (6 + 8) / 2 logged days
     expect(s.avgMood).toBe(3.5)
@@ -69,6 +71,6 @@ describe('weekStats', () => {
 
   it('gives zeros and nulls for an empty week, never NaN', () => {
     const s = weekStats(base)
-    expect(s).toEqual({ start: '2026-12-14', end: '2026-12-20', done: 0, missed: 0, focusMin: 0, estimateMin: 0, actualMin: 0, avgSleep: null, avgWater: null, waterGoal: 8, avgMood: null, streaks: [] })
+    expect(s).toEqual({ start: '2026-12-14', end: '2026-12-20', done: 0, missed: 0, doneTasks: [], missedTasks: [], focusMin: 0, estimateMin: 0, actualMin: 0, avgSleep: null, avgWater: null, waterGoal: 8, avgMood: null, streaks: [] })
   })
 })

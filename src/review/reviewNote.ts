@@ -42,6 +42,16 @@ export function statLines(s: WeekStats): { tasks: string[]; health: string[]; st
   }
 }
 
+/** The view's lines: only what was recorded. The note keeps every line, so all weeks look alike. */
+export function shownLines(s: WeekStats): { estimate: string | null; health: string[]; streaks: string[] } {
+  const { health, streaks } = statLines(s)
+  return {
+    estimate: s.estimateMin > 0 ? `Tasks with an estimate took ${hm(s.actualMin)}; you planned ${hm(s.estimateMin)}.` : null,
+    health: health.filter((_, i) => [s.avgSleep, s.avgWater, s.avgMood][i] !== null),
+    streaks,
+  }
+}
+
 export function reviewContent(stats: WeekStats, a: ReviewAnswers): string {
   const l = statLines(stats)
   const nodes: Node[] = [
