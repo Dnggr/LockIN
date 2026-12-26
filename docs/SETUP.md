@@ -161,6 +161,10 @@ notes stay. Uninstall from Settings → Apps.
 - **Tables in notes:** the Table button adds one; in a table it has rows, columns and Delete. Tab goes to the next
   cell, and from the last one to a new row. Imported and exported Markdown tables stay tables. An older LockIN shows
   such a note but does not let you edit it, so update every device.
+- **Add a task in one line:** "Gym every monday 7am !high" sets the day, the reminder, the repeat and the priority.
+  It reads every day, every week, every Monday, every month (on the 5th), and !high, !medium and !low. What it read shows
+  under the box; × keeps your words as typed.
+- **Search finds more tasks:** by words in any order, with or without accents, and in a task's notes.
 - **Settings, Your data, Find unused pictures:** removes pictures you took out of your notes. It keeps what a note,
   the Trash, a template or the version history still shows, and everything newer than 30 days, and asks first.
 - **Fixed: Undo did nothing for the first picture in a new note,** and an empty line was left above it.

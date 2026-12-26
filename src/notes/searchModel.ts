@@ -1,3 +1,4 @@
+import type { Task } from '../tasks/taskModel'
 import type { Page } from './pageModel'
 
 export interface SearchHit { id: string; title: string; snippet: string; titleMatch: boolean }
@@ -91,13 +92,36 @@ function bodyOf(page: Page, titleOf: TitleOf): Entry {
   return entry
 }
 
-function snippetAt(body: Entry, foldedIndex: number): string {
+function snippetAt(body: Pick<Entry, 'text' | 'folded'>, foldedIndex: number): string {
   const { text, folded } = body
   const start = foldedIndex < folded.map.length ? folded.map[foldedIndex] : 0
   const from = Math.max(0, start - SNIPPET_SIDE)
   const to = Math.min(text.length, start + SNIPPET_SIDE)
   const piece = text.slice(from, to).replace(/\s+/g, ' ').trim()
   return `${from > 0 ? '…' : ''}${piece}${to < text.length ? '…' : ''}`
+}
+
+export interface TaskHit { id: string; title: string; snippet: string; done: boolean }
+
+/** Tasks with every word in the title or the notes: by title first, open before done. The snippet is there only when the notes matched. */
+export function searchTasks(tasks: Pick<Task, 'id' | 'title' | 'notes' | 'status' | 'deletedAt'>[], query: string, limit: number): TaskHit[] {
+  const words = fold(query).text.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return []
+  const ranked: Array<{ rank: number; hit: TaskHit }> = []
+  for (const t of tasks) {
+    if (t.deletedAt !== null) continue
+    const title = fold(t.title).text
+    const missing = words.filter((w) => !title.includes(w))
+    let snippet = ''
+    if (missing.length > 0) {
+      const body = { text: t.notes, folded: fold(t.notes) }
+      if (!missing.every((w) => body.folded.text.includes(w))) continue
+      snippet = snippetAt(body, body.folded.text.indexOf(missing[0]))
+    }
+    const done = t.status === 'done'
+    ranked.push({ rank: (snippet ? 2 : 0) + (done ? 1 : 0), hit: { id: t.id, title: t.title, snippet, done } })
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).slice(0, limit).map((r) => r.hit)
 }
 
 export const searchCacheSize = () => cache.size

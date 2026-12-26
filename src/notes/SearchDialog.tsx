@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { usePagesStore } from './pagesStore'
 import { useTasksStore } from '../tasks/tasksStore'
-import { searchPages, type SearchHit } from './searchModel'
+import { searchPages, searchTasks, type SearchHit, type TaskHit } from './searchModel'
 import { useNewRootPage } from './PageTree'
 import { filterActions, type PaletteAction } from '../ui/paletteActions'
 import { Keys } from '../ui/Keys'
@@ -11,7 +11,7 @@ import { shortcutFor } from '../ui/shortcuts'
 type Item =
   | { kind: 'action'; id: string; action: PaletteAction }
   | { kind: 'note'; id: string; hit: SearchHit }
-  | { kind: 'task'; id: string; task: { id: string; title: string } }
+  | { kind: 'task'; id: string; task: TaskHit }
 
 const MAX_TASK_HITS = 5
 
@@ -40,11 +40,7 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
   const noteHits: SearchHit[] = useMemo(() => (open && query.trim() ? searchPages(pages, query) : []), [open, pages, query])
   const actions = useMemo(() => (open ? filterActions(query) : []), [open, query])
   const tasks = useTasksStore((s) => s.tasks)
-  const taskHits = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!open || !q) return []
-    return tasks.filter((t) => t.deletedAt === null && t.title.toLowerCase().includes(q)).slice(0, MAX_TASK_HITS)
-  }, [open, tasks, query])
+  const taskHits = useMemo(() => (open ? searchTasks(tasks, query, MAX_TASK_HITS) : []), [open, tasks, query])
   const items: Item[] = useMemo(
     () => [
       ...actions.map((a): Item => ({ kind: 'action', id: `action-${a.id}`, action: a })),
@@ -161,7 +157,13 @@ export function SearchDialog({ open, onClose, onShowShortcuts }: { open: boolean
                     className={`flex cursor-pointer items-center justify-between gap-3 rounded px-3 py-2 ${i === active ? 'bg-neutral-200 dark:bg-neutral-800' : ''}`}
                   >
                     {item.kind === 'task' ? (
-                      <span className="truncate text-sm">{item.task.title || 'Untitled'}</span>
+                      <>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm">{item.task.title || 'Untitled'}</div>
+                          {item.task.snippet && <div className="truncate text-xs text-neutral-500">{item.task.snippet}</div>}
+                        </div>
+                        {item.task.done && <span className="shrink-0 text-xs text-neutral-500">Done</span>}
+                      </>
                     ) : item.kind === 'action' ? (
                       <>
                         <span className="truncate text-sm">{item.action.label}</span>

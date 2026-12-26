@@ -422,6 +422,28 @@ describe('TasksView smart quick add', () => {
     expect(screen.queryByText(/^Added to/)).toBeNull()
   })
 
+  it('a repeat and a priority are shown and kept', () => {
+    show()
+    type('Gym every monday 7am !high')
+    expect(screen.getByLabelText('Detected date')).toHaveTextContent('Mon, Dec 21 · 7:00 AM · Every week · 30 min · High priority')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({
+      title: 'Gym', targetDate: '2026-12-21', estimateMin: 30, reminderAt: new Date(2026, 11, 21, 7, 0).getTime(), repeat: 'weekly', priority: 3,
+    })
+  })
+
+  it('a priority alone is shown, and x keeps the text as typed', () => {
+    show()
+    type('Buy milk !low')
+    expect(screen.getByLabelText('Detected priority')).toHaveTextContent('Low priority')
+    enter()
+    expect(vi.mocked(createTask).mock.calls[0][1]).toEqual({ title: 'Buy milk', priority: 1 })
+    type('Buy milk !low')
+    fireEvent.click(screen.getByRole('button', { name: 'Ignore priority' }))
+    enter()
+    expect(vi.mocked(createTask).mock.calls[1][1]).toEqual({ title: 'Buy milk !low' })
+  })
+
   it('names Today when added from another tab', () => {
     show('/tasks?tab=upcoming')
     type('Stretch today')

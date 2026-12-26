@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickParse } from '../../src/tasks/quickParse'
+import { quickLabel, quickParse } from '../../src/tasks/quickParse'
 
 // Wed 2026-12-16 10:00 local
 const now = new Date(2026, 11, 16, 10, 0, 0)
@@ -51,15 +51,25 @@ describe('quickParse', () => {
     'Walk 30 minutes',
     'Read for 2 hours',
     'Plan the day',
-    'Standup every monday 9am',
-    'Gym every day at 7',
+    'Water plants every other day',
+    'Backup every 2 weeks',
+    'Stretch every morning',
+    'Standup every weekday 9am',
+    'Gym every monday and friday',
+    'Gym every day except sunday',
+    'Pills every day until friday',
+    'Rent every month on the 40th',
+    'every monday',
+    'Wow!high',
+    'Buy bread!',
+    '!high',
     'Plan 3 day trip',
     'Pack for 2 week holiday',
     'Mon-Fri standup notes',
     'study 4-5 hours',
     '',
   ])('leaves %j unchanged', (input) => {
-    expect(p(input)).toEqual({ title: input, date: null, time: null, matched: null })
+    expect(p(input)).toEqual({ title: input, date: null, time: null, matched: null, repeat: 'none', priority: 0 })
   })
 
   it.each([
@@ -78,5 +88,36 @@ describe('quickParse', () => {
     const r = p('Call tomorrow about friday')
     expect(r.date).toBe('2026-12-18')
     expect(r.title).toBe('Call tomorrow about')
+  })
+})
+
+describe('repeats and priority', () => {
+  // Now is Wednesday 2026-12-16, 10:00.
+  it.each([
+    ['Gym every day', 'Gym', '2026-12-16', null, 'daily', 0],
+    ['Gym every day at 7', 'Gym', '2026-12-16', '19:00', 'daily', 0],
+    ['Stretch every day 9am', 'Stretch', '2026-12-17', '09:00', 'daily', 0],
+    ['Standup every monday 9am', 'Standup', '2026-12-21', '09:00', 'weekly', 0],
+    ['Standup every mon 9am', 'Standup', '2026-12-21', '09:00', 'weekly', 0],
+    ['Standup every wednesday 9am', 'Standup', '2026-12-23', '09:00', 'weekly', 0],
+    ['Standup every wednesday 11am', 'Standup', '2026-12-16', '11:00', 'weekly', 0],
+    ['Every thursday call mom', 'call mom', '2026-12-17', null, 'weekly', 0],
+    ['Review every week friday', 'Review', '2026-12-18', null, 'weekly', 0],
+    ['Pay rent every month', 'Pay rent', '2026-12-16', null, 'monthly', 0],
+    ['Pay rent every month on the 1st', 'Pay rent', '2027-01-01', null, 'monthly', 0],
+    ['Pay rent every month 31st', 'Pay rent', '2026-12-31', null, 'monthly', 0],
+    ['Pay rent !high', 'Pay rent', null, null, 'none', 3],
+    ['!2 Pay rent tomorrow', 'Pay rent', '2026-12-17', null, 'none', 2],
+    ['Gym !low every monday 7am', 'Gym', '2026-12-21', '07:00', 'weekly', 1],
+  ])('%s', (input, title, date, time, repeat, priority) => {
+    const { matched: _, ...r } = p(input)
+    expect(r).toEqual({ title, date, time, repeat, priority })
+  })
+  it('the 31st skips a month without one, for the first date', () => {
+    expect(quickParse('Pay every month on the 31st', new Date(2027, 1, 3)).date).toBe('2027-03-31')
+  })
+  it('says what was read', () => {
+    expect(quickLabel(p('Gym every monday 7am !high'), '2026-12-16')).toBe('Mon, Dec 21 · 7:00 AM · Every week · 30 min · High priority')
+    expect(quickLabel(p('Gym !low'), '2026-12-16')).toBe('Low priority')
   })
 })

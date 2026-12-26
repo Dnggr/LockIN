@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainText, searchCacheSize, searchPages } from '../../src/notes/searchModel'
+import { plainText, searchCacheSize, searchPages, searchTasks } from '../../src/notes/searchModel'
 import type { Page } from '../../src/notes/pageModel'
 
 const doc = (...paras: string[]) =>
@@ -76,5 +76,18 @@ describe('searchPages', () => {
     searchPages([page('c1', { content: doc('x') }), page('c2', { content: doc('y') })], 'x')
     searchPages([page('c1', { content: doc('x') })], 'x')
     expect(searchCacheSize()).toBe(1)
+  })
+})
+
+describe('searchTasks', () => {
+  const t = (id: string, title: string, notes = '', patch: object = {}) => ({ id, title, notes, status: 'open' as const, deletedAt: null, ...patch })
+  it('needs every word, in any order and without accents, in the title or the notes', () => {
+    const tasks = [t('a', 'Book the café for Sam'), t('b', 'Call Sam', 'about the Cafe on Main street'), t('c', 'Call'), t('d', 'Sam cafe', '', { deletedAt: 1 })]
+    expect(searchTasks(tasks, 'sam cafe', 5).map((h) => [h.id, h.snippet])).toEqual([['a', ''], ['b', 'about the Cafe on Main street']])
+    expect(searchTasks(tasks, '  ', 5)).toEqual([])
+  })
+  it('puts titles before notes and open before done, also when only a few are shown', () => {
+    const tasks = [t('n', 'x', 'rent'), t('d', 'rent', '', { status: 'done' }), t('o', 'Rent')]
+    expect(searchTasks(tasks, 'rent', 2).map((h) => h.id)).toEqual(['o', 'd'])
   })
 })

@@ -16,17 +16,21 @@ export function addTaskFromText(text: string, opts: { parse?: boolean; now?: Dat
   const now = opts.now ?? new Date()
   const ctx = useTasksStore.getState().ctx()
   const found = opts.parse === false ? null : quickParse(typed, now)
+  const priority = found?.priority ? { priority: found.priority } : {}
   if (found?.date) {
     const reminderAt = found.time ? futureReminder(found.date, found.time, now.getTime()) : null
     createTask(ctx, {
       title: found.title,
       targetDate: found.date,
       estimateMin: QUICK_ESTIMATE_MIN,
+      ...(found.repeat !== 'none' ? { repeat: found.repeat } : {}),
+      ...priority,
       ...(reminderAt !== null ? { reminderAt } : {}),
     })
     const today: DateStr = todayStr(now)
     return { title: found.title, landed: found.date <= today ? 'today' : 'upcoming', date: found.date }
   }
-  createTask(ctx, { title: typed })
-  return { title: typed, landed: 'nodate', date: null }
+  const title = found?.title ?? typed
+  createTask(ctx, { title, ...priority })
+  return { title, landed: 'nodate', date: null }
 }
