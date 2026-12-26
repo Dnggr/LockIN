@@ -10,6 +10,7 @@ import { getPlatform } from '../platform'
 import { Icon } from '../ui/icons'
 import { FindBar } from './FindBar'
 import { FindInNote } from './findInNote'
+import { addImages, pictures } from './addImages'
 import { LinkPopover } from './LinkPopover'
 import { openWebLink } from './webLink'
 import { NoteLinkSuggest } from './NoteLinkSuggest'
@@ -116,6 +117,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  const fileRef = useRef<HTMLInputElement>(null)
   const findRef = useRef<HTMLDivElement>(null)
 
   // The `[[` list: the editor reports it, the list component owns the highlighted row and the keys.
@@ -127,6 +129,7 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
   const unreadableRef = useRef(unreadable)
   unreadableRef.current = unreadable
 
+  const editorNow = useRef<Editor | null>(null)
   const editor = useEditor({
     editable: !unreadable && !readOnly,
     extensions: [
@@ -149,6 +152,18 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
     content: parseContent(content),
     editorProps: {
       attributes: { class: 'prose-lockin min-h-[50vh] outline-none' },
+      handlePaste: (_view, e) => {
+        const files = pictures(e.clipboardData)
+        if (files.length === 0 || !editorNow.current) return false
+        void addImages(editorNow.current, files)
+        return true
+      },
+      handleDrop: (view, e, _slice, moved) => {
+        const files = moved ? [] : pictures(e.dataTransfer)
+        if (files.length === 0 || !editorNow.current) return false
+        void addImages(editorNow.current, files, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos)
+        return true
+      },
       // A plain click places the cursor, which shows the link's own buttons.
       handleClick: (_view, _pos, e) => {
         if (!e.ctrlKey && !e.metaKey) return false
@@ -162,6 +177,8 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
       onChangeRef.current(JSON.stringify(e.getJSON()))
     },
   })
+
+  editorNow.current = editor
 
   useEffect(() => {
     if (!editorRef) return
@@ -258,6 +275,30 @@ export function NoteEditor({ pageId, content, revision = 0, onChange, sizeState,
         >
           <Icon name="link" className="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          aria-label="Picture"
+          title="Add a picture (or paste one, or drop it on the note)"
+          disabled={unreadable || readOnly}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => fileRef.current?.click()}
+          className="shrink-0 rounded px-2 py-1 hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-neutral-800"
+        >
+          <Icon name="image" className="h-4 w-4" />
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          aria-label="Choose pictures"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])]
+            e.target.value = '' // the same file can be chosen again
+            if (editor && files.length > 0) void addImages(editor, files)
+          }}
+        />
         {/* A phone keyboard has no Ctrl+Z. */}
         {(['undo', 'redo'] as const).map((k) => (
           <button

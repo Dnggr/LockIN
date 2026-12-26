@@ -1,5 +1,6 @@
 import { AsyncZipDeflate, strToU8, Zip, ZipDeflate } from 'fflate'
 import { collection, getDocs, Timestamp, type DocumentData } from 'firebase/firestore'
+import { imageIds, imagePath, isImageData, toBytes } from '../notes/imageData'
 import type { Page } from '../notes/pageModel'
 import type { RepoCtx } from '../sync/collectionSync'
 import { notePaths, toMarkdown } from './markdown'
@@ -13,7 +14,8 @@ export async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>, si
 
 /** Every collection under users/{uid}. `pages` also carries its `versions` subcollection. */
 export const EXPORT_COLLECTIONS = [
-  'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
+  // Pictures first: a restore that stops halfway leaves no note pointing at one that is missing.
+  'images', 'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
 ] as const
 
 type Item = { id: string } & Record<string, unknown>
@@ -46,8 +48,11 @@ export async function collectData(ctx: RepoCtx): Promise<Record<string, Item[]>>
   return data
 }
 
-/** The whole account as one zip: data.json plus a Markdown file per live note. Works offline (cache). */
-export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
+/**
+ * The whole account as one zip: data.json, a Markdown file per live note, and the pictures. Works offline (cache),
+ * except for pictures never shown on this device: `onMissing` gets how many of those the notes have.
+ */
+export async function buildExport(ctx: RepoCtx, onMissing: (pictures: number) => void = () => {}): Promise<Uint8Array> {
   const data = await collectData(ctx)
 
   // Fields coerced as the app's own reader does: one malformed page must not fail the whole export.
@@ -64,7 +69,20 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
   }))
   const tasksDone = new Map<string, boolean>()
   for (const t of data.tasks) if (typeof t.deletedAt !== 'number') tasksDone.set(t.id as string, t.status === 'done')
-  const files: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(data, null, 2)) }
+  const files: Record<string, Uint8Array> = {}
+  // Pictures are files of their own, which anything can open; data.json says which file.
+  const imageFiles = new Map<string, string>()
+  data.images = data.images.map((image) => {
+    if (!isImageData(image.data)) return image
+    const { data: picture, ...rest } = image
+    const file = imagePath(image.id, String(image.type))
+    files[file] = toBytes(picture as string)
+    imageFiles.set(image.id, file)
+    return { ...rest, file }
+  })
+  const missing = new Set(pages.filter((p) => p.deletedAt === null).flatMap((p) => imageIds(p.content)).filter((id) => !imageFiles.has(id)))
+  if (missing.size > 0) onMissing(missing.size)
+  files['data.json'] = strToU8(JSON.stringify(data, null, 2))
   const byId = new Map(pages.map((p) => [p.id, p]))
   // A link to a note that is trashed or gone has no title to write.
   const titleOf = (id: string) => {
@@ -72,7 +90,11 @@ export async function buildExport(ctx: RepoCtx): Promise<Uint8Array> {
     return p && p.deletedAt === null ? p.title || 'Untitled' : null
   }
   for (const [id, path] of notePaths(pages)) {
-    files[path] = strToU8(toMarkdown(byId.get(id)?.content ?? '', tasksDone, titleOf))
+    files[path] = strToU8(toMarkdown(byId.get(id)?.content ?? '', tasksDone, titleOf, (image) => {
+      const file = imageFiles.get(image)
+      // From the note's own folder up to the top. The % of an odd id is encoded again for the link.
+      return file ? '../'.repeat(path.split('/').length - 1) + file.replace(/%/g, '%25') : null
+    }))
   }
   return zipYielding(files)
 }

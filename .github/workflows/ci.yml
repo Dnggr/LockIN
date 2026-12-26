@@ -24,6 +24,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Not the published installers: 200 MB that this job does not need.
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -39,6 +45,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Not the published installers: 200 MB that this job does not need.
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -56,6 +68,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Not the published installers: 200 MB that this job does not need.
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -82,6 +100,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Not the published installers: 200 MB that this job does not need.
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -117,6 +141,11 @@ jobs:
         api: [29, 35]
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /scripts/
+            /downloads/LockIN.apk
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with:
           name: test-apk

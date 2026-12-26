@@ -1,3 +1,4 @@
+import { imageIds } from './imageData'
 import { plainText, type TitleOf } from './searchModel'
 
 const MAX = 200
@@ -42,7 +43,8 @@ const fromWord = (line: string, i: number) => (line[i] === ' ' ? line.slice(i + 
  */
 export function versionSummary(content: string, older: string | undefined, titleOf?: TitleOf): string {
   const lines = linesOf(content, titleOf)
-  if (lines.length === 0) return 'Empty note'
+  const pics = imageIds(content)
+  if (lines.length === 0) return pics.length > 0 ? 'Picture' : 'Empty note'
   if (older === undefined) return lines[0].slice(0, MAX)
   const before = linesOf(older, titleOf)
   const added = missingFrom(lines, before)
@@ -50,5 +52,8 @@ export function versionSummary(content: string, older: string | undefined, title
   if (added.length > 0 && removed.length > 0) return changed(removed[0], added[0])
   if (added.length > 0) return `Added: ${added[0].slice(0, MAX)}`
   if (removed.length > 0) return `Removed: ${removed[0].slice(0, MAX)}`
+  const picsBefore = imageIds(older)
+  if (missingFrom(pics, picsBefore).length > 0) return 'Added: picture'
+  if (missingFrom(picsBefore, pics).length > 0) return 'Removed: picture'
   return 'Formatting or order only'
 }

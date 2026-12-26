@@ -93,5 +93,6 @@ test('Android mode: a reminder becomes an alarm, a tap opens the task, back clos
   await page.goto('/#/settings')
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page.getByRole('button', { name: /Log in|Create account/ }).first()).toBeVisible()
-  await expect.poll(async () => (await alarms()).length).toBe(0)
+  // Logging out reloads the page, which can cut off a question to it: ask again.
+  await expect.poll(async () => alarms().then((a) => a.length, () => -1)).toBe(0)
 })

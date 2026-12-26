@@ -4,7 +4,7 @@ interface Mark { type: string; attrs?: { href?: string } }
 interface Node {
   type?: string
   text?: string
-  attrs?: { pageId?: string | null; level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
+  attrs?: { imageId?: string | null; alt?: string | null; pageId?: string | null; level?: number; language?: string | null; checked?: boolean; start?: number; taskId?: string | null }
   marks?: Mark[]
   content?: Node[]
 }
@@ -40,6 +40,9 @@ const isChecked = (n: Node): boolean => (n.attrs?.taskId ? taskDone.get(n.attrs.
 /** Title of the note a link points at, or null when it cannot be found: set for the length of one export. */
 let noteTitle: (id: string) => string | null = () => null
 const linkTitle = (id: string | null | undefined): string => (id ? noteTitle(id) : null) ?? 'Missing note'
+
+/** Path of a picture from the note being written, or null when it does not come along. */
+let imageFile: (id: string) => string | null = () => null
 
 const LISTS = new Set(['bulletList', 'orderedList', 'taskList'])
 
@@ -90,6 +93,11 @@ function block(n: Node): string {
       const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((r) => r.length + 1)))
       return `${fence}${n.attrs?.language ?? ''}\n${text}\n${fence}`
     }
+    case 'noteImage': {
+      const path = n.attrs?.imageId ? imageFile(n.attrs.imageId) : null
+      const alt = (n.attrs?.alt || 'Picture').replace(/[[\]\n]/g, ' ')
+      return path ? `![${alt}](${path})` : `[${alt}]`
+    }
     case 'horizontalRule':
       return '---'
     default:
@@ -106,6 +114,7 @@ export function toMarkdown(
   content: string,
   tasksDone: ReadonlyMap<string, boolean> = new Map(),
   titleOf: (id: string) => string | null = () => null,
+  pathOf: (id: string) => string | null = () => null,
 ): string {
   let doc: Node
   try {
@@ -116,12 +125,14 @@ export function toMarkdown(
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return ''
   taskDone = tasksDone
   noteTitle = titleOf
+  imageFile = pathOf
   let out: string
   try {
     out = blocks(doc.content, '\n\n')
   } finally {
     taskDone = new Map()
     noteTitle = () => null
+    imageFile = () => null
   }
   return out ? out + '\n' : ''
 }

@@ -1,4 +1,5 @@
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, Timestamp, where, type QueryDocumentSnapshot, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { imageIds } from '../notes/imageData'
 import { isLocalMode } from '../firebase/mode'
 import { readAuthority, settled } from '../sync/authority'
 import type { RepoCtx } from '../sync/collectionSync'
@@ -47,9 +48,22 @@ function isExpired(d: QueryDocumentSnapshot, cutoff: number): boolean {
   return isLocalMode() || (syncedAt instanceof Timestamp && syncedAt.toMillis() < cutoff)
 }
 
-/** A page's history copies, then the page doc itself last, so a failure never leaves history behind a deleted page. */
-async function pageRefs(ctx: RepoCtx, id: string): Promise<Removal[]> {
+/** Pictures only these notes use, so nothing else shows them any more. `own` is the content of the notes being removed. */
+async function imageRefs(ctx: RepoCtx, pageIds: string[], own: unknown[]): Promise<Removal[]> {
+  const ids = new Set(own.flatMap(imageIds))
+  if (ids.size === 0) return []
+  // Copied into another note, or into a template: it stays.
+  for (const kind of ['pages', 'templates']) {
+    const snap = await readAuthority(col(ctx, kind))
+    for (const d of snap.docs) if (kind !== 'pages' || !pageIds.includes(d.id)) for (const id of imageIds(d.get('content'))) ids.delete(id)
+  }
+  return [...ids].map((id) => ({ ref: doc(col(ctx, 'images'), id), tombstone: false }))
+}
+
+/** Adds the text of its history to `contents`. A page's history copies, then the page doc itself last, so a failure never leaves history behind a deleted page. */
+async function pageRefs(ctx: RepoCtx, id: string, contents: unknown[]): Promise<Removal[]> {
   const versions = await readAuthority(collection(ctx.db, 'users', ctx.uid, 'pages', id, 'versions'))
+  contents.push(...versions.docs.map((d) => d.get('content')))
   return [...versions.docs.map((d) => ({ ref: d.ref, tombstone: false })), { ref: doc(ctx.db, 'users', ctx.uid, 'pages', id), tombstone: true }]
 }
 
@@ -96,9 +110,12 @@ export async function purgeExpired(ctx: RepoCtx, now: number, cap = PURGE_CAP): 
         if (deleted >= cap) break
         continue
       }
-      const refs: Removal[] = kind === 'pages' ? await pageRefs(ctx, d.id) : [{ ref: d.ref, tombstone: true }]
+      const contents: unknown[] = [d.get('content')]
+      const refs: Removal[] = kind === 'pages' ? await pageRefs(ctx, d.id, contents) : [{ ref: d.ref, tombstone: true }]
       if (deleted + refs.length > cap) continue
-      await remove(ctx, refs, now)
+      // Not counted: a note with more pictures than the cap would never go.
+      const images = kind === 'pages' ? await imageRefs(ctx, [d.id], contents) : []
+      await remove(ctx, [...images, ...refs], now)
       deleted += refs.length
       if (deleted >= cap) break
     }
@@ -127,6 +144,7 @@ export async function deleteForever(ctx: RepoCtx, kind: TrashKind, id: string): 
   const ids = [id]
   for (let i = 0; i < ids.length; i++) ids.push(...(children.get(ids[i]) ?? []))
   const refs: Removal[] = []
-  for (const pid of ids) refs.push(...(await pageRefs(ctx, pid)))
-  await remove(ctx, refs, Date.now())
+  const contents: unknown[] = sameBatch.docs.filter((d) => ids.includes(d.id)).map((d) => d.get('content'))
+  for (const pid of ids) refs.push(...(await pageRefs(ctx, pid, contents)))
+  await remove(ctx, [...(await imageRefs(ctx, ids, contents)), ...refs], Date.now())
 }

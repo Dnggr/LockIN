@@ -30,7 +30,7 @@ along. To update, install the newer file over the old one; your notes stay. **Se
 
 ## About
 
-- **Notes:** nested pages, autosave, links with `[[`, web links, pinned notes, find in note, version
+- **Notes:** nested pages, autosave, pictures, links with `[[`, web links, pinned notes, find in note, version
   history, Trash, and search.
 - **Tasks:** natural-language quick add (for example `Call mom tomorrow 3pm`), repeats,
   estimates with time limits, and reminders.

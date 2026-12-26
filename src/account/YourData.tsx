@@ -29,6 +29,7 @@ const ERRORS = {
 export function YourData() {
   const [exporting, setExporting] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
+  const [missing, setMissing] = useState(0)
   const [lastExport, setLastExport] = useState(() => Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0)
   const [confirm, setConfirm] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -37,8 +38,9 @@ export function YourData() {
   const onExport = async () => {
     setExporting(true)
     setExportFailed(false)
+    setMissing(0)
     try {
-      if (!(await saveExport(await buildExport(usePagesStore.getState().ctx())))) return
+      if (!(await saveExport(await buildExport(usePagesStore.getState().ctx(), setMissing)))) return
       localStorage.setItem(LAST_EXPORT_KEY, String(Date.now()))
       setLastExport(Date.now())
     } catch (err) {
@@ -102,6 +104,11 @@ export function YourData() {
         </p>
       )}
       {isLocalMode() && <DesktopBackups />}
+      {missing > 0 && !exporting && (
+        <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+          {missing === 1 ? '1 picture is' : `${missing} pictures are`} not in this export, because this device does not have {missing === 1 ? 'it' : 'them'} yet. Connect to the internet and export again.
+        </p>
+      )}
       {exportFailed && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Could not prepare the export. Try again.</p>
       )}

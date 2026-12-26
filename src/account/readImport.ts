@@ -1,4 +1,5 @@
 import { strFromU8, unzip } from 'fflate'
+import { isImageData, toDataUrl } from '../notes/imageData'
 import { EXPORT_COLLECTIONS } from './exportData'
 import { ImportError, type BackupData, type Found, type TextFile } from './importTypes'
 
@@ -13,6 +14,8 @@ const isJson = (name: string) => /\.json$/i.test(name)
 /** Folders, and files a system or an app leaves behind: not the user's, so not even counted. */
 const isNoise = (path: string) => path.endsWith('/') || path.split('/').some((p) => p.startsWith('.') || p === '__MACOSX')
 /** `data.json` at the top, or one folder down when an unpacked export was zipped again. */
+/** A picture of an export: named in its data.json. */
+const isPicture = (path: string) => /^([^/]+\/)?images\/[^/]+\.(webp|jpg|png|gif)$/i.test(path)
 const isDataFile = (path: string) => /^([^/]+\/)?data\.json$/i.test(path)
 
 function decode(bytes: Uint8Array): string {
@@ -31,7 +34,7 @@ function unpack(bytes: Uint8Array, room: number): Promise<{ files: Record<string
     const filter = ({ name, originalSize }: { name: string; originalSize: number }) => {
       const path = slashes(name)
       if (isNoise(path)) return false
-      if (!isText(path) && !isDataFile(path)) {
+      if (!isText(path) && !isDataFile(path) && !isPicture(path)) {
         others++
         return false
       }
@@ -59,8 +62,8 @@ export function isItem(v: unknown): v is Item {
 
 const isLive = (i: Item) => typeof i.deletedAt !== 'number' && typeof i.purgedAt !== 'number'
 
-/** A LockIN backup, or null when the text is something else. */
-export function parseBackup(text: string): Extract<Found, { kind: 'backup' }> | null {
+/** A LockIN backup, or null when the text is something else. `file` gives the pictures that came with it. */
+export function parseBackup(text: string, file: (path: string) => Uint8Array | undefined = () => undefined): Extract<Found, { kind: 'backup' }> | null {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -81,6 +84,13 @@ export function parseBackup(text: string): Extract<Found, { kind: 'backup' }> | 
     // What was in Trash then is not brought back.
     data[kind] = [...new Map(items.filter(isLive).map((i) => [i.id, i])).values()]
   }
+  data.images = data.images.flatMap(({ file: path, ...image }) => {
+    const bytes = typeof path === 'string' ? file(path) : undefined
+    const picture = bytes ? toDataUrl(bytes, String(image.type)) : image.data
+    if (isImageData(picture)) return [{ ...image, data: picture }]
+    skipped++
+    return []
+  })
   // Hours of a log that is not coming along would have nowhere to show.
   const logs = new Set(data.hoursLogs.map((l) => l.id))
   data.hoursEntries = data.hoursEntries.filter((e) => logs.has(e.logId as string))
@@ -110,13 +120,19 @@ export async function readImport(files: File[]): Promise<Found> {
       const { files: inside, others } = await unpack(bytes, room)
       room -= Object.values(inside).reduce((n, b) => n + b.length, 0)
       const dataFile = Object.keys(inside).find((p) => isDataFile(slashes(p)))
-      const backup = dataFile === undefined ? null : parseBackup(strFromU8(inside[dataFile]))
+      const top = dataFile === undefined ? '' : slashes(dataFile).slice(0, -'data.json'.length)
+      const byPath = new Map(Object.entries(inside).map(([p, b]) => [slashes(p), b]))
+      const backup = dataFile === undefined ? null : parseBackup(strFromU8(inside[dataFile]), (p) => byPath.get(top + p))
       if (backup) {
         backups.push(backup) // its .md files are copies of the same notes
         continue
       }
       skipped += others + (dataFile === undefined ? 0 : 1)
-      for (const [path, b] of Object.entries(inside)) if (path !== dataFile) texts.push({ path: slashes(path), text: decode(b) })
+      for (const [path, b] of Object.entries(inside)) {
+        if (path === dataFile) continue
+        if (isText(slashes(path))) texts.push({ path: slashes(path), text: decode(b) })
+        else skipped++
+      }
     } else if (isJson(file.name)) {
       const backup = parseBackup(decode(bytes))
       if (backup) backups.push(backup)

@@ -4,6 +4,7 @@ import { TaskList } from '@tiptap/extension-task-list'
 import { getSchema, type AnyExtension } from '@tiptap/core'
 import { LinkedTask, type LinkedTaskOptions } from './linkedTask'
 import { usePagesStore } from './pagesStore'
+import { NoteImage } from './noteImage'
 import { NoteLink, type NoteLinkOptions } from './noteLink'
 
 export interface NoteExtensionOptions {
@@ -20,6 +21,7 @@ export function noteExtensions({ createTask, link, placeholder }: NoteExtensionO
   return [
     StarterKit.configure({ link: { openOnClick: false } }),
     TaskList,
+    NoteImage,
     ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
     LinkedTask.configure({ nested: true, createTask }),
     NoteLink.configure({ getPages: () => usePagesStore.getState().pages, ...link }),
