@@ -137,8 +137,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Android 10 (an old WebView) and 15.
-        api: [29, 35]
+        include:
+          - { api: 35 }
+          # Android 10 as it came, with a WebView from 2019: LockIN has to say so, not stay blank.
+          - { api: 29, mode: old-webview }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -163,9 +165,9 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           "$ANDROID_HOME/platform-tools/adb" shell 'dumpsys package com.google.android.webview | grep -m1 versionName' || true
-      - run: node scripts/check-android-install.mjs release/test.apk ${{ matrix.api }}-new
+      - run: node scripts/check-android-install.mjs release/test.apk ${{ matrix.api }}-new ${{ matrix.mode }}
       - name: The published APK
-        if: success() || failure()
+        if: (success() || failure()) && !matrix.mode
         run: node scripts/check-android-install.mjs downloads/LockIN.apk ${{ matrix.api }}-published
       - if: always()
         uses: actions/upload-artifact@v7

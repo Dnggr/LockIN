@@ -1,10 +1,11 @@
 // On a running Android emulator: installs an APK, writes a note by touch, stops the app, starts it again and checks the
-// note is still there. Usage: node scripts/check-android-install.mjs <file.apk> <name for the pictures>
+// note is still there. Usage: node scripts/check-android-install.mjs <file.apk> <name for the pictures> [old-webview]
+// With old-webview it checks instead that LockIN says what to update.
 // It removes LockIN and its notes first, so it refuses a real phone.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
-const [apk, label] = process.argv.slice(2)
+const [apk, label, mode] = process.argv.slice(2)
 const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 << 20 })
 const shell = (...args) => adb('shell', ...args).toString()
 if (shell('getprop', 'ro.kernel.qemu').trim() !== '1' && !/emulator|sdk_gphone/.test(shell('getprop', 'ro.product.model') + shell('getprop', 'ro.product.name'))) {
@@ -51,6 +52,13 @@ try { adb('uninstall', PKG) } catch { /* not installed */ }
 console.log(adb('install', apk).toString().trim())
 adb('logcat', '-c')
 start()
+if (mode === 'old-webview') {
+  await find('One update needed')
+  await find('Update Android System WebView')
+  shot('old-webview')
+  console.log(`PASS: ${apk} says that the WebView is too old`)
+  process.exit(0)
+}
 await tap(/^(Start|Use without an account)$/)
 await tap('Notes')
 await tap('Create your first page')

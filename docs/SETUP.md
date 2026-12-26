@@ -103,6 +103,7 @@ projects**.
 | `npm run android:apk` | The Android release APK into `release/` (signed when the key is set, see above) |
 | `npm run check:linux` | Installs the built `.deb` into a fresh Ubuntu 24.04 Docker container under Xvfb, starts it without an account and checks a note is kept (run `dist:linux` first) |
 | `npm run check:local` | Runs the packaged Linux app without an account: a note, find, copy, the daily backup, the tray, delete everything (run `dist:linux` first; with no screen, under `xvfb-run -a`) |
+| `npm run check:windows` | On a Windows CI machine: installs the published version, writes a note, updates to the new build, checks the note, uninstalls |
 | `npm run check:start-size` | Fails if the note editor, or too much else, is back in the code that loads at start |
 | `npm run check:capture` | Opens the desktop app, shows the quick capture window, saves a note and a task through it and checks both arrive (a LockIN window shows for a few seconds) |
 | `npm run check:export` | Opens the desktop app against the emulators, clicks Settings → Export my data and checks a real zip is saved (a LockIN window shows for a few seconds) |
@@ -150,6 +151,17 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.4.0
+
+- **Pictures in notes:** the picture button, paste, or drop a file on the note. Click one for View and Remove.
+  They sync, and exports, daily backups and restores include them. LockIN keeps a smaller copy (at most 1600 pixels),
+  without the place and time a photo carries. An older LockIN shows such a note but does not let you edit it, so
+  update every device.
+- **MIT license,** and the licenses of everything inside the app under Settings, About.
+- **Fixed: LockIN could not be built on Windows or macOS.**
+- **Android:** on a phone whose system WebView is too old, LockIN says what to update instead of staying blank.
+- Every change is now tried on real Windows and on Android 10 and 15 (see `.github/workflows/ci.yml`).
 
 ## What's new in 1.3.0
 
