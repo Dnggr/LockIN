@@ -5,7 +5,7 @@ Write with no internet; changes sync by themselves when you are back online.
 
 ## Download
 
-Version 1.3.0. No account is needed: open LockIN and press **Start**.
+Version 1.4.0. No account is needed: open LockIN and press **Start**.
 
 | | Download | Size |
 |---|---|---|
@@ -21,8 +21,8 @@ Version 1.3.0. No account is needed: open LockIN and press **Start**.
 **Android:** open the link on your phone and tap the downloaded file. Android asks once whether your browser may
 install apps: allow it, go back and tap **Install**.
 
-The Linux app was tested on a clean Ubuntu 24.04. The Windows app was installed and tested under Wine, not on a real
-PC, and the Android app has not been tried on a real phone yet; please report anything odd under Issues.
+Every version is installed and used by automatic tests on Windows (Server 2025), a clean Ubuntu 24.04 and an Android 15
+emulator, updating from the version before included on Windows. Please report anything odd under Issues.
 
 Your notes stay on the device. To sync them with other devices, open **Settings, Set up sync**: LockIN has no server
 of its own, so it walks you through connecting a free Firebase project that belongs to you, and brings your notes

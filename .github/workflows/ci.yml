@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Only the Windows job launches Electron, and electron-builder fetches its own: skip the download during npm ci.
+  # Only the Linux and Windows jobs launch Electron, and electron-builder fetches its own: skip the download during npm ci.
   ELECTRON_SKIP_BINARY_DOWNLOAD: 1
 
 jobs:
@@ -176,6 +176,28 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  linux:
+    name: Linux package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/downloads/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Fast compression: this file is only installed here, never published.
+      - run: npm run build:electron && npx electron-builder --linux deb --publish never -c.compression=store -c.deb.compression=gz
+      # In a clean Ubuntu container, then everything else in the app as unpacked.
+      - run: npm run check:linux
+      - run: xvfb-run -a npm run check:local
 
   windows:
     name: Windows installer
