@@ -8,6 +8,7 @@ import { backupInfo, deleteBackups, isZip, saveBackup } from './backups'
 import { isAppUrl, resolveAppFile } from './appUrls'
 import { CAPTURE_HEIGHT, CAPTURE_WIDTH, centerIn, isSender, mergeFeatures, shouldHideOnBlur, toggleAction, NOT_READY, NOT_SIGNED_IN, PendingReplies, validateCaptureText } from './captureLogic'
 import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, type DesktopSettings, type StoredSettings } from './desktopSettings'
+import { addGnomeShortcut, CAPTURE_FLAG, gsettings, hasGnomeShortcut, isGnomeWayland, removeGnomeShortcut } from './gnomeShortcut'
 import { googleSignIn } from './googleAuth'
 import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
 
@@ -17,7 +18,7 @@ const CAPTURE_SHORTCUT = 'Control+Alt+Space'
 // Packaged builds never load a dev server, whatever the environment says.
 const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL
 
-// Lets the global shortcut work under GNOME Wayland (the desktop portal), merged with any value
+// Lets the global shortcut work under Wayland (the desktop portal; GNOME has its own way, gnomeShortcut.ts), merged with any value
 // already given on the command line. Must run before `ready`.
 app.commandLine.appendSwitch('enable-features', mergeFeatures(app.commandLine.getSwitchValue('enable-features'), 'GlobalShortcutsPortal'))
 
@@ -38,6 +39,10 @@ let keepInTray = true
 // Quick capture (Task 9): a separate tiny page, never the app, so it cannot take over Firestore's cache.
 let quickCapture = true
 let shortcutRegistered = false
+// How the shortcut was registered, and whether GNOME has it (kept in the settings file).
+let viaPortal = false
+let gnomeShortcut = false
+let shortcutWork: Promise<void> = Promise.resolve()
 let captureWin: BrowserWindow | null = null
 const captureReplies = new PendingReplies()
 let lastPresentAt = 0
@@ -52,21 +57,23 @@ if (process.platform === 'win32') app.setAppUserModelId('com.lockin.app')
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     // Can fire before the first window exists; wait for ready, then focus or create (never two).
-    void app.whenReady().then(showWindow)
+    // GNOME's shortcut runs `lockin --capture`. When LockIN is not running, that just starts it.
+    void app.whenReady().then(argv.includes(CAPTURE_FLAG) ? toggleCapture : showWindow)
   })
   app.whenReady().then(() => {
     const stored = loadSettings()
     keepInTray = stored.keepInTray
     quickCapture = stored.quickCapture
+    gnomeShortcut = stored.gnomeShortcut
     serveDist()
     registerIpc()
     createTray()
     // Autostart passes --hidden: load the window without showing it, only when the tray can open it.
     createWindow(!(keepInTray && tray && process.argv.includes('--hidden')))
     startReminders()
-    applyShortcut()
+    void applyShortcut()
     // Smoke test only (npm run check:capture): real global key events cannot be sent.
     if (!app.isPackaged && process.env.LOCKIN_E2E_CAPTURE === '1') app.on('lockin:toggle-capture' as never, toggleCapture)
   })
@@ -75,8 +82,8 @@ if (!app.requestSingleInstanceLock()) {
     destroyCapture()
   })
   app.on('will-quit', () => {
-    if (shortcutRegistered) globalShortcut.unregister(CAPTURE_SHORTCUT)
-    shortcutRegistered = false
+    // GNOME's own shortcut stays: adding it once is what avoids asking at every start.
+    if (viaPortal) globalShortcut.unregister(CAPTURE_SHORTCUT)
   })
   app.on('window-all-closed', () => app.quit())
 }
@@ -127,18 +134,18 @@ function registerIpc(): void {
   ipcMain.on('backup:open', (event) => {
     if (event.sender === mainWindow?.webContents) void shell.openPath(backupDir())
   })
-  ipcMain.handle('settings:get', () => getSettings())
-  ipcMain.handle('settings:set', (event, patch: Partial<DesktopSettings> | null) => {
+  ipcMain.handle('settings:get', async () => {
+    await shortcutWork
+    return getSettings()
+  })
+  ipcMain.handle('settings:set', async (event, patch: Partial<DesktopSettings> | null) => {
     if (event.sender !== mainWindow?.webContents) return getSettings()
     if (typeof patch?.keepInTray === 'boolean' || typeof patch?.quickCapture === 'boolean') {
       if (typeof patch.keepInTray === 'boolean') keepInTray = patch.keepInTray
       if (typeof patch.quickCapture === 'boolean') quickCapture = patch.quickCapture
-      try {
-        writeFileAtomic(settingsFile(), JSON.stringify({ keepInTray, quickCapture }))
-      } catch (err) {
-        console.error('Could not save desktop settings', err)
-      }
-      applyShortcut()
+      saveSettings()
+      // Only its own change: another setting must not add back a shortcut removed in GNOME Settings.
+      if (typeof patch.quickCapture === 'boolean') await applyShortcut(true)
     }
     if (typeof patch?.openAtLogin === 'boolean') setOpenAtLogin(patch.openAtLogin)
     return getSettings()
@@ -160,6 +167,15 @@ function loadSettings(): StoredSettings {
     return parseStoredSettings(readFileSync(settingsFile(), 'utf8'))
   } catch {
     return parseStoredSettings(null)
+  }
+}
+
+function saveSettings(): void {
+  try {
+    const stored: StoredSettings = { keepInTray, quickCapture, gnomeShortcut }
+    writeFileAtomic(settingsFile(), JSON.stringify(stored))
+  } catch (err) {
+    console.error('Could not save desktop settings', err)
   }
 }
 
@@ -410,23 +426,50 @@ function captureContents(): Electron.WebContents | null {
   return captureWin && !captureWin.isDestroyed() ? captureWin.webContents : null
 }
 
-/** Registers or unregisters the shortcut to match the setting (a failed registration is retried on the next change). */
-function applyShortcut(): void {
-  // Test runs: on GNOME every registration opens an "Add Keyboard Shortcuts" dialog that outlives the app.
-  if (!app.isPackaged && process.env.LOCKIN_NO_SHORTCUT === '1') return
-  if (quickCapture && !shortcutRegistered) {
+/** Registers or unregisters the shortcut to match the setting, one change at a time. `chosen`: the user just set it. */
+function applyShortcut(chosen = false): Promise<void> {
+  // Test runs must not change this computer's shortcuts.
+  if (process.env.LOCKIN_NO_SHORTCUT === '1') return Promise.resolve()
+  shortcutWork = shortcutWork.then(async () => {
+    if (!quickCapture) destroyCapture()
+    if (isGnomeWayland(process.platform, process.env)) {
+      // An unpackaged run has no program GNOME could start.
+      if (app.isPackaged) await applyGnomeShortcut(chosen)
+    } else applyPortalShortcut()
+    if (quickCapture && !shortcutRegistered) console.warn('Quick capture shortcut is not available on this desktop.')
+  })
+  return shortcutWork
+}
+
+async function applyGnomeShortcut(chosen: boolean): Promise<void> {
+  try {
+    // Removed in GNOME Settings since LockIN added it: that is the user switching it off.
+    if (quickCapture && gnomeShortcut && !chosen && !(await hasGnomeShortcut(gsettings))) quickCapture = false
+    if (quickCapture) await addGnomeShortcut(gsettings, autostartExec(process.env, process.execPath))
+    else await removeGnomeShortcut(gsettings)
+    shortcutRegistered = quickCapture
+    if (gnomeShortcut !== quickCapture) {
+      gnomeShortcut = quickCapture
+      saveSettings()
+    }
+  } catch (err) {
+    console.error('Could not change the GNOME shortcut', err)
+    shortcutRegistered = false
+  }
+}
+
+function applyPortalShortcut(): void {
+  if (quickCapture && !viaPortal) {
     try {
-      shortcutRegistered = globalShortcut.register(CAPTURE_SHORTCUT, toggleCapture)
+      viaPortal = globalShortcut.register(CAPTURE_SHORTCUT, toggleCapture)
     } catch (err) {
       console.error('Could not register the quick capture shortcut', err)
-      shortcutRegistered = false
     }
-    if (!shortcutRegistered) console.warn('Quick capture shortcut is not available on this desktop.')
-  } else if (!quickCapture) {
-    if (shortcutRegistered) globalShortcut.unregister(CAPTURE_SHORTCUT)
-    shortcutRegistered = false
-    destroyCapture()
+  } else if (!quickCapture && viaPortal) {
+    globalShortcut.unregister(CAPTURE_SHORTCUT)
+    viaPortal = false
   }
+  shortcutRegistered = viaPortal
 }
 
 function createCapture(): BrowserWindow {

@@ -156,6 +156,12 @@ shows SmartScreen's "Windows protected your PC": choose **More info → Run anyw
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
 
+## What's new in 1.6.1
+
+- **Fixed: GNOME asked to add a keyboard shortcut every time LockIN started.** `Ctrl+Alt+Space` is now one of GNOME's
+  own custom shortcuts, added once. Change its keys in GNOME Settings, Keyboard. Remove it there, or turn off
+  Quick capture shortcut in LockIN, and it stays off. When LockIN is not running, the shortcut starts it.
+
 ## What's new in 1.6.0
 
 - **Tables in notes:** the Table button adds one; in a table it has rows, columns and Delete. Tab goes to the next
@@ -339,9 +345,9 @@ edit this note" instead.
 - A hard kill (crash, power loss) can lose up to the last 2 seconds of typing.
 - Note content is limited to 500,000 bytes (warning at 450,000); titles to 1000 characters.
 - Windows shows an "unknown publisher" warning: the app is not code-signed.
-- Quick capture needs LockIN running and signed in. On Wayland it uses the desktop's
-  global-shortcuts portal. Settings says "Quick capture shortcut is not available on this
-  desktop" when the desktop refuses it, and on some GNOME setups the shortcut is accepted
-  but never fires. Use the main window's quick-add there.
+- Quick capture needs LockIN running and signed in. On GNOME with Wayland it is a custom shortcut in GNOME
+  Settings, Keyboard; uninstalling LockIN leaves it there, so turn it off in LockIN first or remove it by hand.
+  On other Wayland desktops it uses the desktop's global-shortcuts portal. Settings says "Quick capture shortcut
+  is not available on this desktop" when the desktop refuses it.
 - The APK is installed by hand, not from the Play Store.
 - Installers are large because Electron includes a browser.

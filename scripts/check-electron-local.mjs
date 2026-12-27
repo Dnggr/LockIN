@@ -11,7 +11,7 @@ const dir = join(home, 'data')
 const app = await electron.launch({
   executablePath: process.env.APP ?? 'release/linux-unpacked/lockin',
   args: ['--no-sandbox', `--user-data-dir=${dir}`],
-  env: { ...process.env, XDG_CONFIG_HOME: home },
+  env: { ...process.env, XDG_CONFIG_HOME: home, LOCKIN_NO_SHORTCUT: '1' },
 })
 const fail = (m) => { throw new Error(m) }
 const until = async (what, fn, ms = 10_000) => {

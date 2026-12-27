@@ -14,19 +14,23 @@ import {
 describe('parseStoredSettings', () => {
   it('defaults to keeping LockIN in the tray', () => {
     expect(DEFAULT_KEEP_IN_TRAY).toBe(true)
-    expect(parseStoredSettings(null)).toEqual({ keepInTray: true, quickCapture: true })
+    expect(parseStoredSettings(null)).toEqual({ keepInTray: true, quickCapture: true, gnomeShortcut: false })
   })
   it('reads a stored false', () => {
-    expect(parseStoredSettings('{"keepInTray":false}')).toEqual({ keepInTray: false, quickCapture: true })
+    expect(parseStoredSettings('{"keepInTray":false}')).toEqual({ keepInTray: false, quickCapture: true, gnomeShortcut: false })
   })
   it('reads quickCapture on its own', () => {
-    expect(parseStoredSettings('{"quickCapture":false}')).toEqual({ keepInTray: true, quickCapture: false })
-    expect(parseStoredSettings('{"quickCapture":1}')).toEqual({ keepInTray: true, quickCapture: true })
+    expect(parseStoredSettings('{"quickCapture":false}')).toEqual({ keepInTray: true, quickCapture: false, gnomeShortcut: false })
+    expect(parseStoredSettings('{"quickCapture":1}')).toEqual({ keepInTray: true, quickCapture: true, gnomeShortcut: false })
+  })
+  it('remembers that GNOME has the shortcut', () => {
+    expect(parseStoredSettings('{"gnomeShortcut":true}').gnomeShortcut).toBe(true)
+    expect(parseStoredSettings('{"gnomeShortcut":"yes"}').gnomeShortcut).toBe(false)
   })
   it('falls back to the default on bad JSON or a wrong type', () => {
-    expect(parseStoredSettings('garbage')).toEqual({ keepInTray: true, quickCapture: true })
-    expect(parseStoredSettings('null')).toEqual({ keepInTray: true, quickCapture: true })
-    expect(parseStoredSettings('{"keepInTray":"no"}')).toEqual({ keepInTray: true, quickCapture: true })
+    expect(parseStoredSettings('garbage')).toEqual({ keepInTray: true, quickCapture: true, gnomeShortcut: false })
+    expect(parseStoredSettings('null')).toEqual({ keepInTray: true, quickCapture: true, gnomeShortcut: false })
+    expect(parseStoredSettings('{"keepInTray":"no"}')).toEqual({ keepInTray: true, quickCapture: true, gnomeShortcut: false })
   })
 })
 

@@ -16,11 +16,13 @@ export const DEFAULT_QUICK_CAPTURE = true
 export interface StoredSettings {
   keepInTray: boolean
   quickCapture: boolean
+  /** LockIN added its shortcut to GNOME: if it is gone later, the user removed it there. */
+  gnomeShortcut: boolean
 }
 
 /** Reads `desktop-settings.json`; a missing file, bad JSON or a wrong type gives that field's default. */
 export function parseStoredSettings(json: string | null): StoredSettings {
-  type Stored = { keepInTray?: unknown; quickCapture?: unknown } | null
+  type Stored = { keepInTray?: unknown; quickCapture?: unknown; gnomeShortcut?: unknown } | null
   let v = null as Stored
   try {
     v = JSON.parse(json ?? 'null') as Stored
@@ -30,6 +32,7 @@ export function parseStoredSettings(json: string | null): StoredSettings {
   return {
     keepInTray: typeof v?.keepInTray === 'boolean' ? v.keepInTray : DEFAULT_KEEP_IN_TRAY,
     quickCapture: typeof v?.quickCapture === 'boolean' ? v.quickCapture : DEFAULT_QUICK_CAPTURE,
+    gnomeShortcut: v?.gnomeShortcut === true,
   }
 }
 
