@@ -161,6 +161,7 @@ notes stay. Uninstall from Settings → Apps.
 - **Fixed: GNOME asked to add a keyboard shortcut every time LockIN started.** `Ctrl+Alt+Space` is now one of GNOME's
   own custom shortcuts, added once. Change its keys in GNOME Settings, Keyboard. Remove it there, or turn off
   Quick capture shortcut in LockIN, and it stays off. When LockIN is not running, the shortcut starts it.
+- **Fixed: on Sundays the Weekly review could open while you were typing.** Now it waits for the next start that day.
 
 ## What's new in 1.6.0
 

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { localMode } from './helpers'
 
 test('phone: one line makes a repeating task with a priority, and search finds a task by its notes', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } })
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   await page.getByRole('navigation', { name: 'Bottom bar' }).getByText('Tasks').click()
@@ -30,7 +31,7 @@ test('phone: one line makes a repeating task with a priority, and search finds a
 
 test('phone: repeat on certain days, set in the editor, comes back on the next of them', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } })
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   // The box is on Today as well.
@@ -66,7 +67,7 @@ test('phone: repeat on certain days, set in the editor, comes back on the next o
 
 test('phone: subtasks are added in the task, ticked in the list, and kept', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } })
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Add a task' }).fill('Plan the trip to Cebu today')
@@ -92,7 +93,7 @@ test('phone: subtasks are added in the task, ticked in the list, and kept', asyn
 
 test('subtasks move by mouse, by touch and by keyboard, and stay there', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true })
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   await page.getByRole('textbox', { name: 'Add a task' }).fill('Trip today')

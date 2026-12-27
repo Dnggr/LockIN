@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 
 const navigate = vi.fn()
 vi.mock('react-router', () => ({ useNavigate: () => navigate }))
@@ -44,5 +44,26 @@ describe('useSundayAutoOpen', () => {
     useTasksStore.setState({ loaded: false })
     render(<Probe />)
     expect(navigate).not.toHaveBeenCalled()
+  })
+  it('does not leave the page while the user types, and opens at the next launch', () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 9))
+    useTasksStore.setState({ loaded: false })
+    const first = render(<Probe />)
+    fireEvent.keyDown(window, { key: 'a' })
+    act(() => useTasksStore.setState({ loaded: true }))
+    expect(navigate).not.toHaveBeenCalled()
+    expect(localStorage.getItem(AUTO_OPEN_KEY)).toBeNull()
+    first.unmount()
+    render(<Probe />)
+    expect(navigate).toHaveBeenCalledWith('/review')
+  })
+  it('opens when the last key press was a while ago', () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 9))
+    useTasksStore.setState({ loaded: false })
+    render(<Probe />)
+    fireEvent.keyDown(window, { key: 'a' })
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 5))
+    act(() => useTasksStore.setState({ loaded: true }))
+    expect(navigate).toHaveBeenCalledWith('/review')
   })
 })

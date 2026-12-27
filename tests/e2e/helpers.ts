@@ -34,6 +34,15 @@ export async function createUser(prefix = 'e2e'): Promise<TestUser> {
   return { email, uid: body.localId }
 }
 
+/** Uses LockIN without an account, and keeps the Sunday review from opening, so tests do not depend on the weekday. */
+export async function localMode(ctx: BrowserContext): Promise<void> {
+  await ctx.addInitScript(() => {
+    localStorage.setItem('lockin.mode', 'local')
+    const n = new Date()
+    localStorage.setItem('lockin.review.autoOpened', `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`)
+  })
+}
+
 /** A fresh browser context (own IndexedDB) = one device. Logs in through the real LoginScreen. */
 export async function openDevice(ctx: BrowserContext, user: TestUser, name: string): Promise<Page> {
   await ctx.addInitScript(() => {

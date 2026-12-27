@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { createUser, editor, goOffline, newPage, openDevice, typeInEditor } from './helpers'
+import { createUser, editor, goOffline, localMode, newPage, openDevice, typeInEditor } from './helpers'
 
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true })
 const picture = (page: Page) => editor(page).locator('img')
@@ -115,7 +115,7 @@ test('a picture reaches another device, and stays there offline', async ({ brows
 
 test('a picture taken out of a note can be removed for good a month later, the others stay', async ({ browser }) => {
   const ctx = await browser.newContext()
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   await newPage(page)

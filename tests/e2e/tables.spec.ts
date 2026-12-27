@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { editor, newPage } from './helpers'
+import { editor, localMode, newPage } from './helpers'
 
 const local = async (browser: import('@playwright/test').Browser, viewport?: { width: number; height: number }) => {
   const ctx = await browser.newContext({ viewport })
-  await ctx.addInitScript(() => localStorage.setItem('lockin.mode', 'local'))
+  await localMode(ctx)
   const page = await ctx.newPage()
   await page.goto('/')
   return page
