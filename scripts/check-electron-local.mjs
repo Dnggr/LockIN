@@ -55,6 +55,9 @@ try {
   await until('close to tray', () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() === false))
   await until('tray explained', () => existsSync(join(dir, 'tray-explained')))
 
+  // Open again, as from the tray: a hidden window may draw nothing, and a click waits for a drawn frame.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show())
+
   // Deleting everything takes the copies too.
   await win.getByLabel('Type DELETE to confirm').fill('DELETE')
   await win.getByRole('button', { name: 'Delete everything', exact: true }).click()
