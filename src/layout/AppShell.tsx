@@ -259,7 +259,7 @@ export function AppShell() {
         {!isLocalMode() && <MoveLocalDataBanner />}
         <FocusBar />
         <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-(--bar-h) [scrollbar-gutter:stable] md:pb-0">
-          <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>
+          <div key={routeFadeKey(pathname)} className={`fx-route ${/^(tasks|notes|calendar)\b/.test(routeFadeKey(pathname)) ? 'h-full' : 'min-h-full'}`}>
           <Routes>
             <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="/today" element={<TodayView />} />

@@ -3,7 +3,9 @@
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 
-const MAIN_LIMIT_BYTES = 1_060_000 // minified static JS of the main page
+// Minified static JS of the main page. Raised from 1,060,000 for the themes and updates of 1.7 and the events of 1.8:
+// events have to be read at start, for their reminders.
+const MAIN_LIMIT_BYTES = 1_080_000
 
 const isEditor = (pkg) => pkg.startsWith('@tiptap/') || pkg.startsWith('prosemirror-') || pkg === 'linkifyjs' || pkg === 'marked'
 const isHeavyForCapture = (pkg) => pkg === 'firebase' || pkg.startsWith('@firebase/') || pkg.startsWith('@tiptap/')

@@ -137,7 +137,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
   const uid = useId()
   const ids = {
     title: `${uid}-title`, reminder: `${uid}-reminder`, notes: `${uid}-notes`, priority: `${uid}-priority`, deadline: `${uid}-deadline`,
-    target: `${uid}-target`, custom: `${uid}-custom`, limit: `${uid}-limit`, repeat: `${uid}-repeat`,
+    target: `${uid}-target`, custom: `${uid}-custom`, limit: `${uid}-limit`, repeat: `${uid}-repeat`, start: `${uid}-start`,
   }
 
   // Seeded from the task (the editor is keyed by id). Later snapshots update only fields the user
@@ -228,7 +228,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
 
   const ctx = () => useTasksStore.getState().ctx()
   // A new task is a draft (R7): priority, repeat and subtasks are held here until Save creates it.
-  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt, subtasks: {} as Subtasks })
+  const [extra, setExtra] = useState({ priority: seed.priority, repeat: seed.repeat, reminderAt: seed.reminderAt, startTime: null as string | null, subtasks: {} as Subtasks })
 
   // The reminder as typed (F1). The input reports every segment while a time is typed (editing
   // 09:00 to 11:45 passes 01:00), so it is saved only on blur or Enter, and only once complete.
@@ -433,6 +433,7 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
       // Save clicked straight from the field (no blur): a complete typed reminder counts.
       reminderAt: typedReminder !== null && typedReminder > Date.now() ? typedReminder : extra.reminderAt,
       repeat: hasDate ? extra.repeat : 'none',
+      ...(hasDate && extra.startTime ? { startTime: extra.startTime } : {}),
       ...(Object.keys(extra.subtasks).length > 0 ? { subtasks: extra.subtasks } : {}),
       ...draft,
     })
@@ -589,6 +590,25 @@ function EditorForm({ task, tab, today, isNew = false, onLeave }: { task: Task; 
         >
           <input id={ids.target} type="date" className={field} value={dateShown('targetDate')} onChange={(e) => onDateInput('targetDate', e)} onBlur={() => onDateBlur('targetDate')} />
         </Field>
+
+        {hasDate && (
+          <Field label="Start time" id={ids.start} note={<p className="mt-1 text-xs text-neutral-500">Shows it at that hour in the calendar, as long as its estimate.</p>}>
+            {/* Written on leaving the field: while a time is typed, each step on the way is a time too. */}
+            <input
+              key={(isNew ? extra.startTime : task.startTime) ?? ''}
+              id={ids.start}
+              type="time"
+              className={field}
+              defaultValue={(isNew ? extra.startTime : task.startTime) ?? ''}
+              onBlur={(e) => {
+                const startTime = e.target.value || null
+                if (startTime === ((isNew ? extra.startTime : task.startTime) ?? null)) return
+                if (isNew) setExtra((x) => ({ ...x, startTime }))
+                else saveNow({ startTime })
+              }}
+            />
+          </Field>
+        )}
 
         <Field
           label="Repeat"

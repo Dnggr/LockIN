@@ -161,3 +161,7 @@ html.dark { background: var(--color-neutral-950); }
    Low: the lightest sequential step (light) or the darkest (dark), so "scheduled, not done" recedes. */
 .stats-viz { --viz-series: #257de0; --viz-low: #cce3fd; }
 .dark .stats-viz { --viz-series: #338ced; --viz-low: #0e3d7e; }
+
+/* The hour lines of the calendar: one drawing instead of 24 elements a day. 48px is HOUR in useGridDrag.ts. */
+.hour-lines { background-image: linear-gradient(to bottom, transparent 47px, var(--color-neutral-200) 47px); background-size: 100% 48px; }
+.dark .hour-lines { background-image: linear-gradient(to bottom, transparent 47px, var(--color-neutral-800) 47px); }
