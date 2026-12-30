@@ -21,7 +21,7 @@ export function MonthGrid({ grid, month, items, today, heldKey, ghost, onOpen, o
   // The one that is held comes first in its week, or it could end up under "+2 more".
   const weeks = useMemo(() => grid.map((days) => lanes(ghost ? [ghost, ...items] : items, days)), [grid, items, ghost])
   return (
-    <div role="group" aria-label="Month" className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded border border-neutral-200 dark:border-neutral-800">
+    <div data-stage="" role="group" aria-label="Month" className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded border border-neutral-200 dark:border-neutral-800">
       <div aria-hidden="true" className="grid grid-cols-7">
         {grid[0].map((d) => <div key={d} className="py-1 text-center text-xs font-medium text-neutral-500">{dateText(d, { weekday: 'short' })}</div>)}
       </div>

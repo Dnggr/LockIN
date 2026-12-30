@@ -57,11 +57,11 @@ export function withGhosts(list: Task[], ghosts: Ghost[]): ((Task & { ghost?: fa
 }
 
 export function GhostRow({ task, height, onDone }: { task: Task; height: number; onDone(): void }) {
-  // The animation is 250 ms; the timer is the backstop if animationend never fires.
+  // The animation is 300 ms; the timer is the backstop if animationend never fires.
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => {
-    const t = setTimeout(() => done.current(), 300)
+    const t = setTimeout(() => done.current(), 350)
     return () => clearTimeout(t)
   }, [])
   return (
@@ -71,7 +71,10 @@ export function GhostRow({ task, height, onDone }: { task: Task; height: number;
       style={height > 0 ? ({ '--ghost-h': `${height}px` } as CSSProperties) : undefined}
       className="fx-ghost pointer-events-none flex items-center gap-3 overflow-hidden py-2"
     >
-      <input type="checkbox" checked disabled readOnly tabIndex={-1} className="fx-ghost-box size-4 shrink-0" />
+      <svg viewBox="0 0 16 16" fill="none" className="fx-ghost-box size-4 shrink-0">
+        <rect x="1" y="1" width="14" height="14" rx="2.5" className="fill-blue-600" />
+        <path d="M4.2 8.4 7 11.1l4.9-6" pathLength="1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="fx-draw" />
+      </svg>
       <span className="min-w-0 flex-1 truncate text-neutral-500 line-through">{task.title || 'Untitled'}</span>
     </li>
   )

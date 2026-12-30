@@ -6,6 +6,7 @@ import { usePagesStore } from '../notes/pagesStore'
 import { reminderLabel } from '../reminders/reminderLabel'
 import { addDays, todayStr, type DateStr } from './dates'
 import { showToast } from '../ui/toast'
+import { celebrateTask } from './celebrateTask'
 import { markJustDone, unmarkJustDone } from './DoneGhost'
 import { patchSubtask, setTaskDone, trashUndoneNext } from './tasksRepo'
 import { useTasksStore } from './tasksStore'
@@ -31,12 +32,19 @@ export function estimateChip(t: Pick<Task, 'estimateMin' | 'limitMin'>): string 
   return t.limitMin === null ? `${t.estimateMin} min` : `${t.estimateMin} → ${t.limitMin} min`
 }
 
+/** The box that was just ticked, in a list or in a note. */
+const tickedBox = (id: string): Element | null =>
+  document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'checkbox'
+    ? document.activeElement
+    : document.querySelector(`li[data-task-id="${CSS.escape(id)}"] input`)
+
 /**
  * Ticks or unticks. Every id the store holds, trashed included, guards the next repeat (R1).
  * Ticking the task a timer runs for ends that timer as Stop does (F2b): the time is kept.
  */
 export function toggleDone(task: Task, done: boolean): void {
   if (done) {
+    celebrateTask(task, useTasksStore.getState().tasks, tickedBox(task.id))
     endTimerFor(task.id)
     markJustDone(task.id)
   }

@@ -114,9 +114,14 @@ html.dark { background: var(--color-neutral-950); }
 @keyframes fx-menu { from { opacity: 0; transform: scale(0.96); } }
 @keyframes fx-pop { 50% { transform: scale(1.15); } }
 @keyframes fx-ghost {
-  0%, 55% { opacity: 1; height: var(--ghost-h, 2.5rem); }
+  0%, 60% { opacity: 1; height: var(--ghost-h, 2.5rem); }
   100% { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; border-top-width: 0; }
 }
+@keyframes fx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-roll { from { opacity: 0; transform: translateY(70%); } }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(48px); } }
+@keyframes fx-toast { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fx-breathe { 0%, 100% { opacity: 0.12; transform: scale(0.97); } 50% { opacity: 0.45; transform: scale(1.03); } }
 @keyframes fx-bump { 50% { transform: scale(1.12); } }
 
 /* Opacity only: a transform here would contain position:fixed descendants and skew drag measurements. */
@@ -126,14 +131,33 @@ html.dark { background: var(--color-neutral-950); }
   [data-motion="on"] .fx-panel { animation-name: fx-slide; }
 }
 [data-motion="on"] .fx-dialog { animation: fx-scale 140ms ease-out; }
+@media (max-width: 767px) {
+  [data-motion="on"] .fx-dialog { animation: fx-rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+}
 [data-motion="on"] .fx-backdrop { animation: fx-fade 140ms ease-out; }
 [data-motion="on"] .fx-menu { animation: fx-menu 120ms ease-out; transform-origin: top right; }
-[data-motion="on"] .fx-toast { animation: fx-fade 180ms ease-out; }
+[data-motion="on"] .fx-toast { animation: fx-toast 180ms ease-out; }
 /* Done ghost: pop the ticked box, then fade and collapse the row (height, set from the replaced row, is the one extra exception). */
-[data-motion="on"] .fx-ghost { animation: fx-ghost 250ms ease-out forwards; }
+[data-motion="on"] .fx-ghost { animation: fx-ghost 300ms ease-out forwards; }
 [data-motion="on"] .fx-ghost-box { animation: fx-pop 150ms ease-out; }
 [data-motion="on"] .fx-bump { animation: fx-bump 160ms ease-out; }
 [data-motion="on"] .fx-bar { transition: width 300ms ease-out; }
+
+.fx-draw { stroke-dasharray: 1; }
+[data-motion="on"] .fx-draw { animation: fx-draw 160ms ease-out both; }
+[data-motion="on"] .fx-roll { display: inline-block; animation: fx-roll 220ms ease-out; }
+[data-motion="on"] .fx-ring { transition: stroke-dashoffset 1s linear; }
+[data-motion="on"] .fx-breathe { animation: fx-breathe 5s ease-in-out infinite; }
+[data-motion="on"] .fx-held { transform: scale(1.03); box-shadow: 0 10px 24px rgb(0 0 0 / 0.35); }
+/* Under a mouse only: on a touch screen the lift would stay after a tap. */
+@media (hover: hover) {
+  [data-motion="on"] .fx-lift { transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
+  [data-motion="on"] .fx-lift:hover:not(:active) { transform: translateY(-1px); box-shadow: 0 4px 10px rgb(0 0 0 / 0.25); }
+}
+
+/* A new theme spreads as a circle (theme.ts draws it). Presses go through to the page meanwhile. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* Stats marks: bars grow from their baseline, lines and dots fade in. Reduced keeps only the fade. */
 @keyframes fx-grow { from { transform: scaleY(0); } }
@@ -148,6 +172,9 @@ html.dark { background: var(--color-neutral-950); }
   /* dnd-kit draggables (aria-roledescription) set their own transform while dragging: leave them alone. */
   [data-motion="on"] button:not([aria-roledescription]) { transition: transform 120ms ease-out; }
   [data-motion="on"] button:not(:disabled, [aria-roledescription]):active { transform: scale(0.97); }
+  @media (hover: hover) {
+    [data-motion="on"] button.bg-blue-600:not(:disabled, :active):hover { transform: translateY(-1px); }
+  }
 }
 /* Tailwind transition-* utilities (the utilities layer) outrank the base rule above, so a button using one
    would lose the press easing. Unlayered, this wins: the utility's properties stay, plus transform. */

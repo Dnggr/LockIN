@@ -16,6 +16,7 @@ import { useTemplatesStore } from '../templates/templatesStore'
 import { About } from './About'
 import { AndroidReminderTest } from './AndroidReminderTest'
 import { DesktopSettings } from './DesktopSettings'
+import { celebrate, effectSoundOn, setEffectSound } from '../ui/celebrate'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
 import { ThemePicker } from './ThemePicker'
 
@@ -24,6 +25,7 @@ const field =
 
 export function SettingsView() {
   const [motion, setMotionState] = useState<Motion>(getMotion)
+  const [sounds, setSounds] = useState(effectSoundOn)
   const [device, setDevice] = useState(getDeviceName)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const prefs = usePrefsStore((s) => s.prefs)
@@ -62,6 +64,20 @@ export function SettingsView() {
           <option value="reduced">Reduced</option>
           <option value="off">Off</option>
         </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={sounds}
+          onChange={(e) => {
+            setEffectSound(e.target.checked)
+            setSounds(e.target.checked)
+            // So it is heard what it sounds like.
+            if (e.target.checked) celebrate('small', e.target)
+          }}
+        />
+        Sounds when you finish something
       </label>
       <label className="block text-sm">
         Time limit

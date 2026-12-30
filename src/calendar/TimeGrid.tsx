@@ -44,7 +44,7 @@ export function TimeGrid({ days, items, today, heldKey, ghost, onOpen, onDay }: 
   const grid = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }
 
   return (
-    <div ref={box} data-scroll="" role="group" aria-label={days.length === 1 ? 'Day' : 'Week'} className="min-h-0 flex-1 overflow-y-auto rounded border border-neutral-200 dark:border-neutral-800">
+    <div ref={box} data-stage="" data-scroll="" role="group" aria-label={days.length === 1 ? 'Day' : 'Week'} className="min-h-0 flex-1 overflow-y-auto rounded border border-neutral-200 dark:border-neutral-800">
       <div data-scroll-top="" className="sticky top-0 z-20 grid border-b border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-950" style={grid}>
         <div />
         {days.map((d) => (

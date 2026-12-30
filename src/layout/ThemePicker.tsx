@@ -36,7 +36,7 @@ export function ThemePicker() {
             <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => applyTheme(id)} className="peer sr-only" />
             <span
               aria-hidden="true"
-              className="flex h-14 overflow-hidden rounded-lg border border-neutral-300 ring-offset-2 ring-offset-white peer-checked:ring-2 peer-checked:ring-blue-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-blue-500 dark:border-neutral-700 dark:ring-offset-neutral-950 dark:peer-checked:ring-blue-400"
+              className="fx-lift flex h-14 overflow-hidden rounded-lg border border-neutral-300 ring-offset-2 ring-offset-white peer-checked:ring-2 peer-checked:ring-blue-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-blue-500 dark:border-neutral-700 dark:ring-offset-neutral-950 dark:peer-checked:ring-blue-400"
             >
               {previews.map((t) => <Preview key={t.id} {...t} />)}
             </span>

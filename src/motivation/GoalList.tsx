@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { addToGoal, trashGoal, updateGoal } from './goalsRepo'
 import { goalProgress, type Goal } from './motivationModel'
 import { useMotivationReady, useMotivationStore } from './motivationStore'
+import { celebrate } from '../ui/celebrate'
+import { useGlide } from '../ui/useGlide'
 import { ConfirmDelete } from './ConfirmDelete'
 
 const input = 'rounded border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700'
@@ -18,13 +20,19 @@ export function ProgressBar({ name, pct }: { name: string; pct: number }) {
   )
 }
 
+/** Confetti as the goal is reached, not each time it is passed further. */
+const reached = (goal: Goal, current: number) => { if (goal.current < goal.target && current >= goal.target) celebrate('big') }
+
 function Current({ goal }: { goal: Goal }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
   const finish = (save: boolean) => {
     setEditing(false)
     const n = Number(text)
-    if (save && text.trim() !== '' && Number.isFinite(n) && n !== goal.current) updateGoal(ctx(), goal.id, { current: n })
+    if (save && text.trim() !== '' && Number.isFinite(n) && n !== goal.current) {
+      reached(goal, n)
+      updateGoal(ctx(), goal.id, { current: n })
+    }
   }
   if (editing) {
     return (
@@ -46,9 +54,10 @@ function Current({ goal }: { goal: Goal }) {
 function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
   const [amount, setAmount] = useState('')
   const n = Number(amount)
+  const add = (by: number) => { reached(goal, goal.current + by); addToGoal(ctx(), goal.id, by) }
   const valid = amount.trim() !== '' && Number.isFinite(n) && n !== 0
   return (
-    <li className="space-y-1 py-2">
+    <li data-goal={goal.id} className="space-y-1 py-2">
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-medium">{goal.name}</span>
         {compact ? (
@@ -61,11 +70,11 @@ function GoalRow({ goal, compact }: { goal: Goal; compact: boolean }) {
       {!compact && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Current goal={goal} />
-          <button type="button" className={small} onClick={() => addToGoal(ctx(), goal.id, -1)}>−1</button>
-          <button type="button" className={small} onClick={() => addToGoal(ctx(), goal.id, 1)}>+1</button>
+          <button type="button" className={small} onClick={() => add(-1)}>−1</button>
+          <button type="button" className={small} onClick={() => add(1)}>+1</button>
           <input type="number" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-20`} />
           <button type="button" className={small} disabled={!valid}
-            onClick={() => { if (valid) { addToGoal(ctx(), goal.id, n); setAmount('') } }}>Add</button>
+            onClick={() => { if (valid) { add(n); setAmount('') } }}>Add</button>
         </div>
       )}
     </li>
@@ -77,6 +86,8 @@ export function GoalList({ compact = false, hideEmpty = false }: { compact?: boo
   const all = useMotivationStore((s) => s.goals)
   const goals = useMemo(() => all.filter((g) => g.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [all])
   const ready = useMotivationReady()
+  const box = useRef<HTMLUListElement>(null)
+  useGlide(box, 'data-goal')
   if (goals.length === 0) {
     if (!ready || hideEmpty) return null
     return (
@@ -86,7 +97,7 @@ export function GoalList({ compact = false, hideEmpty = false }: { compact?: boo
     )
   }
   return (
-    <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+    <ul ref={box} className="divide-y divide-neutral-200 dark:divide-neutral-800">
       {goals.map((g) => <GoalRow key={g.id} goal={g} compact={compact} />)}
     </ul>
   )

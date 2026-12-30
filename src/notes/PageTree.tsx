@@ -28,6 +28,7 @@ import { createTemplate, TEMPLATE_TOO_LARGE } from '../templates/templatesRepo'
 import { useTemplatesStore } from '../templates/templatesStore'
 import { isOnline } from '../sync/index'
 import { showToast } from '../ui/toast'
+import { useGlide } from '../ui/useGlide'
 
 export const pageLabel = (p: Page) => p.title || 'Untitled'
 
@@ -80,6 +81,10 @@ export function PageTree() {
   const [menu, setMenu] = useState<Menu | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
+  const box = useRef<HTMLDivElement>(null)
+  // A note dropped by hand is already where it belongs.
+  const dropped = useRef(-Infinity)
+  useGlide(box, 'data-page-row', { still: () => performance.now() - dropped.current < 600 })
   const newRootPage = useNewRootPage()
 
   const sensors = useSensors(
@@ -188,6 +193,7 @@ export function PageTree() {
   }
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    dropped.current = performance.now()
     if (!over || active.id === over.id) return
     const byId = new Map(pages.map((p) => [p.id, p]))
     const a = byId.get(String(active.id))
@@ -287,7 +293,7 @@ export function PageTree() {
         <p className="px-3 py-1 text-xs text-neutral-500">No notes yet.</p>
       )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        {renderList(tree, 0)}
+        <div ref={box}>{renderList(tree, 0)}</div>
       </DndContext>
     </div>
   )
@@ -376,7 +382,7 @@ function Row({ node, depth, expanded, menuOpen, canUp, canDown, onMove, onAddFro
   }
 
   return (
-    <li ref={setNodeRef} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
+    <li ref={setNodeRef} data-page-row={page.id} style={style} role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
       <div
         ref={rowRef}
         className="group relative flex items-center gap-0.5 rounded pr-1 hover:bg-neutral-200 dark:hover:bg-neutral-800"

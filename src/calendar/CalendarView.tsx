@@ -25,6 +25,7 @@ import { QuickEvent } from './QuickEvent'
 import { fitRule, formatRule, parseRule } from './rrule'
 import { ScopeDialog } from './ScopeDialog'
 import { TimeGrid } from './TimeGrid'
+import { useCalendarMotion } from './useCalendarMotion'
 import { clickSpot, useGridDrag } from './useGridDrag'
 
 const VIEWS = ['day', 'week', 'month', 'agenda'] as const
@@ -78,6 +79,7 @@ export function CalendarView() {
     return monthGrid(Number(focused.slice(0, 4)), Number(focused.slice(5, 7)) - 1, weekStart).flat()
   }, [view, focused, weekStart, extra])
   const items = useMemo(() => calendarItems(events, calendars, tasks, days[0], days[days.length - 1]), [events, calendars, tasks, days])
+  useCalendarMotion(root, view, days, items, loaded)
   const plan = useMemo(() => {
     const color = COLORS[calendars.find((c) => c.id === TASKS_ID)?.color ?? 'blueberry'].hex
     return tasks
@@ -176,7 +178,8 @@ export function CalendarView() {
   return (
     <div
       ref={root}
-      className="flex h-full min-h-0 flex-col gap-2 px-2 py-3 md:px-4"
+      // Clipped: days that slide in must not make the page scroll sideways.
+      className="flex h-full min-h-0 flex-col gap-2 overflow-x-clip px-2 py-3 md:px-4"
       onClick={(e) => { const spot = clickSpot(e); if (spot && !form && !ask) setForm({ event: null, fields: blank(clicked(spot)) }) }}
     >
       <div className="flex flex-wrap items-center gap-2">

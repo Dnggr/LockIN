@@ -143,7 +143,7 @@ function BarLink({ to, tab, children }: { to: string; tab: NonNullable<ReturnTyp
   const active = barTabFor(useLocation().pathname) === tab
   return (
     <Link to={to} aria-current={active ? 'page' : undefined} className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-semibold text-blue-600 dark:text-blue-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
-      <Icon name={tab} />
+      <span className={active ? 'fx-bump' : ''}><Icon name={tab} /></span>
       {children}
     </Link>
   )

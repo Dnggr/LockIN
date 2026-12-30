@@ -1,4 +1,5 @@
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { moves } from '../ui/motion'
 
 export type Theme = 'dark' | 'light' | 'system' | 'midnight' | 'nord' | 'forest' | 'rose' | 'sepia'
 
@@ -60,10 +61,29 @@ function paint(t: Theme) {
   }
 }
 
+/** The last press: a theme chosen with it spreads from there. */
+let press = { x: 0, y: 0, at: -Infinity }
+
+/** The new colors spread over the page as a growing circle, where the browser can. */
+function spread(change: () => void): void {
+  if (!moves() || document.hidden || typeof document.startViewTransition !== 'function') return change()
+  const [w, h] = [window.innerWidth, window.innerHeight]
+  const { x, y } = performance.now() - press.at < 1000 ? press : { x: w / 2, y: h / 2 }
+  const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y))
+  const t = document.startViewTransition(change)
+  // Rejected when the next change comes before this one is done: the colors are right all the same.
+  t.ready.then(() => document.documentElement.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+    { duration: 300, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' },
+  )).catch(() => {})
+}
+
 /** Stores the choice and applies it. */
 export function applyTheme(t: Theme): void {
   localStorage.setItem(THEME_KEY, t)
-  paint(t)
+  if (document.documentElement.dataset.theme === shown(t).id) paint(t)
+  // Read again when it runs: the user may have picked another one by then.
+  else spread(() => paint(getTheme()))
   window.dispatchEvent(new Event(THEME_EVENT))
 }
 
@@ -75,6 +95,7 @@ export function repaintTheme(): void {
 /** Applies the stored theme (dark by default) and follows the OS while it is `system`. */
 export function initTheme(): () => void {
   paint(getTheme())
+  window.addEventListener('pointerdown', (e) => { press = { x: e.clientX, y: e.clientY, at: performance.now() } }, { capture: true, passive: true })
   const q = systemQuery()
   if (!q) return () => {}
   const onChange = () => {
@@ -86,7 +107,7 @@ export function initTheme(): () => void {
 
 /** Flips what is on screen between dark and light, and back to the theme it left (Nord to Light to Nord). */
 export function toggleTheme(): void {
-  const dark = document.documentElement.classList.contains('dark')
+  const { dark } = shown(getTheme())
   const other = localStorage.getItem(OTHER_KEY)
   localStorage.setItem(OTHER_KEY, shown(getTheme()).id)
   applyTheme(known(other) && other !== 'system' && shown(other).dark !== dark ? other : dark ? 'light' : 'dark')

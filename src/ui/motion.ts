@@ -27,3 +27,6 @@ export function setMotion(m: Motion): void {
 export function initMotion(): void {
   applyMotion(getMotion())
 }
+
+/** Full motion is on. Read at the moment something would move, so the setting works at once. */
+export const moves = (): boolean => document.documentElement.dataset.motion === 'on'

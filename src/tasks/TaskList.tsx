@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { rescheduleTo } from '../calendar/reschedule'
 import { showToast } from '../ui/toast'
+import { useGlide } from '../ui/useGlide'
 import { daysBetween, type DateStr } from './dates'
 import { GhostRow, useDoneGhosts, withGhosts } from './DoneGhost'
 import { ruleOf } from './repeat'
@@ -48,6 +50,8 @@ export function TaskList({ tasks, today, tab, grouped, level: H, replaceState }:
 }) {
   const { ghosts, drop } = useDoneGhosts(tasks, tab)
   const rows = withGhosts(tasks, ghosts)
+  const first = useRef<HTMLDivElement>(null)
+  useGlide(first, 'data-task-id', { scope: tab, inside: true })
   const groups: { name: string; rows: typeof rows }[] = []
   for (const r of rows) {
     const day = taskDay('ghost' in r && r.ghost ? r.task : (r as Task))
@@ -59,7 +63,7 @@ export function TaskList({ tasks, today, tab, grouped, level: H, replaceState }:
   // Nothing but today's tasks on Today: the heading would only repeat the tab.
   const bare = groups.length === 1 && groups[0].name === 'Today'
   return groups.map((g, i) => (
-    <div key={g.name}>
+    <div key={g.name} ref={i === 0 ? first : undefined}>
       {g.name && !bare && (
         <div className={`flex min-h-7 items-center justify-between gap-2 ${i > 0 ? 'mt-3' : ''}`}>
           <H className={`text-xs font-semibold ${g.name === 'Overdue' ? 'text-red-600 dark:text-red-400' : 'text-neutral-500'}`}>{g.name}</H>

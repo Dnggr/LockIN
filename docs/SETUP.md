@@ -45,7 +45,7 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise the version: `npm version 1.8.0 --no-git-tag-version`. Describe it here under "What's new in 1.8.0": that text
+1. Raise the version: `npm version 1.9.0 --no-git-tag-version`. Describe it here under "What's new in 1.9.0": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
    Releases, and then sets `downloads/version.json`, which is what **Update LockIN** in the app reads. Tick
@@ -155,6 +155,16 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.9.0
+
+- **Movement:** the calendar slides to the next days and zooms between views, events grow into place, rows in lists
+  glide, the highlight in the strip follows you, and a new theme spreads from where you clicked.
+- **Rewards:** a small burst for each task and habit. Confetti for the last task of today, a goal reached, the water
+  goal, a whole Pomodoro, and a habit's 7th, 30th and 100th day in a row, which also has a flame.
+- **Focus** has a ring that fills as time passes. **Water** has a bar.
+- **Sounds when you finish something:** off until you turn them on in Settings.
+- Settings, Animations: Reduced keeps only soft fades, Off keeps everything still.
 
 ## What's new in 1.8.0
 

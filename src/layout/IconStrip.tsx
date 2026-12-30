@@ -1,14 +1,31 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation, useMatch } from 'react-router'
 import { isInJournal } from '../journal/journal'
 import { usePagesStore } from '../notes/pagesStore'
 import { Icon, type IconName } from '../ui/icons'
+import { moves } from '../ui/motion'
 import { useNotesPanel, isNotePath } from './notesPanel'
 import { CALENDAR, MORE, SETTINGS, TASKS, type Place } from './places'
 
 const item = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg'
 const idle = 'text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100'
-const current = 'bg-neutral-200 text-blue-700 dark:bg-neutral-800 dark:text-blue-400'
+const current = 'relative isolate text-blue-700 dark:text-blue-400'
+
+/** Where the highlight was, on the screen. */
+let lastTop: number | null = null
+
+/** The box behind the current icon: it slides over from the one before. */
+function Highlight() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const { top, height } = ref.current!.getBoundingClientRect()
+    // On a phone the strip is not shown.
+    if (height === 0) return
+    if (lastTop !== null && lastTop !== top && moves()) ref.current!.animate?.([{ transform: `translateY(${lastTop - top}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
+    lastTop = top
+  }, [])
+  return <span ref={ref} aria-hidden="true" className="absolute inset-0 -z-10 rounded-lg bg-neutral-200 dark:bg-neutral-800" />
+}
 
 function StripLink({ to, icon, label, active, onClick }: { to: string; icon: IconName; label: string; active: boolean; onClick?(): void }) {
   const ref = useRef<HTMLAnchorElement>(null)
@@ -16,6 +33,7 @@ function StripLink({ to, icon, label, active, onClick }: { to: string; icon: Ico
   useEffect(() => { if (active) ref.current?.scrollIntoView?.({ block: 'nearest' }) }, [active])
   return (
     <Link ref={ref} to={to} title={label} aria-current={active ? 'page' : undefined} onClick={onClick} className={`${item} ${active ? current : idle}`}>
+      {active && <Highlight />}
       <Icon name={icon} />
       <span className="sr-only">{label}</span>
     </Link>

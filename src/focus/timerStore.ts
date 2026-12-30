@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import type { Task } from '../tasks/taskModel'
+import { celebrateTask } from '../tasks/celebrateTask'
 import { setTaskDone } from '../tasks/tasksRepo'
 import { useTasksStore } from '../tasks/tasksStore'
+import { celebrate } from '../ui/celebrate'
 import { recordSession } from './focusRepo'
 import {
   endsAt,
@@ -113,6 +115,7 @@ export function createTimerStore(storage: Storage) {
         // Ticked done or trashed meanwhile (e.g. on another device): never mark it again, which would
         // also create a repeating task's next occurrence a second time.
         if (task.status === 'open' && task.deletedAt === null) {
+          if (action === 'done') celebrateTask(task, state.tasks, document.activeElement)
           setTaskDone(state.ctx(), task, true, new Set(state.tasks.map((x) => x.id)))
         }
         return action === 'split' ? { splitFrom: task } : null
@@ -123,7 +126,10 @@ export function createTimerStore(storage: Storage) {
         let t = get().timer
         // A period that ends fresh (not found already over after a reload or a long sleep) is announced once.
         const ended = (m: TimerState) => {
-          if (now - (endsAt(m) ?? now) < STALE_MS) set({ endSeq: get().endSeq + 1 })
+          if (now - (endsAt(m) ?? now) >= STALE_MS) return
+          set({ endSeq: get().endSeq + 1 })
+          // A whole Pomodoro. The end chime sounds already.
+          if (m.kind === 'work') celebrate('big', null, true)
         }
         if (t && t.kind === 'task' && t.runningSince !== null && isUp(t, now)) {
           const key = `${t.startedAt}:${t.limitMs}`

@@ -47,7 +47,8 @@ it('ticking under motion on leaves a visual ghost; the real task is in Done at o
   expect(ghost).toHaveAttribute('aria-hidden', 'true')
   expect(ghost).toHaveClass('pointer-events-none')
   expect(ghost).toHaveTextContent('Pop')
-  expect(ghost.querySelector('input')).toBeDisabled()
+  expect(ghost.querySelector('.fx-draw')).not.toBeNull()
+  expect(ghost.querySelector('input')).toBeNull()
   await waitFor(() => expect(document.querySelector('[data-ghost]')).toBeNull())
 })
 
