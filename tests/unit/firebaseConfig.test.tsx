@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FirebaseSetup } from '../../src/auth/FirebaseSetup'
-import { builtInConfig, cloudConfig, CONFIG_KEY, ownConfig, parseFirebaseConfig } from '../../src/firebase/config'
+import { appConfig, builtInConfig, cloudConfig, CONFIG_KEY, keepBuiltInConfig, ownConfig, parseFirebaseConfig } from '../../src/firebase/config'
 
 const CONFIG = { apiKey: 'AIzaX', authDomain: 'my-app.firebaseapp.com', projectId: 'my-app', appId: '1:2:web:3' }
 const SNIPPET = `// Your web app's Firebase configuration
@@ -43,6 +43,28 @@ describe('which project', () => {
     expect(ownConfig()).toBeNull()
     localStorage.setItem(CONFIG_KEY, '{')
     expect(cloudConfig()).toEqual(builtInConfig())
+  })
+})
+
+describe('an update to the public download, which has no project built in', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  const publicBuild = () => { for (const k of ['API_KEY', 'AUTH_DOMAIN', 'PROJECT_ID', 'APP_ID']) vi.stubEnv(`VITE_FIREBASE_${k}`, '') }
+  it('keeps the project the version before it had', () => {
+    const before = builtInConfig()
+    keepBuiltInConfig()
+    publicBuild()
+    expect(builtInConfig()).toBeNull()
+    expect(before).not.toBeNull()
+    expect(cloudConfig()).toEqual(before)
+    // Starting it does not wipe what was kept.
+    keepBuiltInConfig()
+    expect(appConfig()).toEqual(before)
+  })
+  it('one entered here still wins, and a fresh public download has none', () => {
+    publicBuild()
+    expect(cloudConfig()).toBeNull()
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(CONFIG))
+    expect(cloudConfig()).toEqual(CONFIG)
   })
 })
 

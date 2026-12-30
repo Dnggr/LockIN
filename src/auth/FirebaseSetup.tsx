@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import rules from '../../firestore.rules?raw'
-import { builtInConfig, ownConfig, parseFirebaseConfig, saveOwnConfig, type CloudConfig } from '../firebase/config'
+import { appConfig, ownConfig, parseFirebaseConfig, saveOwnConfig, type CloudConfig } from '../firebase/config'
 
 const btn = 'rounded bg-neutral-700 px-3 py-2 text-neutral-100 hover:bg-neutral-600'
 const primary = 'rounded bg-blue-600 px-3 py-2 text-white hover:bg-blue-500 disabled:opacity-50'
@@ -76,7 +76,7 @@ export function FirebaseSetup({ onClose, reload = () => location.reload() }: { o
         <button type="button" onClick={onClose} className={btn}>Back</button>
         {own && (
           <button type="button" onClick={() => apply(null)} className={btn}>
-            {builtInConfig() ? 'Use the built-in project' : 'Disconnect'}
+            {appConfig() ? 'Use the built-in project' : 'Disconnect'}
           </button>
         )}
       </div>

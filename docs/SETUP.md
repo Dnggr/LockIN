@@ -45,7 +45,7 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise the version: `npm version 1.9.0 --no-git-tag-version`. Describe it here under "What's new in 1.9.0": that text
+1. Raise the version: `npm version 1.9.1 --no-git-tag-version`. Describe it here under "What's new in 1.9.1": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
    Releases, and then sets `downloads/version.json`, which is what **Update LockIN** in the app reads. Tick
@@ -155,6 +155,12 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.9.1
+
+- **Fixed: an update could log you out for good.** The installers under Releases have no Firebase project built in.
+  Updating to one from a LockIN you built yourself lost the project, and with it the login. LockIN now keeps the
+  project on the device. If it already happened: install a LockIN you built yourself once, over it. Nothing is lost.
 
 ## What's new in 1.9.0
 

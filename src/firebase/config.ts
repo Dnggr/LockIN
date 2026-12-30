@@ -2,6 +2,8 @@
 export interface CloudConfig { apiKey: string; authDomain: string; projectId: string; appId: string }
 
 export const CONFIG_KEY = 'lockin.firebaseConfig'
+/** The project a build on this device had compiled in. */
+export const KEPT_KEY = 'lockin.builtInConfig'
 const FIELDS = ['apiKey', 'authDomain', 'projectId', 'appId'] as const
 
 function complete(v: Partial<Record<keyof CloudConfig, unknown>> | null): CloudConfig | null {
@@ -25,16 +27,30 @@ export function builtInConfig(): CloudConfig | null {
   })
 }
 
-/** Entered on this device. It wins over the built-in one. */
-export function ownConfig(): CloudConfig | null {
+function stored(key: string): CloudConfig | null {
   try {
-    return complete(JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null'))
+    return complete(JSON.parse(localStorage.getItem(key) ?? 'null'))
   } catch {
     return null
   }
 }
 
-export const cloudConfig = (): CloudConfig | null => ownConfig() ?? builtInConfig()
+/** Entered on this device. It wins over the built-in one. */
+export const ownConfig = (): CloudConfig | null => stored(CONFIG_KEY)
+
+/**
+ * The app's own project: built in, or the one an earlier version on this device had. An update comes from the public
+ * download, which has none, and must not log the user out.
+ */
+export const appConfig = (): CloudConfig | null => builtInConfig() ?? stored(KEPT_KEY)
+
+/** Called at every start of a build that talks to its real project. */
+export function keepBuiltInConfig(): void {
+  const config = builtInConfig()
+  if (config) localStorage.setItem(KEPT_KEY, JSON.stringify(config))
+}
+
+export const cloudConfig = (): CloudConfig | null => ownConfig() ?? appConfig()
 
 /** Takes effect after a reload. Null goes back to the built-in project, if there is one. */
 export function saveOwnConfig(config: CloudConfig | null): void {

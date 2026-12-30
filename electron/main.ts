@@ -4,6 +4,7 @@ import { hostname } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, protocol, screen, shell, Tray } from 'electron'
+import { keepGoogleClient } from './googleClient'
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET } from './generated/config'
 import { backupInfo, deleteBackups, isZip, saveBackup } from './backups'
 import { isAppUrl, resolveAppFile } from './appUrls'
@@ -121,7 +122,8 @@ function registerIpc(): void {
     mainWindow.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT })
     mainWindow.setBackgroundColor(color)
   })
-  ipcMain.handle('auth:google', () => googleSignIn(GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET))
+  const google = keepGoogleClient(path.join(app.getPath('userData'), 'google-login.json'), { id: GOOGLE_DESKTOP_CLIENT_ID, secret: GOOGLE_DESKTOP_CLIENT_SECRET })
+  ipcMain.handle('auth:google', () => googleSignIn(google.id, google.secret))
   ipcMain.on('reminders:set', (event, items: unknown) => {
     if (event.sender !== mainWindow?.webContents || !Array.isArray(items)) return
     reminders = items.filter(isScheduleItem)

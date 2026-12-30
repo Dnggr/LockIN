@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore'
 import { currentLocalDb, LOCAL_DB_KEY, openLocalDb } from '../local/localDb'
 import { getPlatform } from '../platform'
-import { cloudConfig, ownConfig } from './config'
+import { cloudConfig, keepBuiltInConfig, ownConfig } from './config'
 import { isLocalMode } from './mode'
 
 /** With no project there is nothing to log in to: the login screen offers no form, so these are never used. */
@@ -40,6 +40,9 @@ function openCurrentLocalDb(): Firestore {
 }
 
 export const db: Firestore = isLocalMode() ? openCurrentLocalDb() : openCloudDb()
+
+// Not in Node (the data layer's tests), nor the made-up project of the emulators.
+if (import.meta.env.VITE_USE_EMULATOR !== 'true' && typeof localStorage !== 'undefined') keepBuiltInConfig()
 
 if (import.meta.env.VITE_USE_EMULATOR === 'true' && !ownConfig()) {
   if (!isLocalMode()) connectFirestoreEmulator(db, '127.0.0.1', 8080)

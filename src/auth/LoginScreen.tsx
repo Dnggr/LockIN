@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
-import { cloudConfig, ownConfig } from '../firebase/config'
+import { appConfig, builtInConfig, cloudConfig, ownConfig } from '../firebase/config'
 import { switchMode } from '../local/session'
 import { getPlatform } from '../platform'
 import { peekSignedOutNotice } from './authHealth'
@@ -94,8 +94,8 @@ export function LoginScreen() {
                 Forgot password?
               </button>
             </form>
-            {/* Google logins are tied to the project the app was built with. */}
-            {getPlatform() !== 'web' && !ownConfig() && (
+            {/* Google logins are tied to the project the app was built with. The desktop app keeps what they need (googleClient.ts); Android cannot. */}
+            {!ownConfig() && ((getPlatform() === 'electron' && appConfig()) || (getPlatform() === 'android' && builtInConfig())) && (
               <button type="button" disabled={busy} className={`${btn} w-full`} onClick={() => void run(signInGoogle)}>
                 Continue with Google
               </button>
