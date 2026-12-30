@@ -170,7 +170,7 @@ jobs:
           { echo; echo "SHA-256:"; echo '```'; cat sums.txt; echo '```'; } >> notes.md
           gh release create "v$V" files/LockIN-Setup.exe files/LockIN.deb files/LockIN.apk \
             --target "$GITHUB_SHA" --title "LockIN $V" --notes-file notes.md --latest
-      # Last: from here on, "Check for updates" in the app says that this version is out.
+      # Last: from here on, "Update LockIN" in the app says that this version is out.
       - run: |
           [ "$(jq -r .version downloads/version.json)" = "$V" ] && exit 0
           gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/downloads/version.json" -f branch=main \

@@ -53,6 +53,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The Update button. Android still asks the user, for LockIN once and for every update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Reminders at the minute the user picked. Granted at install on Android 13+; the notifications plugin adds
          SCHEDULE_EXACT_ALARM (Android 12) and POST_NOTIFICATIONS. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

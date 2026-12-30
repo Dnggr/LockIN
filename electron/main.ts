@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { hostname } from 'node:os'
 import path from 'node:path'
@@ -11,6 +12,7 @@ import { autostartEntry, autostartExec, parseStoredSettings, writeFileAtomic, ty
 import { addGnomeShortcut, CAPTURE_FLAG, gsettings, hasGnomeShortcut, isGnomeWayland, removeGnomeShortcut } from './gnomeShortcut'
 import { googleSignIn } from './googleAuth'
 import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from './reminderSchedule'
+import { download, findFile, installerName, isNewer, isVersion, linuxCommand, linuxResult, WINDOWS_ARGS, type UpdateResult } from './updater'
 
 const APP_ORIGIN = 'app://lockin/'
 const CLOSE_TIMEOUT_MS = 3000
@@ -76,6 +78,10 @@ if (!app.requestSingleInstanceLock()) {
     createWindow(!(keepInTray && tray && process.argv.includes('--hidden')))
     startReminders()
     void applyShortcut()
+    // The installer of the last update; while that still runs, Windows keeps the file until next time.
+    try {
+      rmSync(updateDir(), { recursive: true, force: true })
+    } catch {}
     // Smoke test only (npm run check:capture): real global key events cannot be sent.
     if (!app.isPackaged && process.env.LOCKIN_E2E_CAPTURE === '1') app.on('lockin:toggle-capture' as never, toggleCapture)
   })
@@ -130,6 +136,11 @@ function registerIpc(): void {
   })
   ipcMain.on('capture:reply', (event, id: unknown, result: unknown) => {
     if (isSender(event.sender, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null)) captureReplies.reply(id, result)
+  })
+  ipcMain.handle('update:install', (event, version: unknown): Promise<UpdateResult> | UpdateResult => {
+    if (event.sender !== mainWindow?.webContents || !isVersion(version) || !isNewer(version, app.getVersion())) return { kind: 'failed', message: 'There is nothing to install.' }
+    // One at a time, whoever asks.
+    return (updating ??= installUpdate(version).finally(() => { updating = null }))
   })
   ipcMain.handle('backup:info', () => backupInfo(backupDir()))
   ipcMain.handle('backup:save', (event, zip: unknown) => {
@@ -257,6 +268,41 @@ function quitApp(): void {
   destroyCapture()
   if (mainWindow) mainWindow.close()
   else app.quit()
+}
+
+let updating: Promise<UpdateResult> | null = null
+
+function updateDir(): string {
+  return path.join(app.getPath('userData'), 'updates')
+}
+
+async function installUpdate(version: string): Promise<UpdateResult> {
+  const name = installerName(process.platform, app.isPackaged, process.env, process.execPath)
+  if (!name) return { kind: 'manual' }
+  const get = (url: string, init: RequestInit): Promise<Response> => net.fetch(url, init)
+  let file: string
+  try {
+    file = await download(get, await findFile(get, version, name), updateDir(), name, (percent) => mainWindow?.webContents.send('update:progress', percent))
+  } catch (err) {
+    console.error('Update not downloaded', err)
+    return { kind: 'failed', message: 'The download did not work.' }
+  }
+  if (process.platform === 'win32') {
+    // Started last, when pending edits are saved and the files are free.
+    app.once('quit', () => spawn(file, WINDOWS_ARGS, { detached: true, stdio: 'ignore' }).unref())
+  } else {
+    const result = await new Promise<UpdateResult>((resolve) => {
+      const child = spawn(...linuxCommand(file), { stdio: ['ignore', 'ignore', 'inherit'] })
+      // No pkexec on this system.
+      child.once('error', () => resolve({ kind: 'manual' }))
+      child.once('exit', (code) => resolve(linuxResult(code)))
+    })
+    if (result.kind !== 'started') return result
+    app.relaunch()
+  }
+  // After the page has its answer.
+  setTimeout(quitApp, 500)
+  return { kind: 'started' }
 }
 
 /** Shows, restores and focuses the window, creating it if needed (never two). */

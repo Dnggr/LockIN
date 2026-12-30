@@ -48,7 +48,7 @@ The downloads are built **without** `.env.local`, so they hold no Firebase proje
 1. Raise the version: `npm version 1.7.0 --no-git-tag-version`. Describe it here under "What's new in 1.7.0": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
-   Releases, and then sets `downloads/version.json`, which is what **Check for updates** in the app reads. Tick
+   Releases, and then sets `downloads/version.json`, which is what **Update LockIN** in the app reads. Tick
    "Only try it" to build and check without publishing.
 
 It needs two secrets, once (**Settings**, **Secrets and variables**, **Actions**, **New repository secret**):
@@ -155,6 +155,17 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.7.0
+
+- **New layout.** Every place is an icon in a strip on the left; point at one for its name. The notes list is beside
+  your notes only, and can be hidden, so Tasks, Calendar and the rest have the whole width. On the desktop the
+  File/Edit/View bar is gone; its keyboard shortcuts still work.
+- **Themes:** Midnight, Nord, Forest, Rose and Sepia, next to Dark, Light and System. Pick one in Settings.
+- **Update LockIN:** one button (in the strip, in Settings, and under More on a phone) finds the new version, downloads
+  it, checks it and installs it. Windows needs nothing more. Linux asks for your password. Android asks you to confirm,
+  and the first time to allow LockIN to install apps. LockIN looks for updates only when you press it. This version
+  itself is still installed by hand.
 
 ## What's new in 1.6.1
 

@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         // Android rebuilds a window with the intent that first opened it: what it shared is already a note.
         if (savedInstanceState != null) setIntent(new Intent(Intent.ACTION_MAIN));
         registerPlugin(IncomingPlugin.class);
+        registerPlugin(UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android may end the page's process to free memory. Unhandled, that closes the whole app; LockIN keeps

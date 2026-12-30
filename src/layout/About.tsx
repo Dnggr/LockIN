@@ -1,21 +1,10 @@
 import { useState } from 'react'
-import { APP_VERSION, DOWNLOAD_URL, isNewer, latestVersion } from './updates'
-
-type State = { kind: 'idle' | 'checking' | 'current' | 'failed' } | { kind: 'newer'; version: string }
+import { APP_VERSION } from './updates'
+import { isBusy, startUpdate, useUpdateStore } from './updateStore'
 
 /** Nothing is asked until the button is pressed: LockIN contacts no server on its own. */
 export function About() {
-  const [state, setState] = useState<State>({ kind: 'idle' })
-  const check = async () => {
-    setState({ kind: 'checking' })
-    try {
-      const version = await latestVersion()
-      setState(isNewer(version, APP_VERSION) ? { kind: 'newer', version } : { kind: 'current' })
-    } catch (err) {
-      console.error('Update check failed', err)
-      setState({ kind: 'failed' })
-    }
-  }
+  const busy = useUpdateStore((s) => isBusy(s.state))
   const [licenses, setLicenses] = useState<string | null>(null)
   const toggleLicenses = async () => {
     if (licenses !== null) return setLicenses(null)
@@ -36,23 +25,13 @@ export function About() {
       <p>LockIN {APP_VERSION}</p>
       <button
         type="button"
-        disabled={state.kind === 'checking'}
-        onClick={() => void check()}
-        className="rounded border border-neutral-300 px-3 py-2 hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+        disabled={busy}
+        onClick={() => void startUpdate()}
+        className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500 disabled:opacity-50"
       >
-        {state.kind === 'checking' ? 'Checking…' : 'Check for updates'}
+        Update LockIN
       </button>
-      <p role="status">
-        {state.kind === 'current' && 'You have the newest version.'}
-        {state.kind === 'failed' && 'Could not check. Connect to the internet and try again.'}
-        {state.kind === 'newer' && (
-          <>
-            LockIN {state.version} is out.{' '}
-            <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer" className="text-blue-700 underline dark:text-blue-300">Download it</a>
-            {' '}and install it over this one; your notes stay.
-          </>
-        )}
-      </p>
+      <p className="text-xs text-neutral-500">Looks for a newer version and installs it. Your notes stay.</p>
       <p>
         LockIN is free and open source, under the MIT License.{' '}
         <button type="button" aria-expanded={licenses !== null} onClick={() => void toggleLicenses()} className="text-blue-700 underline dark:text-blue-300">

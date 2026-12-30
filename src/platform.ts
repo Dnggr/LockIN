@@ -38,6 +38,9 @@ export interface CaptureBridge {
   onShow(cb: () => void): void
 }
 
+/** How an update ended. `manual`: this installation cannot update itself. `permission`: Android has to allow it first. */
+export type UpdateResult = { kind: 'started' | 'manual' | 'permission' | 'cancelled' } | { kind: 'failed'; message: string }
+
 export interface DesktopBridge {
   hostname: string
   /** Colors of the window's own buttons, as #rrggbb. */
@@ -50,6 +53,9 @@ export interface DesktopBridge {
   getDesktopSettings(): Promise<DesktopSettings>
   setDesktopSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>
   onHidden(cb: () => void): void
+  /** Downloads, checks and installs that version; when it starts installing, LockIN closes and opens again. */
+  installUpdate(version: string): Promise<UpdateResult>
+  onUpdateProgress(cb: (percent: number) => void): void
   /** Daily copies of the data on this computer (no account). */
   getBackupInfo(): Promise<BackupInfo>
   saveBackup(zip: Uint8Array): Promise<BackupInfo>

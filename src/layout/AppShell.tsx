@@ -17,10 +17,12 @@ import { TodayView } from '../today/TodayView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { usePendingNoteRecovery } from '../notes/usePendingNoteRecovery'
 import { useCaptureRequests } from './captureRequests'
-import { IconStrip } from './IconStrip'
+import { IconStrip, StripButton } from './IconStrip'
 import { useIncoming } from './incoming'
 import { panelShown, useNotesPanel } from './notesPanel'
 import { MORE, SETTINGS } from './places'
+import { UpdateCard } from './UpdateCard'
+import { isBusy, startUpdate, useUpdateStore } from './updateStore'
 import {
   CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadWhenIdle, ReviewView, SettingsView, StatsView,
   TasksView, TemplatesView, TrashView, VersionHistoryView,
@@ -47,6 +49,11 @@ function StripStatus() {
       <SyncBadge compact status={status} onRetry={() => syncTracker.retry()} />
     </div>
   )
+}
+
+function StripUpdate() {
+  const busy = useUpdateStore((s) => isBusy(s.state))
+  return <StripButton icon="update" label="Update LockIN" disabled={busy} onClick={() => void startUpdate()} />
 }
 
 /** Says so above the page when the device is not syncing: on a phone always, elsewhere (the strip shows a dot) only for errors. */
@@ -146,6 +153,7 @@ const moreItem = (state: { isActive: boolean }) => `${navItem(state)} min-h-11 !
 
 /** Phone only: what the desktop sidebar holds below the tree. */
 function More() {
+  const busy = useUpdateStore((s) => isBusy(s.state))
   return (
     <div className="mx-auto max-w-xl space-y-4 px-6 py-8">
       <h1 className="text-2xl font-bold">More</h1>
@@ -154,6 +162,7 @@ function More() {
         {[...MORE, SETTINGS].map(([to, icon, label]) => (
           <NavLink key={to} to={to} className={moreItem}><Icon name={icon} />{label}</NavLink>
         ))}
+        <button type="button" disabled={busy} onClick={() => void startUpdate()} className={`${moreItem({ isActive: false })} w-full disabled:opacity-50`}><Icon name="update" />Update LockIN</button>
       </nav>
       <div className="px-3">
         <Badge />
@@ -236,7 +245,9 @@ export function AppShell() {
         aria-label="Sidebar"
         className={`hidden shrink-0 md:flex ${showPanel ? 'border-r border-neutral-200 dark:border-neutral-800' : ''}`}
       >
-        <IconStrip onSearch={() => setSearchOpen(true)} status={<StripStatus />} />
+        <IconStrip onSearch={() => setSearchOpen(true)} status={<StripStatus />}>
+          <StripUpdate />
+        </IconStrip>
         {/* Hidden, not removed: the tree keeps which branches are folded. */}
         <div hidden={!showPanel} className="w-60 overflow-y-auto bg-neutral-50 p-2 dark:bg-neutral-900/60">
           <PageTree />
@@ -285,6 +296,7 @@ export function AppShell() {
       </nav>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onShowShortcuts={(from) => { setHelpReturn(from); setHelpOpen(true) }} />
       <ShortcutsSheet open={helpOpen} returnTo={helpReturn} onClose={() => setHelpOpen(false)} />
+      <UpdateCard />
       <Toaster />
     </div>
   )

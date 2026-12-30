@@ -27,7 +27,8 @@ emulator, updating from the version before included on Windows. Please report an
 
 Your notes stay on the device. To sync them with other devices, open **Settings, Set up sync**: LockIN has no server
 of its own, so it walks you through connecting a free Firebase project that belongs to you, and brings your notes
-along. To update, install the newer file over the old one; your notes stay. **Settings, About** checks for one.
+along. To update, press **Update LockIN** (in the icon strip, in Settings, or under More on a phone); your
+notes stay. Before 1.7.0, install the newer file over the old one.
 
 ## About
 
