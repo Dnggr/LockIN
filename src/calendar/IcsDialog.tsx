@@ -56,7 +56,7 @@ export function IcsDialog({ onClose }: { onClose(): void }) {
   }
   const add = () => {
     const { events, ctx } = useEventsStore.getState()
-    const known = new Set(events.map((e) => e.id))
+    const known = new Set(events.filter((e) => !e.undoTrashed).map((e) => e.id))
     let order = Math.max(0, ...calendars.map((c) => c.order))
     const writes = found!.flatMap(({ name, file }) => {
       if (target !== OWN) return importWrites(file.events, target, known)
@@ -68,8 +68,9 @@ export function IcsDialog({ onClose }: { onClose(): void }) {
       }
       return list
     })
-    const here = count - writes.length
-    const said = [`Added ${plural(writes.length, 'event')}.`, here > 0 ? `${here} ${here === 1 ? 'was' : 'were'} already here or in Trash.` : ''].filter(Boolean).join(' ')
+    const added = writes.filter((w) => w.set).length
+    const here = count - added
+    const said = [`Added ${plural(added, 'event')}.`, here > 0 ? `${here} ${here === 1 ? 'was' : 'were'} already here or in Trash.` : ''].filter(Boolean).join(' ')
     commitWrites(writes, said)
     onClose()
   }

@@ -58,6 +58,10 @@ it('trash, restore, delete forever leaves a tombstone that is not shown', { time
   const stop = listenLocal(d.ctx, 'events', toEvent, (items) => { shown = items })
   await waitFor(() => shown !== null)
   expect(shown).toEqual([])
+  // Imported again: it is there again.
+  writeEvents(d.ctx, [{ id, set: newEvent(FIELDS), whole: true }])
+  await d.flush()
+  await waitFor(() => shown?.length === 1)
   stop()
 })
 

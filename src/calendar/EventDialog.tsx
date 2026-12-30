@@ -13,6 +13,8 @@ import { formatRule, nthFor, parseRule, shiftRule } from './rrule'
 const TIMED: [number, string][] = [[0, 'At the start'], [5, '5 minutes before'], [10, '10 minutes before'], [15, '15 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [120, '2 hours before'], [1440, '1 day before'], [2880, '2 days before'], [10080, '1 week before']]
 const ALL_DAY: [number, string][] = [[-540, 'On the day at 9:00 AM'], [420, 'The day before at 5:00 PM'], [900, 'The day before at 9:00 AM'], [2340, '2 days before at 9:00 AM'], [9540, '1 week before at 9:00 AM']]
 export const DEFAULT_REMINDER = 30
+/** 9:00 on the day. */
+export const ALL_DAY_REMINDER = -540
 
 function reminderText(min: number): string {
   if (min < 0) return `${-min} minutes after the start`
@@ -47,6 +49,8 @@ export function EventDialog({ event, initial, calendars, onSave, onDelete, onDup
   const [f, setF] = useState(initial)
   const [ruleTouched, setRuleTouched] = useState(false)
   const [asking, setAsking] = useState(false)
+  // Whole days in its length. Only the end date changes it: while an end time is typed (1, then 11) it must not add up.
+  const [whole, setWhole] = useState(Math.floor(initial.minutes / DAY_MIN))
   const own = calendars.filter((c) => c.id !== TASKS_ID)
   const calendar = calendarOf(calendars, f.calendarId)
   const stored = parseRule(initial.rrule)
@@ -59,10 +63,13 @@ export function EventDialog({ event, initial, calendars, onSave, onDelete, onDup
   }
   const allDay = f.time === null
   const end = allDay ? null : atMinute(f.date, toMin(f.time as string) + f.minutes)
-  const setEnd = (date: string, min: number) => {
-    const minutes = daysBetween(f.date, date) * DAY_MIN + min - toMin(f.time as string)
-    // An end before the start on the same day: past midnight, as 10 PM to 1 AM is meant.
-    set({ minutes: minutes > 0 ? minutes : minutes > -DAY_MIN ? minutes + DAY_MIN : 60 })
+  // An end before the start: past midnight, as 10 PM to 1 AM is meant.
+  const setEndTime = (time: string) => set({ minutes: whole * DAY_MIN + ((toMin(time) - toMin(f.time as string) + DAY_MIN) % DAY_MIN) || DAY_MIN })
+  const setEndDate = (date: string) => {
+    const long = daysBetween(f.date, date) * DAY_MIN + end!.min - toMin(f.time as string)
+    const minutes = long > 0 ? long : long + DAY_MIN
+    setWhole(Math.floor(minutes / DAY_MIN))
+    set({ minutes })
   }
   const changes = (Object.keys(f) as (keyof EventFields)[]).filter((k) => (k === 'rrule' ? ruleTouched && f.rrule !== initial.rrule : JSON.stringify(f[k]) !== JSON.stringify(initial[k])))
   const close = () => (changes.length > 0 && !asking ? setAsking(true) : onClose())
@@ -83,17 +90,20 @@ export function EventDialog({ event, initial, calendars, onSave, onDelete, onDup
           <span className="text-sm">to</span>
           {allDay ? <DateField label="End date" value={lastDay(f)} min={f.date} onChange={(d) => set({ days: daysBetween(f.date, d) + 1 })} /> : (
             <>
-              {end!.date !== f.date && <DateField label="End date" value={end!.date} min={f.date} onChange={(d) => setEnd(d, end!.min)} />}
-              <TimeField label="End time" value={toTime(end!.min)} onChange={(t) => setEnd(end!.date, toMin(t))} />
+              <DateField label="End date" value={end!.date} min={f.date} onChange={setEndDate} />
+              <TimeField label="End time" value={toTime(end!.min)} onChange={setEndTime} />
             </>
           )}
           <label className="flex items-center gap-1.5 text-sm">
             <input
               type="checkbox"
               checked={allDay}
-              onChange={(e) => set(e.target.checked
+              onChange={(e) => {
+                if (!e.target.checked) setWhole(f.days > 1 ? f.days - 1 : initial.time ? Math.floor(initial.minutes / DAY_MIN) : 0)
+                set(e.target.checked
                 ? { time: null, days: daysBetween(f.date, lastDay(f)) + 1, reminders: [] }
-                : { time: initial.time ?? '09:00', minutes: f.days > 1 ? (f.days - 1) * DAY_MIN + 60 : initial.time ? initial.minutes : 60, reminders: [DEFAULT_REMINDER] })}
+                : { time: initial.time ?? '09:00', minutes: f.days > 1 ? (f.days - 1) * DAY_MIN + 60 : initial.time ? initial.minutes : 60, reminders: [DEFAULT_REMINDER] })
+              }}
             />
             All day
           </label>

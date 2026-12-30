@@ -55,6 +55,14 @@ describe('parseIcs', () => {
     expect(parseIcs('hello')).toBeNull()
     expect(parseIcs('')).toBeNull()
   })
+  it('knows the zone names of Outlook', () => {
+    expect(one('DTSTART;TZID=Eastern Standard Time:20260716T090000').time).toBe(local(Date.UTC(2026, 6, 16, 13)))
+  })
+  it('a day changed since the last import comes in once, not next to the old one', () => {
+    const old = parseIcs(file(vevent('DTSTART:20261214T090000', 'RRULE:FREQ=DAILY')))!.events
+    const now = parseIcs(file(vevent('DTSTART:20261214T090000', 'RRULE:FREQ=DAILY'), vevent('DTSTART:20261216T130000', 'RECURRENCE-ID:20261216T090000')))!.events
+    expect(importWrites(now, 'school', new Set(old.map((e) => e.id)))).toMatchObject([{ whole: true, set: { seriesDay: '2026-12-16' } }, { id: old[0].id, skip: { '2026-12-16': true } }])
+  })
   it('the same file again adds nothing', () => {
     const { events } = parseIcs(file(vevent('DTSTART:20261216T090000')))!
     expect(importWrites(events, 'school', new Set())).toHaveLength(1)

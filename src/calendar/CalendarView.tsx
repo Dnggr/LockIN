@@ -14,7 +14,7 @@ import { commitTask, commitWrites } from './commit'
 import { dateText, longDay } from './dateText'
 import { btn, Dialog, main } from './Dialog'
 import { clicked, eventPatch, taskPatch, type When } from './drag'
-import { DEFAULT_REMINDER, EventDialog } from './EventDialog'
+import { ALL_DAY_REMINDER, DEFAULT_REMINDER, EventDialog } from './EventDialog'
 import { planDelete, planEdit, repeats, type Scope, type Write } from './eventEdits'
 import type { CalEvent, EventFields } from './eventModel'
 import { newEvent, newEventId } from './eventsRepo'
@@ -22,7 +22,7 @@ import { useEventsStore } from './eventsStore'
 import { calendarItems, eventItem, taskItem, type Item } from './items'
 import { MonthGrid } from './MonthGrid'
 import { QuickEvent } from './QuickEvent'
-import { firstDay, parseRule } from './rrule'
+import { fitRule, formatRule, parseRule } from './rrule'
 import { ScopeDialog } from './ScopeDialog'
 import { TimeGrid } from './TimeGrid'
 import { clickSpot, useGridDrag } from './useGridDrag'
@@ -40,6 +40,13 @@ interface Asked { verb: 'Change' | 'Delete'; scopes: Scope[]; run(scope: Scope):
 /** The event as it is on `date`: what the form shows and a drag starts from. */
 const fieldsOn = ({ title, notes, place, calendarId, color, time, minutes, days, rrule, reminders }: CalEvent, date: DateStr): EventFields =>
   ({ title, notes, place, calendarId, color, date, time, minutes, days, rrule, reminders })
+
+/** Onto or off the hours, "30 minutes before" would mean 11:30 the night before: it gets the usual reminder of its new kind. */
+function dropPatch(event: CalEvent, when: When): Partial<EventFields> {
+  const patch = eventPatch(when)
+  if ((event.time === null) === (when.min === null) || event.reminders.length === 0) return patch
+  return { ...patch, reminders: [when.min === null ? ALL_DAY_REMINDER : DEFAULT_REMINDER] }
+}
 
 export function CalendarView() {
   const [search, setSearch] = useSearchParams()
@@ -92,8 +99,9 @@ export function CalendarView() {
     localStorage.setItem('lockin.lastCalendar', fields.calendarId)
     const rule = parseRule(fields.rrule)
     // "Every Monday" set up on a Wednesday starts next Monday.
-    const date = rule ? firstDay(fields.date, rule) : fields.date
-    commitWrites([{ id: newEventId(useEventsStore.getState().ctx()), set: newEvent({ ...fields, date }) }], `Event added: ${dateText(date, { weekday: 'short', month: 'short', day: 'numeric' })}`)
+    const fit = rule && fitRule(fields.date, rule)
+    const date = fit ? fit.date : fields.date
+    commitWrites([{ id: newEventId(useEventsStore.getState().ctx()), set: newEvent({ ...fields, date, rrule: fit ? formatRule(fit.rule) : null }) }], `Event added: ${dateText(date, { weekday: 'short', month: 'short', day: 'numeric' })}`)
   }
 
   /** At once for a single event; a repeating one asks first which ones. */
@@ -135,7 +143,7 @@ export function CalendarView() {
         if (Object.keys(patch).length === 0) return
         const cleared = item.task.reminderAt !== null && patch.reminderAt === null
         commitTask(item.task, patch, cleared ? REMINDER_CLEARED : `Planned for ${text}.`)
-      } else if (item.event) change(item.event, item.date, eventPatch(when), ['one', 'later', 'all'], { ...item, ...when, key: 'ghost' })
+      } else if (item.event) change(item.event, item.date, dropPatch(item.event, when), ['one', 'later', 'all'], { ...item, ...when, key: 'ghost' })
     },
   })
 

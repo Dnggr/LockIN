@@ -30,10 +30,12 @@ export function writeEvents(ctx: RepoCtx, writes: Write[]): void {
     // The batch is built inside the op: a committed batch cannot be committed again on Retry.
     ctx.run(() => {
       const batch = writeBatch(ctx.db)
-      for (const { id, set, skip } of part) {
+      for (const { id, set, skip, whole } of part) {
         if (set) {
           const data = { ...clean(set), ...stamp() }
-          batch.set(ref(ctx, 'events', id), data, { mergeFields: Object.keys(data) })
+          // An event deleted for good leaves a marker under its id, which would hide a new one.
+          if (whole) batch.set(ref(ctx, 'events', id), data)
+          else batch.set(ref(ctx, 'events', id), data, { mergeFields: Object.keys(data) })
         }
         if (skip) {
           const skips = Object.fromEntries(Object.entries(skip).map(([d, on]) => [d, on ? true : deleteField()]))

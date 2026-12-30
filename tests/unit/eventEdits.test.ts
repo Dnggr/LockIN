@@ -63,6 +63,41 @@ describe('planEdit', () => {
   })
 })
 
+describe('planEdit, series that are easy to get wrong', () => {
+  const days = (events: CalEvent[], from = '2027-01-01', to = '2027-04-30') => shown(events, from, to).map((s) => s.slice(0, 10))
+  it('"every week" picked on a Friday of a daily series is on Fridays', () => {
+    const daily = calEvent({ id: 's', date: '2027-01-04', rrule: 'FREQ=DAILY' })
+    expect(days(edit([daily], '2027-01-08', { rrule: 'FREQ=WEEKLY' }, 'all').after, '2027-01-01', '2027-01-22')).toEqual(['2027-01-08', '2027-01-15', '2027-01-22'])
+    expect(days(edit([daily], '2027-01-20', { rrule: 'FREQ=MONTHLY' }, 'all').after)).toEqual(['2027-01-20', '2027-02-20', '2027-03-20', '2027-04-20'])
+  })
+  it('monthly: every one lands on the day it was dropped on', () => {
+    const monthly = calEvent({ id: 's', date: '2027-01-20', rrule: 'FREQ=MONTHLY', skips: { '2027-03-20': true } })
+    expect(days(edit([monthly], '2027-02-20', { date: '2027-03-02' }, 'all').after)).toEqual(['2027-02-02', '2027-03-02'])
+    const last = calEvent({ id: 's', date: '2027-01-26', rrule: 'FREQ=MONTHLY;BYDAY=-1TU' })
+    expect(days(edit([last], '2027-01-26', { date: '2027-01-27' }, 'all').after)).toEqual(['2027-01-27', '2027-02-24', '2027-03-31', '2027-04-28'])
+    const second = calEvent({ id: 's', date: '2027-01-30', rrule: 'FREQ=MONTHLY;INTERVAL=2' })
+    expect(days(edit([second], '2027-03-30', { date: '2027-03-31' }, 'all').after, '2027-01-01', '2027-08-31')).toEqual(['2027-01-31', '2027-03-31', '2027-05-31', '2027-07-31'])
+  })
+  it('every 2 weeks on two days: both move by as much, over the end of the week too', () => {
+    const two = calEvent({ id: 's', date: '2027-01-04', rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR' })
+    expect(days(edit([two], '2027-01-04', { date: '2027-01-07' }, 'all').after, '2027-01-01', '2027-01-31')).toEqual(['2027-01-07', '2027-01-11', '2027-01-21', '2027-01-25'])
+  })
+  it('after a move, changing another day does not write over the one changed before', () => {
+    const daily = calEvent({ id: 's', date: '2027-01-02', rrule: 'FREQ=DAILY;COUNT=5' })
+    const one = edit([daily], '2027-01-04', { title: 'Exam' }, 'one').after
+    const moved = edit(one, '2027-01-02', { date: '2027-01-03' }, 'all').after
+    const { after } = edit(moved, '2027-01-04', { title: 'Quiz' }, 'one')
+    expect(after.filter((e) => e.deletedAt === null).map((e) => e.title).sort()).toEqual(['Class', 'Exam', 'Quiz'])
+  })
+  it('a day changed again after an Undo shows in Trash when deleted', () => {
+    const first = edit([series], '2026-12-22', { title: 'Exam' }, 'one')
+    const undone = apply(first.after, undoWrites(first.writes, [series], 9))
+    const again = edit(undone, '2026-12-22', { title: 'Exam' }, 'one').after
+    const exam = again.find((e) => e.title === 'Exam')!
+    expect(apply(again, planDelete(again, exam, exam.date, 'one', 5)).find((e) => e.id === exam.id)).toMatchObject({ deletedAt: 5, undoTrashed: false })
+  })
+})
+
 describe('planDelete', () => {
   const del = (events: CalEvent[], date: string, scope: 'one' | 'later' | 'all') => apply(events, planDelete(events, events[0], date, scope, 5))
   it('one, later and all', () => {

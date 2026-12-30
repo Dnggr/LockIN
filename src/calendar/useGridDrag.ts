@@ -112,6 +112,9 @@ export function useGridDrag(root: RefObject<HTMLElement | null>, options: Option
       // From the list beside the calendar: picked up on no day.
       const spot = under ?? (item ? { zone: 'lane' as const, day: item.date, min: 0 } : null)
       if (!spot) return
+      // The scrollbar of a full all-day row.
+      const zone = e.target.closest<HTMLElement>('[data-drop]')
+      if (!item && zone && zone.clientWidth > 0 && e.clientX - zone.getBoundingClientRect().left - zone.clientLeft > zone.clientWidth) return
       const touch = e.pointerType === 'touch'
       start = { x: e.clientX, y: e.clientY, touch, spot, item: item ?? null, mode: !item ? 'create' : e.target.closest('[data-resize]') ? 'resize' : 'move', over: false }
       last = { x: e.clientX, y: e.clientY }
@@ -119,6 +122,8 @@ export function useGridDrag(root: RefObject<HTMLElement | null>, options: Option
     }
     const move = (e: PointerEvent) => {
       if (!start || !e.isPrimary) return
+      // Let go outside the window.
+      if (!start.touch && e.buttons === 0) return reset()
       last = { x: e.clientX, y: e.clientY }
       if (now) return update()
       const far = Math.hypot(e.clientX - start.x, e.clientY - start.y)

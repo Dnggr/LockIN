@@ -68,6 +68,10 @@ describe('event reminders', () => {
     expect(items.length).toBeLessThanOrEqual(63)
     expect(reminderItems([], null, [calEvent({ date: '2020-01-01', rrule: 'FREQ=DAILY', reminders: [30] })], now + 3_600_000)).toEqual(items)
   })
+  it('nothing to remind of when it was made or changed after that time', () => {
+    expect(of({ updatedAt: now, time: '09:00' })).toEqual([])
+    expect(of({ updatedAt: now, time: '15:00' })).toHaveLength(1)
+  })
   it('leaves out trashed events and those without a reminder; reaches a reminder set weeks before', () => {
     expect(of({ deletedAt: 1 })).toEqual([])
     expect(of({ reminders: [] })).toEqual([])

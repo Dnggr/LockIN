@@ -24,7 +24,8 @@ export function eventReminders(events: CalEvent[], now: number): ScheduleItem[] 
   const items = new Map<string, ScheduleItem>()
   for (const e of events) {
     for (const { at, date } of reminderTimes(e, addDays(today, -2), addDays(today, EVENT_DAYS_AHEAD + MAX_REMIND_DAYS))) {
-      if (at < from || at > to) continue
+      // Set after its time had passed (made, imported or changed later that day): nothing to remind of any more.
+      if (at < from || at > to || at <= e.updatedAt) continue
       const id = `event:${e.id}@${at}`
       const [y, m, d] = date.split('-').map(Number)
       const day = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })

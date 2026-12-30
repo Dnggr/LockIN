@@ -13,7 +13,7 @@ export interface Rule {
   until: DateStr | null
   count: number | null
   /** Which day starts a week: it decides which weeks "every 2 weeks" means. */
-  wkst: 0 | 1
+  wkst: number
 }
 
 export const MAX_COUNT = 999
@@ -33,7 +33,7 @@ export function formatRule(r: Rule): string {
   if ((r.freq === 'month' || r.freq === 'year') && r.nth) parts.push(`BYDAY=${r.nth.n}${CODES[r.nth.day]}`)
   if (r.until) parts.push(`UNTIL=${compact(r.until)}`)
   else if (r.count) parts.push(`COUNT=${r.count}`)
-  if (r.wkst === 0) parts.push('WKST=SU')
+  if (r.wkst !== 1) parts.push(`WKST=${CODES[r.wkst]}`)
   return parts.join(';')
 }
 
@@ -66,8 +66,11 @@ export function parseRule(text: unknown, start?: DateStr): Rule | null {
     every: every ?? 1,
     count,
     until: u ? `${u[1]}-${u[2]}-${u[3]}` : null,
-    wkst: map.get('WKST') === 'SU' ? 0 : 1,
   })
+  if (map.has('WKST')) {
+    rule.wkst = CODES.indexOf(map.get('WKST')!)
+    if (rule.wkst < 0) return null
+  }
 
   const byDay = map.get('BYDAY')?.split(',') ?? null
   if (byDay) {
@@ -154,6 +157,12 @@ export function firstDay(date: DateStr, rule: Rule): DateStr {
   return date
 }
 
+/** The rule on its first day. An end before that would leave nothing at all: then it happens that once. */
+export function fitRule(date: DateStr, rule: Rule): { date: DateStr; rule: Rule } {
+  const first = firstDay(date, rule)
+  return { date: first, rule: rule.until !== null && rule.until < first ? { ...rule, until: first } : rule }
+}
+
 /** How many times it falls before `day`. */
 export const countBefore = (start: DateStr, rule: Rule, day: DateStr): number =>
   ruleDates(start, { ...rule, until: null }, start, addDays(day, -1)).length
@@ -164,14 +173,42 @@ export function nthFor(date: DateStr): { n: number; day: number } {
   return { n: n > 4 ? -1 : n, day: dayOfWeek(date) }
 }
 
-/** The rule of a series that moved by `by` days and now starts on `start`. */
+/** The rule of a series that moved by `by` days, one of whose days is now `start`. */
 export function shiftRule(rule: Rule, by: number, start: DateStr): Rule {
   if (by === 0) return rule
   return {
     ...rule,
     days: rule.days && rule.days.map((d) => (((d + by) % 7) + 7) % 7).sort(),
-    nth: rule.nth && nthFor(start),
+    nth: rule.nth && (rule.nth.n === -1 && addDays(start, 7).slice(0, 7) !== start.slice(0, 7) ? { n: -1, day: dayOfWeek(start) } : nthFor(start)),
+    // Its weeks begin later too, or "every 2 weeks" would tear apart days that were in one week.
+    wkst: rule.freq === 'week' && rule.every > 1 ? (((rule.wkst + by) % 7) + 7) % 7 : rule.wkst,
     until: rule.until && addDays(rule.until, by),
+  }
+}
+
+const monthOf = (d: DateStr) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1
+
+/**
+ * Puts a series so that the occurrence on `date` lands on `target`: where each of its days goes, and where it starts.
+ * Months differ in length, so there it goes by month and not by a number of days. `rule` is the new one.
+ */
+export function mover(rule: Rule, date: DateStr, target: DateStr): { move(d: DateStr): DateStr; start(from: DateStr): DateStr } {
+  const by = daysBetween(date, target)
+  if (rule.freq === 'day' || rule.freq === 'week') return { move: (d) => addDays(d, by), start: (from) => addDays(from, by) }
+  const off = monthOf(target) - monthOf(date)
+  const inMonth = (m: number) => (rule.nth ? nthOf(m, rule.nth) : sameDayOf(m, Number(target.slice(8))))
+  return {
+    move: (d) => inMonth(monthOf(d) + off) ?? addDays(d, by),
+    start: (from) => {
+      const step = rule.every * (rule.freq === 'year' ? 12 : 1)
+      // In step with the target, which is one of its days, and not before the first one was moved to.
+      const lead = monthOf(target) - (monthOf(from) + off)
+      for (let m = monthOf(target) - Math.floor(lead / step) * step; m < monthOf(target); m += step) {
+        const d = inMonth(m)
+        if (d !== null) return d
+      }
+      return target
+    },
   }
 }
 

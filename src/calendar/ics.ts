@@ -48,10 +48,20 @@ const plain = (s: string) =>
     ? s.replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim()
     : s
 
+/** Outlook's names for zones that change their clock. The file's own table is used for the others. */
+const WINDOWS_ZONES: Record<string, string> = {
+  'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver', 'Pacific Standard Time': 'America/Los_Angeles',
+  'Alaskan Standard Time': 'America/Anchorage', 'Atlantic Standard Time': 'America/Halifax', 'Newfoundland Standard Time': 'America/St_Johns', 'Pacific SA Standard Time': 'America/Santiago',
+  'GMT Standard Time': 'Europe/London', 'W. Europe Standard Time': 'Europe/Berlin', 'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest',
+  'Central European Standard Time': 'Europe/Warsaw', 'E. Europe Standard Time': 'Europe/Chisinau', 'GTB Standard Time': 'Europe/Bucharest', 'FLE Standard Time': 'Europe/Kiev',
+  'Israel Standard Time': 'Asia/Jerusalem', 'Egypt Standard Time': 'Africa/Cairo', 'AUS Eastern Standard Time': 'Australia/Sydney', 'Tasmania Standard Time': 'Australia/Hobart',
+  'Cen. Australia Standard Time': 'Australia/Adelaide', 'New Zealand Standard Time': 'Pacific/Auckland',
+}
+
 /** Minutes a time zone is ahead of UTC at a moment, or null for a name this system does not know. */
 function zoneOffset(zone: string, utc: number): number | null {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(utc)
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: WINDOWS_ZONES[zone] ?? zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(utc)
     const n = (type: string) => Number(parts.find((p) => p.type === type)!.value)
     return Math.round((Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second')) - Math.floor(utc / 1000) * 1000) / 60_000)
   } catch {
@@ -217,9 +227,15 @@ export function parseIcs(text: string): IcsFile | null {
   return out
 }
 
-/** What to write for the events that are not there yet. `known`: every id in the calendar, Trash included. */
+/**
+ * What to write for the events that are not there yet. `known`: every id in the calendar, Trash included. A day changed
+ * since the last import comes in on its own, and is left out of the series that is already here.
+ */
 export function importWrites(events: FileEvent[], calendarId: string, known: ReadonlySet<string>): Write[] {
-  return events.filter((e) => !known.has(e.id)).map(({ id, ...rest }) => ({ id, set: { ...rest, calendarId } }))
+  return events.filter((e) => !known.has(e.id)).flatMap(({ id, ...rest }): Write[] => [
+    { id, set: { ...rest, calendarId, undoTrashed: false }, whole: true },
+    ...(rest.seriesId && rest.seriesDay && known.has(rest.seriesId) ? [{ id: rest.seriesId, skip: { [rest.seriesDay]: true } }] : []),
+  ])
 }
 
 const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')

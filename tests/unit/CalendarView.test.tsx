@@ -59,7 +59,7 @@ const undo = () => act(() => useToastStore.getState().action!.run())
 /** jsdom has no layout: the element under the pointer is the one named here, its top at 0. */
 const over = (el: HTMLElement | null) => { document.elementFromPoint = () => el }
 const pointer = (type: string, el: Element | Window, y: number, x = 0) =>
-  fireEvent(el, Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 }), { isPrimary: true, pointerType: 'mouse' }))
+  fireEvent(el, Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 }), { isPrimary: true, pointerType: 'mouse' }))
 function drag(from: Element, fromZone: HTMLElement, fromY: number, toZone: HTMLElement, toY: number) {
   over(fromZone)
   pointer('pointerdown', from, fromY)
@@ -212,6 +212,39 @@ describe('making and changing events', () => {
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(written()).toEqual([{ id: 'e1', set: { minutes: 180 } }])
   })
+  it('typing 11 as the end, digit by digit, is 11 the same day', () => {
+    renderCal('/calendar', { events: [calEvent()] })
+    fireEvent.click(within(cell(TODAY)).getByRole('button', { name: /^Class/ }))
+    const end = screen.getByLabelText('End time')
+    for (const value of ['01:00', '09:00', '11:00']) fireEvent.change(end, { target: { value } })
+    expect(screen.getByLabelText('End date')).toHaveValue(TODAY)
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-12-17' } })
+    fireEvent.change(end, { target: { value: '12:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(written()).toEqual([{ id: 'e1', set: { minutes: 1440 + 180 } }])
+  })
+  it('a repeat that would end before its first chosen weekday happens once, and does not vanish', () => {
+    renderCal()
+    over(cell(TODAY))
+    fireEvent.click(cell(TODAY))
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: 'on' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fri' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wed' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(written()).toMatchObject([{ set: { date: '2026-12-18', rrule: 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20261218' } }])
+  })
+  it('a start moved past "Ends on" is not saved: the field says so', () => {
+    renderCal()
+    over(cell(TODAY))
+    fireEvent.click(cell(TODAY))
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: 'on' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2027-02-05' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(writeEvents).not.toHaveBeenCalled()
+    expect(document.querySelectorAll('input:invalid')).toHaveLength(1)
+  })
   it('a half-typed year is not taken', () => {
     renderCal('/calendar', { events: [calEvent()] })
     fireEvent.click(within(cell(TODAY)).getByRole('button', { name: /^Class/ }))
@@ -290,6 +323,11 @@ describe('dragging', () => {
     expect(form.getByLabelText('Start time')).toHaveValue('13:00')
     expect(form.getByLabelText('End time')).toHaveValue('15:00')
   })
+  it('onto the all-day row the reminder becomes one for a whole day', () => {
+    renderCal('/calendar?view=week&d=2026-12-16', { events: [calEvent({ reminders: [30] })] })
+    drag(screen.getByRole('button', { name: /^Class/ }), hours(TODAY), y(9.5), document.querySelector<HTMLElement>(`[data-drop="lane"][data-day="${TODAY}"]`)!, 0)
+    expect(written()).toMatchObject([{ set: { time: null, reminders: [-540] } }])
+  })
   it('a drag that ends where it began, or is given up with Escape, changes nothing', () => {
     renderCal('/calendar?view=week&d=2026-12-16', { events: [calEvent()] })
     const block = screen.getByRole('button', { name: /^Class/ })
@@ -360,7 +398,7 @@ describe('calendars', () => {
     expect(written()).toMatchObject([{ id: 'e1', set: { deletedAt: expect.any(Number) } }])
     undo()
     expect(vi.mocked(saveCalendar).mock.lastCall!.slice(1)).toEqual(['school', { removed: false }])
-    expect(written()).toEqual([{ id: 'e1', set: { deletedAt: null } }])
+    expect(written()).toEqual([{ id: 'e1', set: { deletedAt: null, undoTrashed: null } }])
   })
   it('imports a file into a calendar of its name, once', async () => {
     vi.useRealTimers()

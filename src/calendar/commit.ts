@@ -26,5 +26,5 @@ export function deleteCalendar(id: string, name: string): void {
   const { events, ctx } = useEventsStore.getState()
   const now = Date.now()
   saveCalendar(ctx(), id, { removed: true })
-  commitWrites(events.filter((e) => e.calendarId === id && e.deletedAt === null).map((e) => ({ id: e.id, set: { deletedAt: now } })), `${name} deleted.`, () => saveCalendar(ctx(), id, { removed: false }))
+  commitWrites(events.filter((e) => e.calendarId === id && e.deletedAt === null).map((e) => ({ id: e.id, set: { deletedAt: now, undoTrashed: false } })), `${name} deleted.`, () => saveCalendar(ctx(), id, { removed: false }))
 }
