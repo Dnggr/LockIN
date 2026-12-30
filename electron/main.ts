@@ -14,6 +14,8 @@ import { CHECK_EVERY_MS, dueNow, lateBody, pruneFired, type ScheduleItem } from 
 
 const APP_ORIGIN = 'app://lockin/'
 const CLOSE_TIMEOUT_MS = 3000
+// The page's own top bar (--titlebar-h in src/index.css), less its bottom line.
+const TITLE_BAR_HEIGHT = 35
 const CAPTURE_SHORTCUT = 'Control+Alt+Space'
 // Packaged builds never load a dev server, whatever the environment says.
 const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL
@@ -106,6 +108,12 @@ function serveDist(): void {
 function registerIpc(): void {
   ipcMain.on('app:hostname', (event) => {
     event.returnValue = hostname()
+  })
+  ipcMain.on('window:title-bar', (event, color: unknown, symbolColor: unknown) => {
+    const hex = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)
+    if (!mainWindow || event.sender !== mainWindow.webContents || !hex(color) || !hex(symbolColor)) return
+    mainWindow.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT })
+    mainWindow.setBackgroundColor(color)
   })
   ipcMain.handle('auth:google', () => googleSignIn(GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET))
   ipcMain.on('reminders:set', (event, items: unknown) => {
@@ -341,6 +349,10 @@ function createWindow(show = true): void {
     show,
     title: 'LockIN',
     backgroundColor: '#111111',
+    // The page draws the top bar; the system adds its buttons, in the theme's colors. The default menu is then not
+    // shown, but its shortcuts (copy, zoom, reload, full screen) work.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#171717', symbolColor: '#f5f5f5', height: TITLE_BAR_HEIGHT },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -526,7 +538,7 @@ function toggleCapture(): void {
       .catch(() => null)
       .then((t: unknown) => {
         if (win.isDestroyed()) return
-        const dark = t === 'light' ? false : t === 'system' ? nativeTheme.shouldUseDarkColors : true
+        const dark = t === 'light' || t === 'sepia' ? false : t === 'system' ? nativeTheme.shouldUseDarkColors : true
         win.setBackgroundColor(dark ? '#111111' : '#ffffff')
         showCapture()
       })

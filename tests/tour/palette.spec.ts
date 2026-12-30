@@ -35,7 +35,7 @@ test('palette shots', async ({ browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload(); await page.waitForTimeout(1500)
   await page.goto('/#/notes'); await page.waitForTimeout(500)
-  await page.getByLabel('Search', { exact: true }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.waitForTimeout(300)
   await page.screenshot({ path: 'tour-shots/ux/94-p-palette-empty.png' })
   await page.getByPlaceholder('Search notes or type a command').fill('garden')

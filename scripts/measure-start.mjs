@@ -200,7 +200,7 @@ async function setUp(dir, index, cleanups) {
     if (msg.type() === 'error' || /persistence/i.test(msg.text())) problems.push(msg.text())
   })
 
-  await page.goto(server.url)
+  await page.goto(`${server.url}#/notes`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Log in' }).click()
@@ -222,7 +222,7 @@ async function setUp(dir, index, cleanups) {
 async function reload({ page, cdp }, mode) {
   const before = await page.evaluate((mode) => {
     localStorage.setItem('measure.mode', mode)
-    history.replaceState(null, '', '#/')
+    history.replaceState(null, '', '#/notes')
     return performance.timeOrigin
   }, mode)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })

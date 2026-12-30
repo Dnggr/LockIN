@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { unzipSync, strFromU8 } from 'fflate'
 import { readFileSync } from 'node:fs'
-import { createUser, editor, goOffline, localMode, newPage, openDevice, typeInEditor } from './helpers'
+import { createUser, editor, goOffline, localMode, newPage, openDevice, openNotes, typeInEditor } from './helpers'
 
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true })
 const picture = (page: Page) => editor(page).locator('img')
@@ -82,12 +82,12 @@ test('without an account: add, view, paste, keep after a reload, export, restore
   await page.getByRole('button', { name: 'Delete everything', exact: true }).click()
   // The page starts again by itself, without an account as set above.
   await page.waitForEvent('load')
-  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+  await openNotes(page)
   await expect(page.getByLabel('Sidebar').getByText('Trip')).toHaveCount(0)
   await page.goto('/#/settings')
   await page.getByLabel('Files to import').setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: readFileSync(path) })
   await page.getByRole('button', { name: 'Restore', exact: true }).click()
-  await expect(page.getByLabel('Sidebar').getByText('Trip')).toBeVisible()
+  await openNotes(page)
   await page.getByLabel('Sidebar').getByText('Trip').click()
   await expect(picture(page)).toHaveCount(1)
   expect(await width(page)).toBe(1600)
@@ -109,6 +109,7 @@ test('a picture reaches another device, and stays there offline', async ({ brows
 
   await goOffline(ctxB)
   await b.goto('/#/tasks')
+  await openNotes(b)
   await b.getByLabel('Sidebar').getByText('Shared').click()
   expect(await width(b)).toBe(1600)
 })
@@ -144,6 +145,7 @@ test('a picture taken out of a note can be removed for good a month later, the o
   await expect(page.getByText('There are no unused pictures.')).toBeVisible()
 
   await page.reload()
+  await openNotes(page)
   await page.getByLabel('Sidebar').getByText('Two', { exact: true }).click()
   await expect(picture(page)).toHaveCount(1)
   expect(await width(page)).toBe(1600)

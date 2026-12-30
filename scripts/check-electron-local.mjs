@@ -22,6 +22,7 @@ try {
   const win = await app.firstWindow()
   win.setDefaultTimeout(15_000)
   await win.getByRole('button', { name: /^(Start|Use without an account)$/ }).click()
+  await win.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true }).click()
   await win.getByRole('button', { name: 'New page' }).click()
   await win.getByRole('textbox', { name: 'Title', exact: true }).fill('Shopping')
   await win.locator('.ProseMirror').click()

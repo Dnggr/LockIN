@@ -30,6 +30,7 @@ interface BackupInfo {
 /** Mirrors DesktopBridge in src/platform.ts. */
 interface DesktopBridge {
   hostname: string
+  setTitleBar(color: string, symbolColor: string): void
   googleSignIn(): Promise<{ idToken: string }>
   onBeforeClose(cb: () => Promise<void>): void
   setReminders(items: ScheduleItem[]): void
@@ -84,6 +85,9 @@ ipcRenderer.on('app:before-close', async () => {
 
 const bridge: DesktopBridge = {
   hostname: String(ipcRenderer.sendSync('app:hostname') ?? ''),
+  setTitleBar(color, symbolColor) {
+    ipcRenderer.send('window:title-bar', color, symbolColor)
+  },
   async googleSignIn() {
     try {
       return (await ipcRenderer.invoke('auth:google')) as { idToken: string }

@@ -44,6 +44,11 @@ async function withApp(port, fn) {
 install('downloads/LockIN-Setup.exe')
 await withApp(9333, async (page) => {
   await page.getByRole('button', { name: /^(Start|Use without an account)$/ }).click()
+  // Versions before 1.7.0 show the notes list beside every page.
+  const notes = page.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true })
+  const add = page.getByRole('button', { name: 'New page' })
+  await notes.or(add).first().waitFor()
+  if (!(await add.isVisible())) await notes.click()
   await page.getByRole('button', { name: 'New page' }).click()
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill(NOTE)
   await page.getByLabel('Sidebar').getByText(NOTE).waitFor()
@@ -53,6 +58,7 @@ await withApp(9333, async (page) => {
 // Still running, as it usually is in the tray: the installer has to close it.
 install(`release/LockIN-Setup-${version}-x64.exe`)
 await withApp(9334, async (page) => {
+  await page.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true }).click()
   await page.getByLabel('Sidebar').getByText(NOTE).waitFor()
   await page.goto('app://lockin/index.html#/settings')
   await page.getByText(`LockIN ${version}`, { exact: true }).waitFor()

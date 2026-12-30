@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openNotes } from './helpers'
 
 test('the web app itself opens with no internet, every screen included', async ({ browser }) => {
   const ctx = await browser.newContext()
@@ -9,13 +10,14 @@ test('the web app itself opens with no internet, every screen included', async (
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await page.getByRole('button', { name: 'Use without an account' }).click()
-  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+  await openNotes(page)
 
   await ctx.setOffline(true)
   const fresh = await ctx.newPage()
   await page.close()
   await fresh.goto('/#/tasks')
   await expect(fresh.getByPlaceholder('Add a task')).toBeVisible()
+  await openNotes(fresh)
   await fresh.getByRole('button', { name: 'New page' }).click()
   await fresh.locator('.ProseMirror').click()
   await fresh.keyboard.type('hello')

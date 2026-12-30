@@ -32,17 +32,18 @@ const DOTS = {
   error: 'bg-red-500',
 } as const
 
-export function SyncBadge({ status, onRetry }: { status: SyncStatus; onRetry: () => void }) {
+/** `compact`: a dot, with the words as its tooltip and for screen readers. The notice above the page has Retry then. */
+export function SyncBadge({ status, onRetry, compact = false }: { status: SyncStatus; onRetry: () => void; compact?: boolean }) {
   const isError = status.kind === 'error'
   return (
     <div
       role="status"
-      title={isError ? status.message : undefined}
-      className={`flex items-center gap-2 text-xs ${isError ? 'text-red-500' : 'text-zinc-400'}`}
+      title={isError ? status.message : compact ? LABELS[status.kind] : undefined}
+      className={`flex items-center gap-2 text-xs ${isError ? 'text-red-500' : 'text-neutral-500 dark:text-neutral-400'}`}
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${DOTS[status.kind]}`} />
-      <span>{LABELS[status.kind]}</span>
-      {isError && (
+      <span className={compact ? 'sr-only' : undefined}>{LABELS[status.kind]}</span>
+      {isError && !compact && (
         <button type="button" onClick={onRetry} className="rounded border border-red-500 px-1.5 py-0.5">
           Retry
         </button>

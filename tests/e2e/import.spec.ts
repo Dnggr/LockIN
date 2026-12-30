@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { strToU8, zipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
-import { badge, createUser, editor, goOffline, goOnline, newPage, openDevice, serverGet, typeInEditor } from './helpers'
+import { badge, createUser, editor, goOffline, goOnline, newPage, openDevice, openNotes, serverGet, typeInEditor } from './helpers'
 
 const sidebar = (page: Page) => page.getByLabel('Sidebar')
 const settings = async (page: Page) => {
@@ -30,6 +30,7 @@ test('a backup from one account restores into another, and a second time adds no
   await expect(b.getByRole('heading', { name: 'Restore this backup?' })).toBeFocused()
   await b.getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(b.getByText(/^Added 1 note/)).toBeVisible()
+  await openNotes(b)
   await sidebar(b).getByText('Trip to Cebu').click()
   await expect(editor(b)).toContainText('Pack the bags')
 
@@ -37,6 +38,7 @@ test('a backup from one account restores into another, and a second time adds no
   await choose(b, zip)
   await b.getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(b.getByText('Everything in this backup is already here.')).toBeVisible()
+  await openNotes(b)
   await expect(sidebar(b).getByText('Trip to Cebu')).toHaveCount(1)
   await ctxA.close()
   await ctxB.close()

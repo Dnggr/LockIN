@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { badge, createUser, editor, newPage, PASSWORD, serverGet, typeInEditor } from './helpers'
+import { badge, createUser, editor, newPage, openNotes, PASSWORD, serverGet, typeInEditor } from './helpers'
 
 const LOCAL_LABEL = 'Saved on this device'
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true })
@@ -23,7 +23,7 @@ async function startLocal(ctx: BrowserContext, blocked: string[] = []): Promise<
     localStorage.setItem('lockin.review.autoOpened', `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`)
   })
   await page.getByRole('button', { name: 'Use without an account' }).click()
-  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+  await openNotes(page)
   return page
 }
 
@@ -49,12 +49,14 @@ test('without an account: notes and tasks stay on the device, and nothing is sen
 
   await page.reload()
   await expect(page.getByText('Buy rice')).toBeVisible()
+  await openNotes(page)
   await sidebar(page).getByText('My plan').click()
   await expect(editor(page)).toHaveText('only here')
 
   // A second tab shares the data, both ways.
   const other = await ctx.newPage()
   await other.goto('/')
+  await openNotes(other)
   await expect(sidebar(other).getByText('My plan')).toBeVisible()
   await writeNote(other, 'From tab two', 'hi')
   await expect(sidebar(page).getByText('From tab two')).toBeVisible()
@@ -73,6 +75,7 @@ test('without an account: history, delete forever, export and restore work', asy
   const zip = await (await download).path()
   await expect(page.getByText(/^Last exported on /)).toBeVisible()
 
+  await openNotes(page)
   await sidebar(page).getByText('Keep').click()
   await sidebar(page).getByText('Keep').click({ button: 'right' })
   await page.getByRole('menuitem', { name: /trash/i }).click()
@@ -87,6 +90,7 @@ test('without an account: history, delete forever, export and restore work', asy
   await expect(page.getByText(/^Added 1 note/)).toBeVisible()
   await commit(page)
   await page.reload()
+  await openNotes(page)
   await sidebar(page).getByText('Keep').click()
   await expect(editor(page)).toHaveText('version one')
   await ctx.close()
@@ -138,6 +142,7 @@ test('setting up sync later brings the notes into the account', async ({ browser
   await banner.getByRole('button', { name: 'Add them to my account' }).click()
   await expect(banner).toContainText('Everything from this device is in your account now.')
   await banner.getByRole('button', { name: 'Close' }).click()
+  await openNotes(page)
   await sidebar(page).getByText('Before login').click()
   await expect(editor(page)).toHaveText('came along')
   expect((await serverGet(`users/${user.uid}/pages/${id}`)).status).toBe(200)
@@ -158,7 +163,7 @@ test('delete everything leaves nothing on the device', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'Use without an account' })).toBeVisible()
   expect(await localDbs(page)).toEqual([])
   await page.getByRole('button', { name: 'Use without an account' }).click()
-  await expect(page.getByRole('button', { name: 'Create your first page' }).or(page.getByRole('button', { name: 'New page' })).first()).toBeVisible()
+  await openNotes(page)
   await expect(sidebar(page).getByText('Gone')).toHaveCount(0)
   await ctx.close()
 })

@@ -1,0 +1,35 @@
+/* A theme only gives Tailwind's grays, white and blues other values, so every screen follows.
+   Dark themes: 950 page, 900 raised, 800 hover and lines, 500 and lighter text. Light ones: white page, 50 to 200 raised.
+   tests/unit/themes.test.ts holds the contrast to 4.5:1. */
+[data-theme="midnight"] {
+  --color-neutral-950: #000000; --color-neutral-900: #0c0c0e; --color-neutral-800: #1c1c20; --color-neutral-700: #2e2e34;
+  --color-neutral-600: #4a4a52; --color-neutral-500: #85858f; --color-neutral-400: #a1a1aa; --color-neutral-300: #d0d0d6;
+  --color-neutral-200: #e4e4e8; --color-neutral-100: #f4f4f6;
+  --color-blue-300: #8ec5ff; --color-blue-400: #51a2ff; --color-blue-500: #1f63f0; --color-blue-600: #155dfc; --color-blue-950: #0f1f47;
+}
+[data-theme="nord"] {
+  --color-neutral-950: #2e3440; --color-neutral-900: #343b49; --color-neutral-800: #3f4757; --color-neutral-700: #4c566a;
+  --color-neutral-600: #5f6b82; --color-neutral-500: #a9b3c4; --color-neutral-400: #bac3d1; --color-neutral-300: #d8dee9;
+  --color-neutral-200: #e5e9f0; --color-neutral-100: #eceff4;
+  --color-blue-300: #a9d6e2; --color-blue-400: #88c0d0; --color-blue-500: #4c709c; --color-blue-600: #456892; --color-blue-950: #37475c;
+  --color-red-400: #ff9a9c; --color-red-500: #ff8a8c;
+}
+[data-theme="forest"] {
+  --color-neutral-950: #0f1612; --color-neutral-900: #16201a; --color-neutral-800: #223028; --color-neutral-700: #33463b;
+  --color-neutral-600: #4f6557; --color-neutral-500: #86998c; --color-neutral-400: #a3b5a8; --color-neutral-300: #c8d6cc;
+  --color-neutral-200: #dde8e0; --color-neutral-100: #edf4ef;
+  --color-blue-300: #a7f3c6; --color-blue-400: #6bdc98; --color-blue-500: #17813e; --color-blue-600: #15773a; --color-blue-950: #12351f;
+}
+[data-theme="rose"] {
+  --color-neutral-950: #191216; --color-neutral-900: #231a1f; --color-neutral-800: #35272e; --color-neutral-700: #4d3943;
+  --color-neutral-600: #6e5562; --color-neutral-500: #a58b98; --color-neutral-400: #b9a2ae; --color-neutral-300: #dccbd4;
+  --color-neutral-200: #ebdfe5; --color-neutral-100: #f6eff3;
+  --color-blue-300: #f9b4cd; --color-blue-400: #f58ab0; --color-blue-500: #c8336a; --color-blue-600: #be2d63; --color-blue-950: #47162b;
+}
+[data-theme="sepia"] {
+  --color-white: #fbf5e6; --color-neutral-50: #f5ecd7; --color-neutral-100: #eee3ca; --color-neutral-200: #e3d5b6;
+  --color-neutral-300: #d1bf98; --color-neutral-400: #9c8a68; --color-neutral-500: #6b5c41; --color-neutral-600: #594b33;
+  --color-neutral-700: #4a3e2a; --color-neutral-800: #3a3020; --color-neutral-900: #2b2318; --color-neutral-950: #1e180f;
+  --color-blue-50: #f3e3c8; --color-blue-300: #c98a55; --color-blue-400: #b8703a; --color-blue-500: #9c4c14; --color-blue-600: #8f4511; --color-blue-700: #7c3b0e;
+  --color-red-600: #b01919;
+}

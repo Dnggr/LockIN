@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createUser, editor, openDevice } from './helpers'
+import { createUser, editor, openDevice, openNotes } from './helpers'
 
 test('typing right after a new page or the journal opens goes into it, not into shortcuts', async ({ browser }) => {
   const ctx = await browser.newContext()
@@ -44,19 +44,20 @@ test('keyboard: one tab stop per note row, a skip link, and a menu that follows 
     await expect(title).toBeFocused()
     await page.keyboard.type(name)
   }
-  await sidebar.getByRole('link', { name: 'Today' }).click()
+  await openNotes(page)
   await page.evaluate(() => window.__lockinTest!.commitLocal())
   await page.reload()
   await expect(sidebar.getByRole('link', { name: 'Three' })).toBeVisible()
 
-  // Skip link, Search, Today, Journal, New page, three rows, then Tasks.
+  // The strip: skip link, Search, Today, Notes. Then its last icon, New page and three rows.
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
-  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab')
-  await expect(sidebar.getByRole('link', { name: 'Tasks' })).toBeFocused()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+  await expect(sidebar.getByRole('link', { name: 'Notes', exact: true })).toBeFocused()
+  await sidebar.getByRole('link', { name: 'Settings' }).focus()
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
 
-  // A row: Shift+Tab to it, open its menu from the keyboard, walk it, and Esc returns to the row.
-  for (let i = 0; i < 1; i++) await page.keyboard.press('Shift+Tab')
+  // A row: open its menu from the keyboard, walk it, and Esc returns to the row.
   const row = sidebar.getByRole('link', { name: 'Three' })
   await expect(row).toBeFocused()
   await page.keyboard.press('Shift+F10')

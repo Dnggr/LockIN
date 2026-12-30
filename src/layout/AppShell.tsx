@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Navigate, useMatch, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { FocusBar } from '../focus/FocusBar'
 import { startFocusSound, useSoundStore } from '../focus/sounds'
 import { useTimerStore } from '../focus/timerStore'
 import { isLocalMode } from '../firebase/mode'
-import { isInJournal } from '../journal/journal'
 import { useOpenJournal } from '../journal/useOpenJournal'
 import { useAutoBackup } from '../local/autoBackup'
 import { MoveLocalDataBanner } from '../local/MoveLocalData'
@@ -18,12 +17,15 @@ import { TodayView } from '../today/TodayView'
 import { useSundayAutoOpen } from '../review/useSundayAutoOpen'
 import { usePendingNoteRecovery } from '../notes/usePendingNoteRecovery'
 import { useCaptureRequests } from './captureRequests'
+import { IconStrip } from './IconStrip'
 import { useIncoming } from './incoming'
+import { panelShown, useNotesPanel } from './notesPanel'
+import { MORE, SETTINGS } from './places'
 import {
   CalendarView, FocusView, HealthView, MotivationView, NoteView, preloadWhenIdle, ReviewView, SettingsView, StatsView,
   TasksView, TemplatesView, TrashView, VersionHistoryView,
 } from './screens'
-import { Icon, type IconName } from '../ui/icons'
+import { Icon } from '../ui/icons'
 import { ShortcutsSheet } from '../ui/ShortcutsSheet'
 import { Toaster } from '../ui/Toaster'
 import { createShortcutHandler } from '../ui/shortcuts'
@@ -37,12 +39,22 @@ function Badge() {
   )
 }
 
-/** Phone only: the sidebar badge is not there, so say so above the page when the device is not syncing. */
-function PhoneSyncNotice() {
+/** The strip has room for a dot only. */
+function StripStatus() {
+  const status = useSyncStatus(syncTracker)
+  return (
+    <div aria-label="Sync status" className="flex h-6 items-center">
+      <SyncBadge compact status={status} onRetry={() => syncTracker.retry()} />
+    </div>
+  )
+}
+
+/** Says so above the page when the device is not syncing: on a phone always, elsewhere (the strip shows a dot) only for errors. */
+function SyncNotice() {
   const status = useSyncStatus(syncTracker)
   if (status.kind !== 'offline' && status.kind !== 'error') return null
   return (
-    <div aria-label="Sync notice" className="border-b border-neutral-200 bg-neutral-50 px-4 py-1.5 md:hidden dark:border-neutral-800 dark:bg-neutral-900">
+    <div aria-label="Sync notice" className={`border-b border-neutral-200 bg-neutral-50 px-4 py-1.5 dark:border-neutral-800 dark:bg-neutral-900 ${status.kind === 'error' ? '' : 'md:hidden'}`}>
       <SyncBadge status={status} onRetry={() => syncTracker.retry()} />
     </div>
   )
@@ -77,7 +89,7 @@ function NotesHome({ onSearch }: { onSearch(): void }) {
       </div>
       <div className="flex flex-col items-center justify-center px-6 py-16 md:h-full">
         {hasPages ? (
-          <p className="hidden text-neutral-500 md:block">Pick a page from the sidebar.</p>
+          <p className="hidden text-neutral-500 md:block">Pick a page from the list.</p>
         ) : serverSynced ? (
           <button
             type="button"
@@ -90,14 +102,6 @@ function NotesHome({ onSearch }: { onSearch(): void }) {
       </div>
     </>
   )
-}
-
-/** Active on /journal and on any note under the live `Journal` root. */
-function JournalLink() {
-  const pages = usePagesStore((s) => s.pages)
-  const note = useMatch('/page/:id/*')
-  const active = useMatch('/journal') !== null || isInJournal(pages, note?.params.id)
-  return <Link to="/journal" aria-current={active ? 'page' : undefined} className={navItem({ isActive: active })}><Icon name="journal" className="h-4 w-4" />Journal</Link>
 }
 
 /** `/journal` finds or makes today's note and replaces itself with it. */
@@ -138,20 +142,6 @@ function BarLink({ to, tab, children }: { to: string; tab: NonNullable<ReturnTyp
   )
 }
 
-type Place = [to: string, icon: IconName, label: string]
-const TASKS: Place = ['/tasks', 'tasks', 'Tasks']
-const CALENDAR: Place = ['/calendar', 'calendar', 'Calendar']
-const MORE: Place[] = [
-  ['/focus', 'focus', 'Focus'],
-  ['/health', 'health', 'Health'],
-  ['/motivation', 'motivation', 'Motivation'],
-  ['/review', 'review', 'Weekly review'],
-  ['/stats', 'stats', 'Stats'],
-  ['/templates', 'templates', 'Templates'],
-  ['/trash', 'trash', 'Trash'],
-  ['/settings', 'settings', 'Settings'],
-]
-
 const moreItem = (state: { isActive: boolean }) => `${navItem(state)} min-h-11 !gap-3 !text-base`
 
 /** Phone only: what the desktop sidebar holds below the tree. */
@@ -161,7 +151,7 @@ function More() {
       <h1 className="text-2xl font-bold">More</h1>
       <nav className="space-y-1">
         <Link to="/journal" className={moreItem({ isActive: false })}><Icon name="journal" />Journal</Link>
-        {MORE.map(([to, icon, label]) => (
+        {[...MORE, SETTINGS].map(([to, icon, label]) => (
           <NavLink key={to} to={to} className={moreItem}><Icon name={icon} />{label}</NavLink>
         ))}
       </nav>
@@ -193,6 +183,7 @@ export function AppShell() {
   useEffect(() => (notesLoaded ? preloadWhenIdle() : undefined), [notesLoaded])
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
+  const showPanel = panelShown(pathname, useNotesPanel((s) => s.hidden))
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0 }, [pathname])
   // Focus noise and the end chime follow the timer; everything is freed on unmount (logout).
   useEffect(() => startFocusSound(useTimerStore, useSoundStore), [])
@@ -232,46 +223,28 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
   return (
-    <div className="safe-area flex h-dvh bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="safe-area flex h-[calc(100dvh-var(--titlebar-h))] bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       {/* First tab stop. The app routes with #, so a plain anchor would navigate: focus the pane instead. */}
       <a
         href="#main"
         onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg dark:focus:bg-neutral-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-[calc(var(--titlebar-h)+0.5rem)] focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg dark:focus:bg-neutral-900"
       >
         Skip to content
       </a>
       <aside
         aria-label="Sidebar"
-        className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:flex dark:border-neutral-800 dark:bg-neutral-900/60"
+        className={`hidden shrink-0 md:flex ${showPanel ? 'border-r border-neutral-200 dark:border-neutral-800' : ''}`}
       >
-        <div className="space-y-0.5 p-2 pb-0">
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="flex w-full items-center justify-between rounded px-3 py-1.5 text-left text-sm text-neutral-600 hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-800"
-          >
-            <span className="flex items-center gap-2.5"><Icon name="search" className="h-4 w-4" />Search</span>
-            <kbd className="text-xs text-neutral-400">Ctrl+K</kbd>
-          </button>
-          <NavLink to="/today" className={navItem}><Icon name="today" className="h-4 w-4" />Today</NavLink>
-          <JournalLink />
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        <IconStrip onSearch={() => setSearchOpen(true)} status={<StripStatus />} />
+        {/* Hidden, not removed: the tree keeps which branches are folded. */}
+        <div hidden={!showPanel} className="w-60 overflow-y-auto bg-neutral-50 p-2 dark:bg-neutral-900/60">
           <PageTree />
-        </div>
-        <nav className="space-y-0.5 border-t border-neutral-200 p-2 dark:border-neutral-800">
-          {[TASKS, CALENDAR, ...MORE].map(([to, icon, label]) => (
-            <NavLink key={to} to={to} className={navItem}><Icon name={icon} className="h-4 w-4" />{label}</NavLink>
-          ))}
-        </nav>
-        <div className="border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <Badge />
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <PhoneSyncNotice />
+        <SyncNotice />
         {!isLocalMode() && <MoveLocalDataBanner />}
         <FocusBar />
         <main ref={mainRef} tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto pb-(--bar-h) [scrollbar-gutter:stable] md:pb-0">

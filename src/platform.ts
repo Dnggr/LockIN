@@ -40,6 +40,8 @@ export interface CaptureBridge {
 
 export interface DesktopBridge {
   hostname: string
+  /** Colors of the window's own buttons, as #rrggbb. */
+  setTitleBar(color: string, symbolColor: string): void
   googleSignIn(): Promise<{ idToken: string }>
   onBeforeClose(cb: () => Promise<void>): void
   setReminders(items: ScheduleItem[]): void

@@ -27,6 +27,7 @@ try {
   await win.getByLabel('Email').fill(email)
   await win.getByLabel('Password').fill(password)
   await win.getByRole('button', { name: 'Log in' }).click()
+  await win.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true }).click()
   await win.getByRole('button', { name: 'New page' }).click()
   await win.getByRole('textbox', { name: 'Title', exact: true }).fill('Export me')
   // A note over 160 KB, so the export deflates it in fflate's worker.

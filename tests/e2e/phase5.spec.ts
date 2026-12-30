@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { badge, closeAndReopen, createUser, goOffline, goOnline, openDevice } from './helpers'
+import { badge, closeAndReopen, createUser, goOffline, goOnline, openDevice, openNotes } from './helpers'
 
 test('phase 5 check: OJT hours match the hand calculation offline, and a weekly review saves as a note', async ({ browser }) => {
   const ctx = await browser.newContext()
@@ -36,6 +36,7 @@ test('phase 5 check: OJT hours match the hand calculation offline, and a weekly 
   await page.getByLabel('What went well?').fill('Logged my hours')
   await page.getByRole('button', { name: 'Save as note' }).click()
   await expect(page.getByText('Saved to Weekly reviews')).toBeVisible()
+  await openNotes(page)
   await expect(sidebar.getByRole('link', { name: 'Weekly reviews' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: /^Weekly review — / })).toBeVisible()
 

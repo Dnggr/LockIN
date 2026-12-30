@@ -53,7 +53,7 @@ export function LoginScreen() {
   const useLocal = () => void run(() => switchMode('local'))
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-neutral-950 px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="flex min-h-[calc(100dvh-var(--titlebar-h))] items-center justify-center bg-neutral-950 px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="w-full max-w-sm space-y-4 py-6">
         <header className="flex items-center gap-3">
           <img src="favicon.png" alt="" className="h-11 w-11 rounded-lg" />

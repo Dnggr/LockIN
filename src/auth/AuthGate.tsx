@@ -28,7 +28,7 @@ function CloudGate({ children }: { children: ReactNode }) {
     // Android keeps alarms after a logout or a revoked login: they belong to the old account.
     if (signedOut && getPlatform() === 'android') void clearAndroidReminders()
   }, [signedOut])
-  if (!ready) return <div className="min-h-screen bg-neutral-950" />
+  if (!ready) return <div className="min-h-[calc(100dvh-var(--titlebar-h))] bg-neutral-950" />
   return user ? (
     <PagesSession key={user.uid} uid={user.uid}>
       {children}

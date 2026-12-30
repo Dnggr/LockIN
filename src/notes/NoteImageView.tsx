@@ -48,7 +48,7 @@ function Viewer({ image, alt, onClose }: { image: ImageData; alt: string; onClos
           className={full ? 'max-w-none cursor-zoom-out' : 'max-h-screen max-w-[100vw] cursor-zoom-in object-contain'}
         />
       </div>
-      <button type="button" autoFocus onClick={onClose} className="fixed top-3 right-3 rounded bg-neutral-800 px-3 py-2 text-sm text-white hover:bg-neutral-700">
+      <button type="button" autoFocus onClick={onClose} className="fixed top-[calc(var(--titlebar-h)+0.75rem)] right-3 rounded bg-neutral-800 px-3 py-2 text-sm text-white hover:bg-neutral-700">
         Close
       </button>
     </div>,

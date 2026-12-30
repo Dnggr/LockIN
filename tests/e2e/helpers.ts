@@ -67,7 +67,7 @@ export async function openDevice(ctx: BrowserContext, user: TestUser, name: stri
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Log in' }).click()
-  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+  await openNotes(page)
   return page
 }
 
@@ -116,7 +116,14 @@ export function openPageId(page: Page): string {
   return m[1]
 }
 
+/** The notes list is beside notes only, not beside Today or Tasks. */
+export async function openNotes(page: Page): Promise<void> {
+  await page.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+}
+
 export async function newPage(page: Page): Promise<string> {
+  if (!(await page.getByRole('button', { name: 'New page' }).isVisible())) await openNotes(page)
   const before = page.url()
   await page.getByRole('button', { name: 'New page' }).click()
   await expect(page).not.toHaveURL(before)

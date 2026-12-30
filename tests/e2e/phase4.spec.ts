@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { badge, closeAndReopen, createUser, goOffline, goOnline, OFFLINE_LABEL, openDevice } from './helpers'
+import { badge, closeAndReopen, createUser, goOffline, goOnline, OFFLINE_LABEL, openDevice, openNotes } from './helpers'
 
 test('phase 4 check: a full day logged offline survives a reload, then syncs', async ({ browser }) => {
   const ctx = await browser.newContext()
@@ -49,6 +49,7 @@ test('phase 4 check: a full day logged offline survives a reload, then syncs', a
   await expect(todayHealth.getByRole('button', { name: 'Good' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('checkbox', { name: 'Read today' })).toBeChecked()
   await expect(page.getByRole('region', { name: 'Goals' })).toContainText('1 / 5 books')
+  await openNotes(page)
   await expect(sidebar.getByRole('link', { name: 'Quick notes' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Call Ana' })).toBeVisible()
   await expect(badge(page)).toHaveText(OFFLINE_LABEL)

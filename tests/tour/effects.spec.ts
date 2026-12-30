@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createUser, newPage, openDevice } from '../e2e/helpers'
+import { createUser, newPage, openDevice, openNotes } from '../e2e/helpers'
 
 const anim = (page: Page, sel: string) =>
   page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName)
@@ -71,6 +71,7 @@ test('effects shots', async ({ browser }) => {
     await page.keyboard.press('Escape')
 
     // Page tree menu.
+    await openNotes(page)
     await page.getByLabel('Sidebar').locator('a[href*="/page/"]').first().hover()
     await page.getByRole('button', { name: /^More actions for/ }).first().click()
     await page.waitForTimeout(40)

@@ -38,6 +38,7 @@ try {
   page.on('pageerror', (e) => console.error('[page]', e.message))
   // "Start" in the public build, "Use without an account" with a Firebase project built in.
   await page.getByRole('button', { name: /^(Start|Use without an account)$/ }).click()
+  await page.getByLabel('Sidebar').getByRole('link', { name: 'Notes', exact: true }).click()
   await page.getByRole('button', { name: 'New page' }).click()
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill(NOTE)
   await page.getByText('Saved on this device').first().waitFor()

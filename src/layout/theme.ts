@@ -1,26 +1,59 @@
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 
-export type Theme = 'dark' | 'light' | 'system'
+export type Theme = 'dark' | 'light' | 'system' | 'midnight' | 'nord' | 'forest' | 'rose' | 'sepia'
+
+export interface ThemeInfo {
+  id: Exclude<Theme, 'system'>
+  label: string
+  dark: boolean
+  /** For previews and what the page does not draw itself. The same values as in themes.css (a test compares them). */
+  page: string
+  bar: string
+  text: string
+  accent: string
+}
+
+export const THEMES: readonly ThemeInfo[] = [
+  { id: 'dark', label: 'Dark', dark: true, page: '#0a0a0a', bar: '#171717', text: '#f5f5f5', accent: '#155dfc' },
+  { id: 'light', label: 'Light', dark: false, page: '#ffffff', bar: '#f5f5f5', text: '#171717', accent: '#155dfc' },
+  { id: 'midnight', label: 'Midnight', dark: true, page: '#000000', bar: '#0c0c0e', text: '#f4f4f6', accent: '#155dfc' },
+  { id: 'nord', label: 'Nord', dark: true, page: '#2e3440', bar: '#343b49', text: '#eceff4', accent: '#456892' },
+  { id: 'forest', label: 'Forest', dark: true, page: '#0f1612', bar: '#16201a', text: '#edf4ef', accent: '#15773a' },
+  { id: 'rose', label: 'Rose', dark: true, page: '#191216', bar: '#231a1f', text: '#f6eff3', accent: '#be2d63' },
+  { id: 'sepia', label: 'Sepia', dark: false, page: '#fbf5e6', bar: '#eee3ca', text: '#2b2318', accent: '#8f4511' },
+]
 
 export const THEME_KEY = 'lockin.theme'
+/** The theme toggleTheme left, to come back to. */
+const OTHER_KEY = 'lockin.theme.other'
 /** Fired by applyTheme so open views (Settings) can follow a change made elsewhere (the palette). */
 export const THEME_EVENT = 'lockin:theme'
-const THEMES: readonly Theme[] = ['dark', 'light', 'system']
+
+const known = (t: string | null): t is Theme => t === 'system' || THEMES.some((x) => x.id === t)
 
 export function getTheme(): Theme {
   const saved = localStorage.getItem(THEME_KEY)
-  return THEMES.includes(saved as Theme) ? (saved as Theme) : 'dark'
+  return known(saved) ? saved : 'dark'
 }
 
 const systemQuery = () =>
   typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
+function shown(t: Theme): ThemeInfo {
+  const id = t === 'system' ? ((systemQuery()?.matches ?? true) ? 'dark' : 'light') : t
+  return THEMES.find((x) => x.id === id)!
+}
+
 function paint(t: Theme) {
-  const dark = t === 'dark' || (t === 'system' && (systemQuery()?.matches ?? true))
-  document.documentElement.classList.toggle('dark', dark)
+  const { id, dark, page, bar, text } = shown(t)
+  const html = document.documentElement
+  html.dataset.theme = id
+  html.classList.toggle('dark', dark)
   // Native scrollbars, checkboxes and date/time pickers follow this, not the class.
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff')
+  html.style.colorScheme = dark ? 'dark' : 'light'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page)
+  // The window's own buttons sit on the top bar.
+  window.lockin?.setTitleBar?.(bar, text)
   // The clock and battery sit on the page itself: they follow LockIN's theme, not the phone's.
   if (Capacitor.getPlatform() === 'android') {
     void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {})
@@ -51,7 +84,10 @@ export function initTheme(): () => void {
   return () => q.removeEventListener('change', onChange)
 }
 
-/** Flips what is on screen: dark to light, light to dark (`system` flips to the opposite of what it shows now). */
+/** Flips what is on screen between dark and light, and back to the theme it left (Nord to Light to Nord). */
 export function toggleTheme(): void {
-  applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')
+  const dark = document.documentElement.classList.contains('dark')
+  const other = localStorage.getItem(OTHER_KEY)
+  localStorage.setItem(OTHER_KEY, shown(getTheme()).id)
+  applyTheme(known(other) && other !== 'system' && shown(other).dark !== dark ? other : dark ? 'light' : 'dark')
 }

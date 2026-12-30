@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createUser, editor, newPage, openDevice, typeInEditor } from './helpers'
+import { createUser, editor, newPage, openDevice, openNotes, typeInEditor } from './helpers'
 
 const SCREEN_FILES = /\/assets\/(noteScreens|noteExtensions|pageScreens)-[^/]*\.js/
 
@@ -35,6 +35,7 @@ test('a screen that cannot be loaded says so, keeps the app usable, and loads on
   await sidebar.getByRole('link', { name: 'Today' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
 
+  await openNotes(page)
   await page.getByRole('button', { name: 'New page' }).click()
   await expect(page.getByRole('alert')).toContainText('could not be loaded')
   await ctx.unroute(SCREEN_FILES)

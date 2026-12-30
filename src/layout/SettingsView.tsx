@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { YourData } from '../account/YourData'
 import { signOutAndClear } from '../auth/authService'
 import { LogoutDialog } from '../auth/LogoutDialog'
@@ -17,18 +17,12 @@ import { About } from './About'
 import { AndroidReminderTest } from './AndroidReminderTest'
 import { DesktopSettings } from './DesktopSettings'
 import { getMotion, setMotion, type Motion } from '../ui/motion'
-import { applyTheme, getTheme, THEME_EVENT, type Theme } from './theme'
+import { ThemePicker } from './ThemePicker'
 
 const field =
   'mt-1 block w-full rounded border border-neutral-300 bg-white px-3 py-2 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100'
 
 export function SettingsView() {
-  const [theme, setTheme] = useState<Theme>(getTheme)
-  useEffect(() => {
-    const sync = () => setTheme(getTheme())
-    window.addEventListener(THEME_EVENT, sync)
-    return () => window.removeEventListener(THEME_EVENT, sync)
-  }, [])
   const [motion, setMotionState] = useState<Motion>(getMotion)
   const [device, setDevice] = useState(getDeviceName)
   const [confirmLogout, setConfirmLogout] = useState(false)
@@ -40,11 +34,6 @@ export function SettingsView() {
   // A deleted template falls back to blank. Until templates load, show the stored value as is.
   const journalValue = !templatesLoaded || templateExists(prefs.journalTemplate, templates) ? prefs.journalTemplate : 'blank'
   const learning = learningMessage(useTasksStore((s) => estimateRatio(s.tasks)))
-
-  const onTheme = (t: Theme) => {
-    setTheme(t)
-    applyTheme(t)
-  }
 
   const onMotion = (m: Motion) => {
     setMotionState(m)
@@ -65,14 +54,7 @@ export function SettingsView() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Settings</h1>
-      <label className="block text-sm">
-        Theme
-        <select className={field} value={theme} onChange={(e) => onTheme(e.target.value as Theme)}>
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-          <option value="system">System</option>
-        </select>
-      </label>
+      <ThemePicker />
       <label className="block text-sm">
         Animations
         <select className={field} value={motion} onChange={(e) => onMotion(e.target.value as Motion)}>

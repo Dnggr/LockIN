@@ -89,7 +89,7 @@ describe('AppShell notes home', () => {
   it('shows no empty state before the first server snapshot', () => {
     show('/notes')
     expect(firstPage()).toBeNull()
-    expect(screen.queryByText('Pick a page from the sidebar.')).toBeNull()
+    expect(screen.queryByText('Pick a page from the list.')).toBeNull()
   })
 
   it('shows the empty state once the server confirmed there are no pages', () => {
@@ -102,7 +102,7 @@ describe('AppShell notes home', () => {
     usePagesStore.setState({ pages: [page('a')] })
     show('/notes')
     expect(firstPage()).toBeNull()
-    expect(screen.getByText('Pick a page from the sidebar.')).toBeInTheDocument()
+    expect(screen.getByText('Pick a page from the list.')).toBeInTheDocument()
   })
 })
 
@@ -113,11 +113,34 @@ describe('AppShell navigation', () => {
     expect(screen.getByLabelText('Quick note')).toBeInTheDocument()
   })
 
-  it('the sidebar reads Today, the notes tree, Tasks, Calendar, Focus, Health, Motivation, Weekly review, Stats, Templates, Trash, Settings', () => {
+  it('the strip reads Today, Notes, Journal, Tasks and the rest, then the notes tree', () => {
     usePagesStore.setState({ pages: [page('Work')] })
-    show()
+    show('/notes')
     const links = within(screen.getByRole('complementary', { name: 'Sidebar' })).getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Today', 'Journal', 'Work', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings'])
+    expect(links).toEqual(['Today', 'Notes', 'Journal', 'Tasks', 'Calendar', 'Focus', 'Health', 'Motivation', 'Weekly review', 'Stats', 'Templates', 'Trash', 'Settings', 'Work'])
+  })
+
+  it('the notes list is there for notes only, and can be hidden', async () => {
+    usePagesStore.setState({ pages: [page('Work'), page('Sub', { parentId: 'Work' })] })
+    show('/today')
+    const bar = within(screen.getByRole('complementary', { name: 'Sidebar' }))
+    expect(bar.queryByRole('link', { name: 'Work' })).toBeNull()
+    expect(bar.queryByRole('button', { name: /notes list/ })).toBeNull()
+    await userEvent.click(bar.getByRole('link', { name: 'Notes' }))
+    expect(bar.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(bar.getByRole('button', { name: /collapse/i }))
+    await userEvent.click(bar.getByRole('link', { name: 'Work' }))
+    await userEvent.click(bar.getByRole('button', { name: 'Hide notes list' }))
+    expect(bar.queryByRole('link', { name: 'Work' })).toBeNull()
+    expect(localStorage.getItem('lockin.notesPanel')).toBe('hidden')
+    // By shortcut: the page would be empty without its list. The folded branch is still folded.
+    await userEvent.keyboard('gn')
+    expect(bar.getByRole('link', { name: 'Work' })).toBeInTheDocument()
+    expect(bar.queryByRole('link', { name: 'Sub' })).toBeNull()
+    await userEvent.click(bar.getByRole('link', { name: 'Work' }))
+    expect(bar.queryByRole('link', { name: 'Work' })).toBeNull()
+    await userEvent.click(bar.getByRole('button', { name: 'Show notes list' }))
+    expect(bar.getByRole('link', { name: 'Work' })).toBeInTheDocument()
   })
 
   it('the phone More screen lists Focus, Health, Motivation, Weekly review, Stats, Templates, Trash and Settings', () => {
@@ -205,11 +228,11 @@ describe('Settings prefs', () => {
 })
 
 describe('AppShell search', () => {
-  it('Ctrl+K opens the search dialog, and the sidebar has a Search button with its shortcut', async () => {
+  it('Ctrl+K opens the search dialog, and the strip has a Search button with its shortcut', async () => {
     const user = userEvent.setup()
     show('/today')
     const sidebar = within(screen.getByLabelText('Sidebar'))
-    expect(sidebar.getByRole('button', { name: /^Search/ }).textContent).toContain('Ctrl+K')
+    expect(sidebar.getByRole('button', { name: 'Search' }).title).toContain('Ctrl+K')
     expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
     await user.keyboard('{Control>}k{/Control}')
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createUser, newPage, openDevice, typeInEditor } from '../e2e/helpers'
+import { createUser, newPage, openDevice, openNotes, typeInEditor } from '../e2e/helpers'
 
 const OUT = 'tour-shots'
 const ROUTES: Array<[string, string]> = [
@@ -119,7 +119,7 @@ test('tour', async ({ browser }) => {
   await shoot(page, 'd')
   await page.evaluate(() => localStorage.setItem('lockin.theme', 'light'))
   await page.reload()
-  await expect(page.getByRole('button', { name: 'New page' })).toBeVisible()
+  await openNotes(page)
   await shoot(page, 'l')
   await page.evaluate(() => localStorage.setItem('lockin.theme', 'dark'))
   await page.setViewportSize({ width: 390, height: 844 })
