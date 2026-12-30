@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <rect id="Background" x="16" y="16" width="480" height="480" rx="108" fill="#6366F1"/>
+  <path id="Shackle" d="M172 230V164a84 84 0 0 1 168 0V230" stroke="#FFFFFF" stroke-width="46"/>
+  <rect id="Page" x="96" y="204" width="320" height="236" rx="40" fill="#FFFFFF"/>
+  <path id="Check" d="M176 322L232 378L338 270" stroke="#4F46E5" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -211,13 +211,13 @@ function setOpenAtLogin(on: boolean): void {
 // R8: a context menu, because tray clicks are unreliable on Linux.
 function createTray(): void {
   try {
-    const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'))
+    const icon = nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'tray.png'))
     // No icon file: an invisible tray would leave LockIN unreachable, so close-to-tray stays off.
     if (icon.isEmpty()) {
       console.error('Tray icon not found; closing the window quits LockIN')
       return
     }
-    tray = new Tray(icon.resize({ width: 24, height: 24 }))
+    tray = new Tray(icon)
     tray.setToolTip('LockIN')
     tray.setContextMenu(
       Menu.buildFromTemplate([

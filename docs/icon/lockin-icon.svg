@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <rect id="Background" x="16" y="16" width="480" height="480" rx="108" fill="#6366F1"/>
+  <path id="Shackle" d="M180 230V170a76 76 0 0 1 152 0V230" stroke="#FFFFFF" stroke-width="36"/>
+  <rect id="Page" x="120" y="212" width="272" height="216" rx="36" fill="#FFFFFF"/>
+  <path id="Line 1" d="M168 268H344" stroke="#C7D2FE" stroke-width="22" stroke-linecap="round"/>
+  <path id="Line 2" d="M168 318H240" stroke="#C7D2FE" stroke-width="22" stroke-linecap="round"/>
+  <path id="Check" d="M254 350L286 382L346 320" stroke="#4F46E5" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -10,7 +10,8 @@ files:
   - dist-electron/**
   - package.json
   # The tray icon, loaded at runtime from the app path.
-  - build/icon.png
+  - build/tray.png
+  - build/tray@2x.png
   - "!node_modules/**"
 # LockIN is in English only; the other 50 or so Chromium language packs only make the download bigger.
 electronLanguages:
