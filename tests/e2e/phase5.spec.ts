@@ -12,7 +12,7 @@ test('phase 5 check: OJT hours match the hand calculation offline, and a weekly 
   await page.getByRole('button', { name: 'Create log' }).click()
 
   const add = async (date: string, tin: string, tout: string, brk: string) => {
-    await page.getByLabel('Date').fill(date)
+    await page.getByLabel('Date', { exact: true }).fill(date)
     await page.getByLabel('Time in').fill(tin)
     await page.getByLabel('Time out').fill(tout)
     await page.getByLabel('Break (min)').fill(brk)

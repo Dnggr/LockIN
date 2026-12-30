@@ -101,7 +101,7 @@ test('tour', async ({ browser }) => {
   await page.getByLabel('Target hours').fill('486')
   await page.getByRole('button', { name: 'Create log' }).click()
   for (const [d, a, b, br] of [['2026-12-14', '08:00', '17:00', '60'], ['2026-12-15', '08:00', '17:30', '60'], ['2026-12-16', '09:00', '18:00', '60']]) {
-    await page.getByLabel('Date').fill(d)
+    await page.getByLabel('Date', { exact: true }).fill(d)
     await page.getByLabel('Time in').fill(a)
     await page.getByLabel('Time out').fill(b)
     await page.getByLabel('Break (min)').fill(br)
