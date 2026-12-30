@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/firebase/app', () => ({ db: {}, auth: {} }))
+const status = vi.hoisted(() => ({ kind: 'synced' }))
 vi.mock('../../src/sync/index', () => ({
-  syncTracker: { run: vi.fn(), hasUnsynced: () => false, getStatus: () => ({ kind: 'synced' }), subscribe: () => () => {}, retry: vi.fn() },
+  syncTracker: { run: vi.fn(), hasUnsynced: () => false, getStatus: () => status, subscribe: () => () => {}, retry: vi.fn() },
   isOnline: () => true,
 }))
 import { SettingsView } from '../../src/layout/SettingsView'

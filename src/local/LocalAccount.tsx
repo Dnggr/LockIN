@@ -4,11 +4,11 @@ import { eraseLocal, switchMode } from './session'
 const btn =
   'rounded border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900'
 
-/** Settings, without an account: in place of Log out. */
+/** Settings, without an account: in place of the account. */
 export function LocalAccount() {
   return (
-    <section className="space-y-2">
-      <h2 className="text-lg font-semibold">Sync</h2>
+    <section className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <h2 className="text-lg font-semibold">Account</h2>
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
         You use LockIN without an account, so everything is on this device only. Log in to sync with your other
         devices; you can bring these notes along.

@@ -45,7 +45,7 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise the version: `npm version 1.9.1 --no-git-tag-version`. Describe it here under "What's new in 1.9.1": that text
+1. Raise the version: `npm version 1.9.2 --no-git-tag-version`. Describe it here under "What's new in 1.9.2": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
    Releases, and then sets `downloads/version.json`, which is what **Update LockIN** in the app reads. Tick
@@ -155,6 +155,11 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.9.2
+
+- **Account, at the top of Settings:** which account you are in, how it logs in, and whether everything is synced.
+  **Change password** (for email logins) and **Log out** are there too. Without an account, it offers **Set up sync**.
 
 ## What's new in 1.9.1
 

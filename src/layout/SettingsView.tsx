@@ -1,13 +1,9 @@
 import { useState } from 'react'
+import { Account } from '../account/Account'
 import { YourData } from '../account/YourData'
-import { signOutAndClear } from '../auth/authService'
-import { LogoutDialog } from '../auth/LogoutDialog'
-import { isLocalMode } from '../firebase/mode'
-import { LocalAccount } from '../local/LocalAccount'
 import { getDeviceName, getPlatform, setDeviceName } from '../platform'
 import type { Prefs } from '../settings/prefsRepo'
 import { usePrefsStore } from '../settings/prefsStore'
-import { syncTracker } from '../sync/index'
 import { useTasksStore } from '../tasks/tasksStore'
 import { estimateRatio, learningMessage } from '../tasks/taskModel'
 import { templateExists } from '../journal/journal'
@@ -27,7 +23,6 @@ export function SettingsView() {
   const [motion, setMotionState] = useState<Motion>(getMotion)
   const [sounds, setSounds] = useState(effectSoundOn)
   const [device, setDevice] = useState(getDeviceName)
-  const [confirmLogout, setConfirmLogout] = useState(false)
   const prefs = usePrefsStore((s) => s.prefs)
   const setPrefs = usePrefsStore((s) => s.setPrefs)
   const templates = useTemplatesStore((s) => s.templates)
@@ -48,14 +43,10 @@ export function SettingsView() {
     setDevice(getDeviceName())
   }
 
-  const logOut = () => {
-    if (syncTracker.hasUnsynced()) setConfirmLogout(true)
-    else void signOutAndClear()
-  }
-
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
       <h1 className="text-2xl font-bold">Settings</h1>
+      <Account />
       <ThemePicker />
       <label className="block text-sm">
         Animations
@@ -130,18 +121,6 @@ export function SettingsView() {
           Test reminder
         </button>
       )}
-      {isLocalMode() ? (
-        <LocalAccount />
-      ) : (
-        <button
-          type="button"
-          onClick={logOut}
-          className="rounded border border-red-500 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-        >
-          Log out
-        </button>
-      )}
-      {confirmLogout && <LogoutDialog onCancel={() => setConfirmLogout(false)} onDiscard={() => void signOutAndClear()} />}
       <YourData />
       <About />
     </div>
