@@ -107,7 +107,7 @@ export function initTheme(): () => void {
 
 /** Flips what is on screen between dark and light, and back to the theme it left (Nord to Light to Nord). */
 export function toggleTheme(): void {
-  const { dark } = shown(getTheme())
+  const dark = document.documentElement.classList.contains('dark')
   const other = localStorage.getItem(OTHER_KEY)
   localStorage.setItem(OTHER_KEY, shown(getTheme()).id)
   applyTheme(known(other) && other !== 'system' && shown(other).dark !== dark ? other : dark ? 'light' : 'dark')

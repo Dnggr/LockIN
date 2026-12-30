@@ -79,9 +79,8 @@ test('without an account: add, view, paste, keep after a reload, export, restore
 
   // Everything deleted, then back from the file.
   await page.getByLabel('Type DELETE to confirm').fill('DELETE')
-  await page.getByRole('button', { name: 'Delete everything', exact: true }).click()
-  // The page starts again by itself, without an account as set above.
-  await page.waitForEvent('load')
+  // The page starts again by itself, without an account as set above. Listening first: it can be quicker than the click returns.
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Delete everything', exact: true }).click()])
   await openNotes(page)
   await expect(page.getByLabel('Sidebar').getByText('Trip')).toHaveCount(0)
   await page.goto('/#/settings')
