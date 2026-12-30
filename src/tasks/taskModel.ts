@@ -26,6 +26,8 @@ export interface Task {
   /** Set when Undo on a repeating task trashed the next occurrence it had made: hidden from Trash, and a later tick may make it again. */
   undoTrashed?: boolean
   subtasks?: Subtasks
+  /** 'HH:MM' on its day: planned on the calendar's hour grid, as long as its estimate. */
+  startTime?: string | null
   /** Monthly and yearly repeats: the day of month a date had before a short month moved it earlier. */
   monthDays?: MonthDays
 }

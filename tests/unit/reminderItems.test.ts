@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { extendTimer, pauseTimer, startTimer } from '../../src/focus/timerModel'
 import { reminderItems } from '../../src/reminders/reminderItems'
 import type { Task } from '../../src/tasks/taskModel'
+import { calEvent } from './calEvent'
 
 const AT = new Date(2026, 11, 16, 9, 0).getTime()
 const NOW = AT - 3600_000
@@ -49,5 +50,27 @@ describe('reminderItems', () => {
     expect(after.id).toBe(`timer:${NOW}:task:1`)
     expect(after.id).not.toBe(before.id)
     expect(after.at).toBe(before.at + 10 * 60_000)
+  })
+})
+
+describe('event reminders', () => {
+  const now = new Date(2026, 11, 16, 12).getTime()
+  const of = (patch: Parameters<typeof calEvent>[0]) => reminderItems([], null, [calEvent({ reminders: [30], ...patch })], now)
+  it('says when and where, and opens that day', () => {
+    const at = new Date(2026, 11, 17, 8, 30).getTime()
+    expect(of({ date: '2026-12-17', place: 'Room 204' })).toEqual([
+      { id: `event:e1@${at}`, at, title: 'Class', body: 'Thu, Dec 17, 9:00 AM, Room 204', route: '/calendar?view=day&d=2026-12-17&event=e1' },
+    ])
+  })
+  it('a daily event gives one a day for 60 days, the same list all day long', () => {
+    const items = of({ date: '2020-01-01', rrule: 'FREQ=DAILY' })
+    expect(items.length).toBeGreaterThanOrEqual(61)
+    expect(items.length).toBeLessThanOrEqual(63)
+    expect(reminderItems([], null, [calEvent({ date: '2020-01-01', rrule: 'FREQ=DAILY', reminders: [30] })], now + 3_600_000)).toEqual(items)
+  })
+  it('leaves out trashed events and those without a reminder; reaches a reminder set weeks before', () => {
+    expect(of({ deletedAt: 1 })).toEqual([])
+    expect(of({ reminders: [] })).toEqual([])
+    expect(of({ date: '2027-03-01', reminders: [28 * 1440] })).toHaveLength(1)
   })
 })

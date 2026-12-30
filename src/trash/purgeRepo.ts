@@ -9,7 +9,7 @@ export const PURGE_CAP = 100
 const DAY_MS = 86_400_000
 
 /** Soft-deleting collections. Health days are never trashed. */
-const TRASH_KINDS = ['pages', 'tasks', 'habits', 'goals', 'quotes', 'templates'] as const
+const TRASH_KINDS = ['pages', 'tasks', 'events', 'habits', 'goals', 'quotes', 'templates'] as const
 export type TrashKind = (typeof TRASH_KINDS)[number]
 /** What the purge covers: the Trash kinds plus OJT logs and entries (no Trash screen for those). */
 export const PURGE_COLLECTIONS = [...TRASH_KINDS, 'hoursLogs', 'hoursEntries'] as const

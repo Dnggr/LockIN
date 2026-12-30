@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { isLocalMode, LOCAL_UID } from '../firebase/mode'
 import { useFocusStore } from '../focus/focusStore'
 import { useHealthStore } from '../health/healthStore'
+import { useEventsStore } from '../calendar/eventsStore'
 import { useMotivationStore } from '../motivation/motivationStore'
 import { usePagesStore } from '../notes/pagesStore'
 import { getPlatform } from '../platform'
@@ -39,7 +40,7 @@ function CloudGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Starts the pages, tasks, health, motivation, templates, hours, focus and prefs stores (and, on Electron and Android, reminder sync) for the signed-in user. Children render only once start() has run,
+ * Starts the pages, tasks, events, health, motivation, templates, hours, focus and prefs stores (and, on Electron and Android, reminder sync) for the signed-in user. Children render only once start() has run,
  * so the sync badge never paints `Synced` before writes queued by an earlier session are known.
  * Until the first cache snapshot the tree is simply empty.
  */
@@ -50,6 +51,7 @@ function PagesSession({ uid, children }: { uid: string; children: ReactNode }) {
     const stops = [
       usePagesStore.getState().start(uid),
       useTasksStore.getState().start(uid),
+      useEventsStore.getState().start(uid),
       useHealthStore.getState().start(uid),
       useMotivationStore.getState().start(uid),
       useTemplatesStore.getState().start(uid),

@@ -15,7 +15,7 @@ export async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>, si
 /** Every collection under users/{uid}. `pages` also carries its `versions` subcollection. */
 export const EXPORT_COLLECTIONS = [
   // Pictures first: a restore that stops halfway leaves no note pointing at one that is missing.
-  'images', 'pages', 'tasks', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
+  'images', 'pages', 'tasks', 'calendars', 'events', 'focusSessions', 'health', 'habits', 'goals', 'quotes', 'templates', 'hoursLogs', 'hoursEntries', 'settings',
 ] as const
 
 type Item = { id: string } & Record<string, unknown>

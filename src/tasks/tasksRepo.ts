@@ -164,6 +164,7 @@ export function toTask(snap: QueryDocumentSnapshot): Task {
     deletedAt: num(d.deletedAt),
     // The marker only means something on a trashed doc.
     ...(d.undoTrashed === true && num(d.deletedAt) !== null ? { undoTrashed: true } : {}),
+    ...(typeof d.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.startTime) ? { startTime: d.startTime } : {}),
     ...(monthDays ? { monthDays } : {}),
     ...(subtasks ? { subtasks } : {}),
   }

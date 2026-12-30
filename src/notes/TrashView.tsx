@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { restoreEvents } from '../calendar/eventsRepo'
+import { useEventsStore } from '../calendar/eventsStore'
 import { restoreTask } from '../tasks/tasksRepo'
 import { restoreGoal } from '../motivation/goalsRepo'
 import { restoreHabit } from '../motivation/habitsRepo'
@@ -71,6 +73,16 @@ export function TrashView() {
     [tasks],
   )
 
+  const events = useEventsStore((s) => s.events)
+  // A series deleted as a whole took its changed days along: one row for all of them.
+  const trashedEvents = useMemo(() => {
+    const gone = events.filter((e) => e.deletedAt !== null && !e.undoTrashed)
+    const byId = new Map(gone.map((e) => [e.id, e]))
+    const withSeries = (e: (typeof gone)[number]) => e.seriesId !== null && byId.get(e.seriesId)?.deletedAt === e.deletedAt
+    return gone.filter((e) => !withSeries(e)).sort((a, b) => b.deletedAt! - a.deletedAt!)
+      .map((e) => ({ event: e, ids: [e.id, ...gone.filter((x) => x.seriesId === e.id && withSeries(x)).map((x) => x.id)] }))
+  }, [events])
+
   const habits = useMotivationStore((s) => s.habits)
   const goals = useMotivationStore((s) => s.goals)
   const quotes = useMotivationStore((s) => s.quotes)
@@ -95,7 +107,7 @@ export function TrashView() {
 
   const restoreT = (id: string) => restoreTask(useTasksStore.getState().ctx(), id)
 
-  const empty = roots.length === 0 && trashedTasks.length === 0 && trashedMotivation.length === 0
+  const empty = roots.length === 0 && trashedTasks.length === 0 && trashedEvents.length === 0 && trashedMotivation.length === 0
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
@@ -137,6 +149,25 @@ export function TrashView() {
                     <span className="flex shrink-0 items-center gap-2">
                       <button type="button" onClick={() => restoreT(t.id)} className={restoreButton}>Restore</button>
                       <DeleteForever onConfirm={() => deleteForever(useTasksStore.getState().ctx(), 'tasks', t.id)} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {trashedEvents.length > 0 && (
+            <section aria-labelledby="trash-events">
+              <h2 id="trash-events" className="mb-2 text-sm font-semibold text-neutral-500">Events</h2>
+              <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {trashedEvents.map(({ event: e, ids }) => (
+                  <li key={e.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 truncate">
+                      <span className={e.title ? '' : 'italic text-neutral-500'}>{e.title || '(No title)'}</span>
+                      <span className="ml-2 text-xs text-neutral-500">{e.rrule ? 'Repeating, deleted' : 'Deleted'} {new Date(e.deletedAt!).toLocaleDateString()}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button type="button" onClick={() => restoreEvents(useEventsStore.getState().ctx(), ids)} className={restoreButton}>Restore</button>
+                      <DeleteForever onConfirm={async () => { for (const id of ids) await deleteForever(useEventsStore.getState().ctx(), 'events', id) }} />
                     </span>
                   </li>
                 ))}

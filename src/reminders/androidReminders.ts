@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app'
 import { LocalNotifications, type LocalNotificationSchema, type PendingLocalNotificationSchema } from '@capacitor/local-notifications'
+import { useEventsStore } from '../calendar/eventsStore'
 import { useTimerStore } from '../focus/timerStore'
 import type { ScheduleItem } from '../platform'
 import { useTasksStore } from '../tasks/tasksStore'
@@ -48,7 +49,7 @@ export function plan(pending: PendingLocalNotificationSchema[], wanted: Schedule
 let channelReady: Promise<void> | null = null
 function ensureChannel(): Promise<void> {
   // High importance: a reminder shows on top of the screen, not only in the shade.
-  channelReady ??= LocalNotifications.createChannel({ id: CHANNEL, name: 'Reminders', description: 'Task reminders and the focus timer', importance: 4, visibility: 1, vibration: true })
+  channelReady ??= LocalNotifications.createChannel({ id: CHANNEL, name: 'Reminders', description: 'Task and event reminders and the focus timer', importance: 4, visibility: 1, vibration: true })
     .catch((err: unknown) => { channelReady = null; throw err })
   return channelReady
 }
@@ -118,9 +119,10 @@ export function startAndroidReminders(): () => void {
   let last: string | null = null
   const push = (): void => {
     const { tasks, loaded } = useTasksStore.getState()
-    // Before the tasks are read from the device the list is empty, which would cancel every alarm.
-    if (!loaded) return
-    const items = reminderItems(tasks, useTimerStore.getState().timer)
+    const calendar = useEventsStore.getState()
+    // Before both are read from the device the list is short, which would cancel the alarms that are missing in it.
+    if (!loaded || !calendar.loaded) return
+    const items = reminderItems(tasks, useTimerStore.getState().timer, calendar.events)
     const json = JSON.stringify(items)
     if (json === last) return
     last = json
@@ -131,7 +133,7 @@ export function startAndroidReminders(): () => void {
     const route: unknown = notification.extra?.route
     if (typeof route === 'string' && route.startsWith('/')) window.location.hash = `#${route}`
   })
-  const stops = [useTasksStore.subscribe(push), useTimerStore.subscribe(push)]
+  const stops = [useTasksStore.subscribe(push), useTimerStore.subscribe(push), useEventsStore.subscribe(push)]
   push()
   // Back from Android settings: notifications or exact alarms may have been switched on or off there.
   const resume = App.addListener('resume', () => {

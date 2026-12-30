@@ -41,6 +41,7 @@ const task = (id: string, reminderAt: number | null, o = {}) => ({
 
 let mod: typeof import('../../src/reminders/androidReminders')
 let tasks: typeof import('../../src/tasks/tasksStore').useTasksStore
+let events: typeof import('../../src/calendar/eventsStore').useEventsStore
 let timer: typeof import('../../src/focus/timerStore').useTimerStore
 let stop: (() => void) | null = null
 const setTasks = (...list: unknown[]) => tasks.setState({ tasks: list as never, loaded: true })
@@ -55,6 +56,8 @@ beforeEach(async () => {
   Object.assign(fake.s, { pending: new Map(), display: 'granted', answer: 'granted', exact: 'granted', settingsPageOpened: 0, listeners: {} })
   mod = await import('../../src/reminders/androidReminders')
   tasks = (await import('../../src/tasks/tasksStore')).useTasksStore
+  events = (await import('../../src/calendar/eventsStore')).useEventsStore
+  events.setState({ loaded: true })
   timer = (await import('../../src/focus/timerStore')).useTimerStore
 })
 afterEach(() => { stop?.(); stop = null; vi.useRealTimers() })
