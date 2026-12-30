@@ -24,8 +24,15 @@ vi.mock('../../src/templates/templatesRepo', async (importOriginal) => ({
   restoreTemplate: vi.fn(),
 }))
 
+vi.mock('../../src/calendar/eventsRepo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/calendar/eventsRepo')>()),
+  restoreEvents: vi.fn(),
+}))
 vi.mock('../../src/trash/purgeRepo', () => ({ deleteForever: vi.fn(() => Promise.resolve()) }))
 
+import { restoreEvents } from '../../src/calendar/eventsRepo'
+import { useEventsStore } from '../../src/calendar/eventsStore'
+import { calEvent } from './calEvent'
 import { isOnline } from '../../src/sync/index'
 import { deleteForever } from '../../src/trash/purgeRepo'
 import { usePagesStore } from '../../src/notes/pagesStore'
@@ -165,5 +172,22 @@ describe('TrashView Delete forever', () => {
     expect(await row.findByText('Could not delete. Try again.')).toBeTruthy()
     expect(row.getByRole('button', { name: 'Restore' })).toBeTruthy()
     expect(row.getByRole('button', { name: 'Delete forever' })).toBeTruthy()
+  })
+})
+
+describe('events in Trash', () => {
+  afterEach(() => useEventsStore.setState({ events: [] }))
+  it('a deleted series is one row with its changed days; what Undo trashed is not listed', async () => {
+    useEventsStore.setState({ uid: 'u1', events: [
+      calEvent({ id: 's', title: 'Class', rrule: 'FREQ=DAILY', deletedAt: d }),
+      calEvent({ id: 's_2026-12-17', title: 'Exam', seriesId: 's', seriesDay: '2026-12-17', deletedAt: d }),
+      calEvent({ id: 'u', title: 'Undone', deletedAt: d, undoTrashed: true }),
+      calEvent({ id: 'l', title: 'Live' }),
+    ] })
+    render(<TrashView />)
+    const rows = within(screen.getByRole('region', { name: 'Events' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(1)
+    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Restore' }))
+    expect(vi.mocked(restoreEvents).mock.lastCall![1]).toEqual(['s', 's_2026-12-17'])
   })
 })

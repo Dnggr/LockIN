@@ -476,6 +476,22 @@ describe('TaskEditor', () => {
     expect(screen.getByLabelText('Repeat')).toBeEnabled()
   })
 
+  it('Start time: only with a date, written on leaving the field, and emptied again', () => {
+    open()
+    expect(screen.queryByLabelText('Start time')).toBeNull()
+    cleanup()
+    open(task({ deadline: today, estimateMin: 25 }))
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:30' } })
+    expect(updateTask).not.toHaveBeenCalled()
+    fireEvent.blur(screen.getByLabelText('Start time'))
+    expect(lastPatch()).toEqual({ startTime: '10:30' })
+    cleanup()
+    open(task({ deadline: today, estimateMin: 25, startTime: '10:30' }))
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '' } })
+    fireEvent.blur(screen.getByLabelText('Start time'))
+    expect(lastPatch()).toEqual({ startTime: null })
+  })
+
   it('Repeat needs a date: disabled with a hint while the task has none', async () => {
     open()
     expect(screen.getByLabelText('Repeat')).toBeDisabled()

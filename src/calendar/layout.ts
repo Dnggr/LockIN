@@ -1,5 +1,5 @@
 import type { DateStr } from '../tasks/dates'
-import { itemEnd, onDay, type Item } from './items'
+import { inLane, itemEnd, onDay, type Item } from './items'
 
 /** Shorter than this is drawn this tall, so it is counted as this long when looking for overlaps. */
 export const MIN_SHOWN = 24
@@ -40,17 +40,20 @@ export function columns(parts: { from: number; to: number }[]): { left: number; 
 /** One line of a day. `first` and `last`: the item begins or ends here, so its bar is round on that side. */
 export interface Slot { item: Item; first: boolean; last: boolean }
 
-/** The lines of each day. An item over several days keeps the same line on all of them; null is a line left empty. */
+/**
+ * The lines of each day. An item over several days keeps the same line on all of them; null is a line left empty.
+ * One past midnight is listed on the day it starts, as in Google Calendar.
+ */
 export function lanes(items: Item[], days: DateStr[]): (Slot | null)[][] {
   const out: (Slot | null)[][] = days.map(() => [])
   for (const item of items) {
-    const at = days.flatMap((d, i) => (onDay(item, d) ? [i] : []))
+    const at = days.flatMap((d, i) => ((inLane(item) ? onDay(item, d) : d === item.date) ? [i] : []))
     if (at.length === 0) continue
     let line = 0
     while (at.some((i) => out[i][line])) line++
     for (const i of at) {
       while (out[i].length < line) out[i].push(null)
-      out[i][line] = { item, first: days[i] === item.date, last: days[i] === itemEnd(item) }
+      out[i][line] = { item, first: days[i] === item.date, last: !inLane(item) || days[i] === itemEnd(item) }
     }
   }
   return out

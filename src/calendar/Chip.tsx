@@ -67,7 +67,7 @@ export function Block({ item, box, onOpen, held = false, ghost = false, tail = t
       {tall && <span className="block truncate">{time}{item.event?.place ? `, ${item.event.place}` : ''}</span>}
     </>
   )
-  const cls = 'absolute overflow-hidden rounded px-1.5 text-left text-xs leading-4 ring-1 ring-white dark:ring-neutral-950'
+  const cls = 'absolute flex flex-col justify-start overflow-hidden rounded px-1.5 text-left text-xs leading-4 ring-1 ring-white dark:ring-neutral-950'
   if (ghost) return <div data-testid="ghost" style={style} className={`${cls} pointer-events-none z-10 shadow-lg`}>{text}</div>
   return (
     <button type="button" data-key={item.key} aria-label={label} title={label} onClick={() => onOpen(item)} style={style} className={`${cls} touch-manipulation select-none ${held ? 'opacity-40' : item.done ? 'opacity-70' : ''}`}>

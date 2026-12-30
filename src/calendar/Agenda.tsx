@@ -6,7 +6,7 @@ import { inLane, onDay, rangeLabel, minLabel, type Item } from './items'
 export function Agenda({ days, items, today, onOpen, onDay: openDay, onMore }: {
   days: DateStr[]; items: Item[]; today: DateStr; onOpen(item: Item): void; onDay(day: DateStr): void; onMore(): void
 }) {
-  const full = days.map((day) => ({ day, list: items.filter((i) => onDay(i, day)) })).filter((d) => d.list.length > 0)
+  const full = days.map((day) => ({ day, list: items.filter((i) => (inLane(i) ? onDay(i, day) : i.date === day)) })).filter((d) => d.list.length > 0)
   const when = (i: Item) => (i.kind === 'deadline' ? 'Deadline' : inLane(i) ? (i.hint !== null ? minLabel(i.hint) : i.kind === 'task' ? 'Task' : 'All day') : rangeLabel(i.min as number, i.minutes))
   return (
     <div role="group" aria-label="Agenda" className="min-h-0 flex-1 overflow-y-auto">

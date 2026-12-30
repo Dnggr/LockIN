@@ -45,7 +45,7 @@ The published APK has not been tried on a physical phone yet.
 
 The downloads are built **without** `.env.local`, so they hold no Firebase project and no Google keys.
 
-1. Raise the version: `npm version 1.7.0 --no-git-tag-version`. Describe it here under "What's new in 1.7.0": that text
+1. Raise the version: `npm version 1.8.0 --no-git-tag-version`. Describe it here under "What's new in 1.8.0": that text
    goes on the release page. Push to `main`.
 2. On GitHub: **Actions**, **Release**, **Run workflow**. It builds and checks the three installers, puts them under
    Releases, and then sets `downloads/version.json`, which is what **Update LockIN** in the app reads. Tick
@@ -155,6 +155,23 @@ current user (no admin prompt) and adds Start menu and desktop shortcuts. The fi
 shows SmartScreen's "Windows protected your PC": choose **More info → Run anyway**
 (the installer is not code-signed). Running a newer installer updates in place; your
 notes stay. Uninstall from Settings → Apps.
+
+## What's new in 1.8.0
+
+- **Calendar events.** Title, start and end or all day, place, notes, color, repeats and reminders. They sync, back up
+  and go to Trash like everything else, and work offline.
+- **Day, Week, Month and Agenda.** Day and Week have the hours of the day, a line at the time now, and events at the
+  same time side by side.
+- **Drag** on empty space to make an event, drag it to move it, pull its lower edge to make it longer. On a phone, press
+  and hold first; a tap offers one hour. Every change has Undo.
+- **Quick add:** type `Lunch with Ana friday 12-1pm`, `Gym every monday 6pm` or `Exam jan 8 9am at Room 204`.
+- **Repeats:** every few days, weeks, months ("third Tuesday" too) or years, for ever, until a day, or a number of
+  times. A change or delete asks: this one, this and later ones, or all.
+- **Several calendars:** Personal, School and Work to start with. Add, rename, recolor, hide or delete them.
+- **Plan tasks:** drag a task onto an hour. Its length is its estimate.
+- **Calendar files:** import an .ics file, or the .zip Google Calendar exports; export each calendar as .ics.
+- LockIN is not connected to a Google account: changes here do not show there.
+- Reminders of events reach 60 days ahead. On a phone, open LockIN at least once in that time.
 
 ## What's new in 1.7.0
 

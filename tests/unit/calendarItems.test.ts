@@ -53,6 +53,11 @@ describe('layout', () => {
     expect(long.width).toBeCloseTo(1 / 3)
     expect(free).toEqual({ left: 1 / 3, width: 2 / 3 })
   })
+  it('one past midnight is one line, on the day it starts', () => {
+    const out = lanes(items([calEvent({ title: 'Party', time: '22:00', minutes: 240 })]), ['2026-12-16', '2026-12-17'])
+    expect(out.map((d) => d.length)).toEqual([1, 0])
+    expect(out[0][0]).toMatchObject({ first: true, last: true })
+  })
   it('a bar keeps its line on every day, and is round only at its ends', () => {
     const list = items([calEvent({ id: 'c', title: 'Trip', time: null, date: '2026-12-15', days: 2 }), calEvent({ id: 'b', title: 'One', time: null, date: '2026-12-15' }), calEvent({ id: 'd', title: 'Two', time: null, date: '2026-12-16' })])
     const out = lanes(list, ['2026-12-15', '2026-12-16'])

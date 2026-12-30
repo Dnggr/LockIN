@@ -26,7 +26,7 @@ export function Dialog({ label, onClose, children }: { label: string; onClose():
           e.stopPropagation()
           onClose()
         }}
-        className="fx-dialog w-full max-w-lg rounded-lg border border-neutral-200 bg-white p-5 shadow-xl outline-none dark:border-neutral-700 dark:bg-neutral-900"
+        className="fx-dialog w-full max-w-xl rounded-lg border border-neutral-200 bg-white p-5 shadow-xl outline-none dark:border-neutral-700 dark:bg-neutral-900"
       >
         <h2 className="mb-3 text-lg font-semibold">{label}</h2>
         {children}

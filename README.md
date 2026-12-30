@@ -36,7 +36,8 @@ notes stay. Before 1.7.0, install the newer file over the old one.
   history, Trash, and search.
 - **Tasks:** natural-language quick add (for example `Call mom tomorrow 3pm`), repeats,
   estimates with time limits, and reminders.
-- **Calendar:** month and week views; drag a task to another day to reschedule it.
+- **Calendar:** events and tasks in day, week, month and agenda views. Drag to create, move and resize; repeats,
+  reminders, several calendars, quick add ("Lunch with Ana friday 12-1pm"), and .ics files in and out.
 - **Focus:** a focus timer with white noise, brown noise, rain and an end chime.
 - **Health:** water, mood and sleep, with charts.
 - **Habits and goals:** daily habit toggles and a goal list.
