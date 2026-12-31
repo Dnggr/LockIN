@@ -158,7 +158,7 @@ notes stay. Uninstall from Settings → Apps.
 
 ## What's new in 1.9.3
 
-- **New icon:** the padlock is gone. LockIN is now an L with a dot locked into its corner, on every device.
+- **New icon:** the padlock is gone. LockIN is now a white L on black, with a dot locked into its corner, on every device.
 
 ## What's new in 1.9.2
 

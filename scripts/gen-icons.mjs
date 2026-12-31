@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test'
 const icon = readFileSync('docs/icon/lockin-icon.svg', 'utf8')
 // Maskable: launchers cut their own shape, so the color fills the square and the mark stays in the middle 80 %.
 const maskable = icon
-  .replace(/<rect id="Background"[^>]*\/>/, '<rect width="512" height="512" fill="#6366F1"/><g transform="translate(38.4 38.4) scale(0.85)">')
+  .replace(/<rect id="Background"[^>]*\/>/, '<rect width="512" height="512" fill="#0A0A0A"/><g transform="translate(38.4 38.4) scale(0.85)">')
   .replace('</svg>', '</g></svg>')
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }))
