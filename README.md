@@ -30,6 +30,10 @@ of its own, so it walks you through connecting a free Firebase project that belo
 along. To update, press **Update LockIN** (in the icon strip, in Settings, or under More on a phone); your
 notes stay. Before 1.7.0, install the newer file over the old one.
 
+**Updating on Android:** open **More**, tap **Update LockIN**, and confirm when Android asks. The first time, it also
+asks you to let LockIN install apps: allow it, go back and tap **Update LockIN** again. An APK you built yourself is
+signed with your own key, so the button cannot update it: see [Android app](#android-app).
+
 ## About
 
 - **Notes:** nested pages, autosave, pictures, tables, links with `[[`, web links, pinned notes, find in note, version
@@ -150,6 +154,18 @@ Needs JDK 21 and the Android SDK (see [`docs/SETUP.md`](docs/SETUP.md), P4).
 ```bash
 npm run android:apk   # release/LockIN-<version>.apk
 ```
+
+**Updating a phone that runs your own build:** turn on **USB debugging** on the phone (in Developer options), connect
+it by USB, unlock it and tap **Allow**. Then, with the same signing key as before:
+
+```bash
+git pull && npm install
+npm run android:apk
+adb install -r release/LockIN-<version>.apk   # -r keeps your notes
+```
+
+If Android says the signatures do not match, the APK was signed with another key. Do not uninstall LockIN to get past
+that: it deletes every note that is not synced.
 
 ### Windows desktop app
 
