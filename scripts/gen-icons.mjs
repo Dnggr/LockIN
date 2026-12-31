@@ -1,13 +1,12 @@
-// Draws every icon image from docs/icon/*.svg. Run it after changing one: node scripts/gen-icons.mjs
+// Draws every icon image from docs/icon/lockin-icon.svg. Run it after changing that: node scripts/gen-icons.mjs
 // Android's icons are vector files, changed by hand: ic_launcher_foreground.xml and ic_stat_lockin.xml.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
-const full = readFileSync('docs/icon/lockin-icon.svg', 'utf8')
-const small = readFileSync('docs/icon/lockin-icon-small.svg', 'utf8')
-// Maskable: launchers cut their own shape, so the color fills the square and the lock stays in the middle 80 %.
-const maskable = full
-  .replace(/<rect id="Background"[^>]*\/>/, '<rect width="512" height="512" fill="#6366F1"/><g transform="translate(38.4 41.8) scale(0.85)">')
+const icon = readFileSync('docs/icon/lockin-icon.svg', 'utf8')
+// Maskable: launchers cut their own shape, so the color fills the square and the mark stays in the middle 80 %.
+const maskable = icon
+  .replace(/<rect id="Background"[^>]*\/>/, '<rect width="512" height="512" fill="#6366F1"/><g transform="translate(38.4 38.4) scale(0.85)">')
   .replace('</svg>', '</g></svg>')
 
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }))
@@ -20,7 +19,7 @@ async function png(svg, size) {
   return page.screenshot({ omitBackground: true })
 }
 
-/** An .ico holding one PNG per size, so Windows never shrinks the detailed icon to 16 pixels. */
+/** An .ico holding one PNG per size, so Windows never has to shrink a big one to 16 pixels. */
 function ico(images) {
   const head = Buffer.alloc(6 + 16 * images.length)
   head.writeUInt16LE(1, 2)
@@ -39,15 +38,15 @@ function ico(images) {
 }
 
 const sizes = []
-for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) sizes.push({ size, data: await png(size < 48 ? small : full, size) })
+for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) sizes.push({ size, data: await png(icon, size) })
 writeFileSync('build/icon.ico', ico(sizes))
 for (const [file, svg, size] of [
-  ['build/icon.png', full, 512],
-  ['build/tray.png', small, 24],
-  ['build/tray@2x.png', small, 48],
-  ['public/favicon.png', full, 512],
-  ['public/favicon-small.png', small, 64],
-  ['public/icon-192.png', full, 192],
+  ['build/icon.png', icon, 512],
+  ['build/tray.png', icon, 24],
+  ['build/tray@2x.png', icon, 48],
+  ['public/favicon.png', icon, 512],
+  ['public/favicon-small.png', icon, 64],
+  ['public/icon-192.png', icon, 192],
   ['public/icon-maskable.png', maskable, 512],
 ]) writeFileSync(file, await png(svg, size))
 await browser.close()

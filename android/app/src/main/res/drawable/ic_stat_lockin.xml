@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status bar icon: Android uses only its shape, so the check mark is a hole. -->
+<!-- Status bar icon: Android uses only its shape. Same L and dot as docs/icon/lockin-icon.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <group android:scaleX="0.055" android:scaleY="0.055" android:translateX="-2.08" android:translateY="-1.67">
-        <path android:pathData="M172,230V164a84,84 0 0 1 168,0V230" android:strokeColor="#FFFFFF" android:strokeWidth="46" />
-        <path android:pathData="M136,204h240a40,40 0 0 1 40,40v156a40,40 0 0 1 -40,40h-240a40,40 0 0 1 -40,-40v-156a40,40 0 0 1 40,-40zM194,298L232,336L318,250L354,286L232,408L158,334z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+    <group android:scaleX="0.065" android:scaleY="0.065" android:translateX="-4.64" android:translateY="-4.64">
+        <path android:pathData="M152,136V376H360" android:strokeColor="#FFFFFF" android:strokeWidth="80" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M244,226a58,58 0 1 0 116,0a58,58 0 1 0 -116,0z" android:fillColor="#FFFFFF" />
     </group>
 </vector>

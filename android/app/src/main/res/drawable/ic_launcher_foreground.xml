@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The lock of docs/icon/lockin-icon.svg, inside the adaptive icon's safe area. -->
+<!-- The L and dot of docs/icon/lockin-icon.svg, inside the adaptive icon's safe area. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.145" android:scaleY="0.145" android:translateX="16.88" android:translateY="17.46">
-        <path android:pathData="M180,230V170a76,76 0 0 1 152,0V230" android:strokeColor="#FFFFFF" android:strokeWidth="36" />
-        <path android:pathData="M156,212h200a36,36 0 0 1 36,36v144a36,36 0 0 1 -36,36h-200a36,36 0 0 1 -36,-36v-144a36,36 0 0 1 36,-36z" android:fillColor="#FFFFFF" />
-        <path android:pathData="M168,268H344M168,318H240" android:strokeColor="#C7D2FE" android:strokeWidth="22" android:strokeLineCap="round" />
-        <path android:pathData="M254,350L286,382L346,320" android:strokeColor="#4F46E5" android:strokeWidth="30" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:scaleX="0.13" android:scaleY="0.13" android:translateX="20.72" android:translateY="20.72">
+        <path android:pathData="M152,136V376H360" android:strokeColor="#FFFFFF" android:strokeWidth="80" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M244,226a58,58 0 1 0 116,0a58,58 0 1 0 -116,0z" android:fillColor="#FFFFFF" />
     </group>
 </vector>
